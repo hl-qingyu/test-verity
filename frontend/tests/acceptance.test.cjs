@@ -350,9 +350,9 @@ test('administrator page denies members and defaults to all projects including a
   const scopes = [];
   const { AIResultsAcceptance } = load('AIResultsAcceptance.tsx', {
     './AnalysisAcceptance': {
-      AcceptanceSummary: ({ projectId }) => {
+      AcceptanceSummary: ({ projectId, pageHeading, scope }) => {
         scopes.push(projectId);
-        return React.createElement('div', null, '受保护汇总');
+        return React.createElement('div', null, pageHeading, scope, '受保护汇总');
       },
     },
   });
@@ -410,25 +410,25 @@ test('page range selects a project without changing the global project until ent
     onSessionEnd() {},
   };
   const tree = AIResultsAcceptance(props);
-  const range = tree.props.children[1].props.children[0];
+  const range = tree.props.children.props.scope.props.children[0];
   assert.deepEqual(
     range.props.options.map((o) => o.value),
     ['all', '7', '8'],
   );
   range.props.onChange('8');
   const selected = AIResultsAcceptance(props);
-  assert.equal(selected.props.children[2].props.projectId, 8);
-  assert.equal(selected.props.children[2].props.onSelectProject, props.onSelectProject);
+  assert.equal(selected.props.children.props.projectId, 8);
+  assert.equal(selected.props.children.props.onSelectProject, props.onSelectProject);
   effects.splice(0).forEach((effect) => effect());
   chosen = undefined;
-  assert.equal(AIResultsAcceptance(props).props.children[2].props.projectId, 8);
+  assert.equal(AIResultsAcceptance(props).props.children.props.projectId, 8);
   chosen = undefined;
   assert.equal(
-    AIResultsAcceptance({ ...props, pageCache: new Map() }).props.children[2].props.projectId,
+    AIResultsAcceptance({ ...props, pageCache: new Map() }).props.children.props.projectId,
     null,
   );
   range.props.onChange('all');
-  assert.equal(AIResultsAcceptance(props).props.children[2].props.projectId, null);
+  assert.equal(AIResultsAcceptance(props).props.children.props.projectId, null);
 });
 
 test('application navigation exposes the new menu only to administrators', () => {

@@ -48,12 +48,6 @@
 .case-review-page .change-result-tabs {
   margin: 0;
 }
-.case-review-page .code-analysis-overview > div > p {
-  font-size: 11px;
-  color: var(--muted);
-  line-height: 1.8;
-  margin: 0;
-}
 .review-results {
   padding: 16px;
   max-height: 580px;

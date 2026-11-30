@@ -115,6 +115,8 @@ Windows ConPTY 与 xterm 通过同源 WebSocket 传输原始 ANSI 和按键，�
 
 `App.tsx` 装配业务路由，`Platform.tsx` 装配平台设置。请求复用 `src/api/http.ts`，业务模块负责本模块类型检查和错误文案。
 
+项目概览随工作台入口加载。其他模块进入对应路由时加载，CLI 终端在首次打开历史对话时加载。共用样式在前端入口按固定顺序加载，页面访问顺序不会改变样式优先级。
+
 复用主题控件：下拉用FormSelect/Select，表单用Form，文件入口用FilePicker，页码跳转用PageJump。具体键盘、焦点、弹窗滚动和窄屏要求见[界面规范](UI_STANDARDS.md)。
 
 已确认总原型为项目根目录的 [verity-prototype.html](../verity-prototype.html)。后续页面、弹窗、交互和业务说明均在这个文件上修改，不再修改项目外的旧文件。[审阅副本](prototypes/verity-requirement-risk-review.html)仅作副本，不能反向覆盖主文件。菜单、字段和交互变更需按用户确认执行。原型右侧[业务说明](prototypes/verity-business-rules/README.md)描述当前实现，交互仍使用演示数据。

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiRequest } from './api/http';
 import { FormSelect } from './FormSelect';
-import { CachedNativeCliWorkspace } from './NativeCliWorkspace';
+import { CachedNativeCliWorkspace } from './CachedNativeCliWorkspace';
 
 type Kind = 'requirements' | 'code' | 'changes' | 'coverage';
 const names: Record<Kind, string> = {

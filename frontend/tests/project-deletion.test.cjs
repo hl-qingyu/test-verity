@@ -40,6 +40,7 @@ function harness(manager = true) {
     'ProjectMembers',
     'LocalCode',
     'CaseDialog',
+    'Icon',
     'apiRequest',
     'requestError',
     code,
@@ -54,6 +55,7 @@ function harness(manager = true) {
     'members',
     'local-code',
     'dialog',
+    () => null,
     apiRequest,
     (e) => e.message,
   );
@@ -93,6 +95,8 @@ test('project delete is restricted to managers and basic info, and cancel never 
   member.button('基本信息').props.onClick();
   assert.equal(member.button('删除项目'), undefined);
   const h = harness();
+  assert.ok(h.button('删除项目'));
+  h.button('GitHub 仓库').props.onClick();
   assert.equal(h.button('删除项目'), undefined);
   h.button('基本信息').props.onClick();
   h.button('删除项目').props.onClick();

@@ -11,6 +11,7 @@ function harness(file, component, targetType, { riskTask, candidateDownload } = 
     cache = new Map();
   let cursor = 0;
   const react = {
+    lazy: require('react').lazy,
     useState(initial) {
       const i = cursor++;
       hooks[i] ||= { value: typeof initial === 'function' ? initial() : initial };

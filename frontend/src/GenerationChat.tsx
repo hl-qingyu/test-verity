@@ -1,3 +1,4 @@
+import { Owl } from './Owl';
 import { usePolling } from './usePolling';
 import { useEffect, useRef, useState } from 'react';
 import { MarkdownPreview } from './MarkdownPreview';
@@ -229,18 +230,21 @@ export function GenerationChat({
       >
         {reference && <p className="hint">当前引用：{reference}</p>}
         {!canAsk && <p className="hint">生成报告可用后即可提问。</p>}
-        <label className="form-field">
-          提问
-          <textarea
-            value={question}
-            maxLength={10000}
-            disabled={!canAsk || busy || active}
-            onChange={(e) => {
-              setQuestion(e.target.value);
-              requestId.current = '';
-            }}
-          />
-        </label>
+        <div className="owl-chat-field">
+          <Owl size={30} follow />
+          <label className="form-field">
+            提问
+            <textarea
+              value={question}
+              maxLength={10000}
+              disabled={!canAsk || busy || active}
+              onChange={(e) => {
+                setQuestion(e.target.value);
+                requestId.current = '';
+              }}
+            />
+          </label>
+        </div>
         {error && (
           <p className="form-error" role="alert">
             {error}

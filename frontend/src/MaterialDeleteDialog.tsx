@@ -64,7 +64,7 @@ export function MaterialDeleteDialog({
     }
   }
   return (
-    <CaseDialog title="确认删除资料" busy={busy} onClose={onClose}>
+    <CaseDialog title="确认删除资料" size="sm" confirmation="alert" busy={busy} onClose={onClose}>
       {!info && !error && <p role="status">正在核对资料及引用…</p>}
       {info && (
         <>

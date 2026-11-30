@@ -122,7 +122,9 @@ export function ImportCodeAnalysis({
   }
   return (
     <CaseDialog
+      iconName="upload"
       title="导入代码分析结果"
+      size="md"
       busy={busy}
       onClose={onClose}
       wide

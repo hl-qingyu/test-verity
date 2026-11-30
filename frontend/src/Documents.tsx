@@ -1,11 +1,13 @@
 import { MaterialDeleteDialog } from './MaterialDeleteDialog';
+import { Link } from 'react-router-dom';
+import { Owl } from './Owl';
 import { useCachedView } from './pageViewCache';
 import type { PageViewCache } from './pageViewCache';
 import { FilePicker } from './FilePicker';
 import { Form } from './Form';
 import { useEffect, useRef, useState } from 'react';
 import { PrototypeDirectoryFiles } from './PrototypeDirectoryFiles';
-import type { ReactNode } from 'react';
+import { CaseDialog } from './CaseDialog';
 import { useMaterialDrag } from './useMaterialDrag';
 import type { Project } from './Projects';
 import { apiRequest } from './api/http';
@@ -17,6 +19,7 @@ import type {
   DocumentVersion,
 } from './documentApi';
 import { Icon } from './Icon';
+import { MaterialIcon } from './MaterialIcon';
 import { DocumentLinks } from './DocumentLinks';
 import { ImagePreview } from './ImagePreview';
 import { OfficePreview } from './OfficePreview';
@@ -92,49 +95,6 @@ function GroupSelect({
         </div>
       </details>
     </div>
-  );
-}
-
-function DocumentDialog({
-  title,
-  busy,
-  onClose,
-  children,
-}: {
-  title: string;
-  busy: boolean;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      className="account-dialog document-dialog"
-      aria-label={title}
-      onCancel={(e) => {
-        e.preventDefault();
-        if (e.target !== e.currentTarget) return;
-        if (!busy) onClose();
-      }}
-    >
-      <header className="doc-dialog-head">
-        <h2>{title}</h2>
-        <button
-          type="button"
-          className="ghost small"
-          disabled={busy}
-          onClick={onClose}
-          aria-label="关闭对话框"
-        >
-          ×
-        </button>
-      </header>
-      {children}
-    </dialog>
   );
 }
 
@@ -314,6 +274,7 @@ export function Documents({
     [history, setHistory] = useState<DocumentVersion[]>([]),
     [fileHover, setFileHover] = useState(false);
   const [modalError, setModalError] = useState('');
+  const [materialSearch, setMaterialSearch] = useState('');
   const pending = useRef(false),
     uploadIds = useRef(new Map<File, string>()),
     mounted = useRef(true);
@@ -370,6 +331,7 @@ export function Documents({
     (selected === documentId ? undefined : library?.documents[0]);
   const version = historical?.document_id === current?.id ? historical : current?.current;
   const groups = [...(library?.groups || []), { id: null, name: '未分组' }];
+  const materialQuery = materialSearch.trim().toLocaleLowerCase();
   async function mutate(
     action: string,
     payload: Record<string, unknown>,
@@ -520,6 +482,7 @@ export function Documents({
       <header className="page-head">
         <div>
           <h1>需求资料</h1>
+          <p>上传后自动保留版本，勾选资料可批量整理或直接分析。</p>
         </div>
         <div className="row">
           <button
@@ -530,7 +493,7 @@ export function Documents({
               setModal('create');
             }}
           >
-            <Icon name="plus" />
+            <Icon name="folder" />
             创建分组
           </button>
           <button
@@ -543,7 +506,6 @@ export function Documents({
           </button>
         </div>
       </header>
-      <p className="doc-note">拖动文件或勾选后批量切换分组。</p>
       {error && (
         <div role="alert" className="doc-error">
           {error}
@@ -557,37 +519,41 @@ export function Documents({
           {notice}
         </p>
       )}
-      <div className="toolbar">
-        <span>已选 {checked.length} 份资料</span>
-        <div className="row">
-          <button
-            className="small"
-            disabled={!checked.length || busy}
-            onClick={() => setChecked([])}
-          >
-            清空选择
-          </button>
-          <button
-            className="small"
-            disabled={!checked.length || busy || loading}
-            onClick={() => {
-              setGroup(null);
-              setModalError('');
-              setModal('move');
-            }}
-          >
-            整理所选分组
-          </button>
-          <button
-            className="small"
-            disabled={!checked.length}
-            onClick={() => setNotice('需求分析尚未接入，当前不会发送资料或生成分析结论。')}
-          >
-            <Icon name="spark" />
-            分析所选资料 · 待接入
-          </button>
+      {checked.length > 0 && (
+        <div className="toolbar owl-sticky-bar">
+          <Owl size={40} follow />
+          <span>已选 {checked.length} 份资料</span>
+          <div className="row">
+            <button
+              className="small"
+              disabled={!checked.length || busy}
+              onClick={() => setChecked([])}
+            >
+              清空选择
+            </button>
+            <button
+              className="small"
+              disabled={!checked.length || busy || loading}
+              onClick={() => {
+                setGroup(null);
+                setModalError('');
+                setModal('move');
+              }}
+            >
+              整理所选分组
+            </button>
+            {!busy && !loading && (
+              <Link
+                className="action primary"
+                to={`/requirements?material_project=${project.id}&${new URLSearchParams(checked.map((id) => ['material', String(id)]))}`}
+              >
+                <Icon name="spark" />
+                让小序分析所选资料
+              </Link>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       {loading && !library ? (
         <p role="status" className="panel-pad">
           正在加载资料…
@@ -597,8 +563,18 @@ export function Documents({
           <section className="panel">
             <div className="panel-head">
               <h2>
-                附件 <span className="muted">{library?.documents.length || 0}</span>
+                附件 <span className="badge">{library?.documents.length || 0}</span>
               </h2>
+              <label className="material-search">
+                <Icon name="search" />
+                <input
+                  type="search"
+                  aria-label="搜索资料"
+                  placeholder="搜索资料"
+                  value={materialSearch}
+                  onChange={(event) => setMaterialSearch(event.currentTarget.value)}
+                />
+              </label>
             </div>
             {groups.map((g) => {
               const docs = library?.documents.filter((d) => d.group_id === g.id) || [];
@@ -612,7 +588,11 @@ export function Documents({
                 >
                   <header>
                     <div className="document-group-heading">
+                      <Icon name="folder" />
                       <strong>{g.name}</strong>
+                      <span className="hint">
+                        {target ? '松开，移入此分组' : `${docs.length} 份 · 可拖入文件`}
+                      </span>
                       {g.id !== null && (
                         <button
                           className="ghost small"
@@ -630,113 +610,121 @@ export function Documents({
                         </button>
                       )}
                     </div>
-                    <span>
-                      {target ? '松开，移入此分组' : `${docs.length} 份资料 · 可拖入文件`}
-                    </span>
                   </header>
-                  {!docs.length && (
+                  {!docs.length && !materialQuery && (
                     <div className="doc-group-empty">
                       {target ? '松开即可移动' : '暂无文件，可将文件拖到这里'}
                     </div>
                   )}
-                  {docs.map((doc, i) => (
-                    <div
-                      key={doc.id}
-                      className={`document-row${current?.id === doc.id ? ' selected' : ''}${dragView?.id === doc.id ? ' dragging' : ''}`}
-                      onPointerDown={(e) =>
-                        pointerDown(e, {
-                          id: doc.id,
-                          group_id: doc.group_id,
-                          name: doc.current.filename,
-                        })
-                      }
-                      onPointerMove={pointerMove}
-                      onPointerUp={pointerUp}
-                      onPointerCancel={cancelDrag}
-                      onLostPointerCapture={cancelDrag}
-                    >
-                      <span className="doc-grip" aria-hidden="true">
-                        ⠿
-                      </span>
-                      <label>
-                        <span className="sr-only">选择 {doc.current.filename}</span>
-                        <input
-                          type="checkbox"
-                          checked={checked.includes(doc.id)}
-                          disabled={busy}
-                          onChange={(e) =>
-                            setChecked((ids) =>
-                              e.target.checked
-                                ? [...ids, doc.id]
-                                : ids.filter((id) => id !== doc.id),
-                            )
+                  {docs.map(
+                    (doc, i) =>
+                      (!materialQuery ||
+                        doc.current.filename.toLocaleLowerCase().includes(materialQuery) ||
+                        g.name.toLocaleLowerCase().includes(materialQuery)) && (
+                        <div
+                          key={doc.id}
+                          className={`document-row${current?.id === doc.id ? ' selected' : ''}${dragView?.id === doc.id ? ' dragging' : ''}`}
+                          onPointerDown={(e) =>
+                            pointerDown(e, {
+                              id: doc.id,
+                              group_id: doc.group_id,
+                              name: doc.current.filename,
+                            })
                           }
-                        />
-                      </label>
-                      <button
-                        className="document-open"
-                        onClick={() => {
-                          setSelected(doc.id);
-                          setHistorical(null);
-                        }}
-                      >
-                        <span className="hint">
-                          {i + 1}. {doc.current.extension.toUpperCase()} · v{doc.current.number}
-                        </span>
-                        <strong>{doc.current.filename}</strong>
-                        <span className="hint">{fileSize(doc.current.size)}</span>
-                      </button>
-                      <div className="doc-order">
-                        <button
-                          aria-label={`上移 ${doc.current.filename}`}
-                          disabled={i === 0 || busy || loading}
-                          onClick={() =>
-                            void mutate(
-                              'reorder',
-                              { document_id: doc.id, direction: -1 },
-                              '资料顺序已更新。',
-                            )
-                          }
+                          onPointerMove={pointerMove}
+                          onPointerUp={pointerUp}
+                          onPointerCancel={cancelDrag}
+                          onLostPointerCapture={cancelDrag}
                         >
-                          ↑
-                        </button>
-                        <button
-                          aria-label={`下移 ${doc.current.filename}`}
-                          disabled={i === docs.length - 1 || busy || loading}
-                          onClick={() =>
-                            void mutate(
-                              'reorder',
-                              { document_id: doc.id, direction: 1 },
-                              '资料顺序已更新。',
-                            )
-                          }
-                        >
-                          ↓
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                          <label>
+                            <span className="sr-only">选择 {doc.current.filename}</span>
+                            <input
+                              type="checkbox"
+                              checked={checked.includes(doc.id)}
+                              disabled={busy}
+                              onChange={(e) =>
+                                setChecked((ids) =>
+                                  e.target.checked
+                                    ? [...ids, doc.id]
+                                    : ids.filter((id) => id !== doc.id),
+                                )
+                              }
+                            />
+                          </label>
+                          <button
+                            className="document-open"
+                            onClick={() => {
+                              setSelected(doc.id);
+                              setHistorical(null);
+                            }}
+                          >
+                            <MaterialIcon kind={doc.current.extension} />
+                            <span className="material-row-text">
+                              <span className="hint">
+                                {i + 1}. {doc.current.extension.toUpperCase()} · v
+                                {doc.current.number}
+                              </span>
+                              <strong>{doc.current.filename}</strong>
+                              <span className="hint">{fileSize(doc.current.size)}</span>
+                            </span>
+                          </button>
+                          <div className="doc-order">
+                            <button
+                              aria-label={`上移 ${doc.current.filename}`}
+                              disabled={i === 0 || busy || loading}
+                              onClick={() =>
+                                void mutate(
+                                  'reorder',
+                                  { document_id: doc.id, direction: -1 },
+                                  '资料顺序已更新。',
+                                )
+                              }
+                            >
+                              <Icon name="chevronUp" />
+                            </button>
+                            <button
+                              aria-label={`下移 ${doc.current.filename}`}
+                              disabled={i === docs.length - 1 || busy || loading}
+                              onClick={() =>
+                                void mutate(
+                                  'reorder',
+                                  { document_id: doc.id, direction: 1 },
+                                  '资料顺序已更新。',
+                                )
+                              }
+                            >
+                              <Icon name="chevronDown" />
+                            </button>
+                          </div>
+                        </div>
+                      ),
+                  )}
                 </section>
               );
             })}
+            <p className="material-list-note">拖动文件或勾选后批量切换分组。</p>
           </section>
           <section className="panel doc-preview-panel">
             {current && version ? (
               <>
                 <header className="panel-head">
-                  <div>
-                    <h2>{version.filename}</h2>
-                    <p className="hint">
-                      {groups.find((g) => g.id === current.group_id)?.name} · v{version.number}
-                      {version.id !== current.current.id ? ' · 历史版本' : ''} ·{' '}
-                      {fileSize(version.size)}
-                    </p>
-                    <p className="hint">
-                      {version.created_by} · {new Date(version.created_at).toLocaleString()}
-                    </p>
+                  <div className="material-preview-heading">
+                    <MaterialIcon kind={version.extension} />
+                    <div>
+                      <h2>{version.filename}</h2>
+                      <p className="hint">
+                        {groups.find((g) => g.id === current.group_id)?.name} · v{version.number}
+                        {version.id !== current.current.id ? ' · 历史版本' : ''} ·{' '}
+                        {fileSize(version.size)}
+                      </p>
+                      <p className="hint">
+                        {version.created_by} · {new Date(version.created_at).toLocaleString()}
+                      </p>
+                    </div>
                   </div>
                   <div className="row">
                     <button className="small" disabled={busy} onClick={() => void showHistory()}>
+                      <Icon name="clock" />
                       历史版本
                     </button>
                     <button
@@ -744,6 +732,7 @@ export function Documents({
                       disabled={busy || loading}
                       onClick={() => openUpload(current.id)}
                     >
+                      <Icon name="upload" />
                       上传新版本
                     </button>
                     <button
@@ -755,6 +744,7 @@ export function Documents({
                       删除资料
                     </button>
                     <a className="action small" href={`${base}/versions/${version.id}/file`}>
+                      <Icon name="download" />
                       下载原件
                     </a>
                   </div>
@@ -822,7 +812,16 @@ export function Documents({
         />
       )}
       {modal && (
-        <DocumentDialog
+        <CaseDialog
+          className="document-dialog"
+          size={modal === 'create' || modal === 'rename' ? 'sm' : 'md'}
+          iconName={
+            modal === 'create' || modal === 'rename' || modal === 'move'
+              ? 'folder'
+              : modal === 'history'
+                ? 'clock'
+                : 'upload'
+          }
           title={
             {
               create: '创建资料分组',
@@ -835,178 +834,176 @@ export function Documents({
           busy={busy}
           onClose={() => setModal(null)}
         >
-          <div className="panel-pad">
-            {(modal === 'create' || modal === 'rename') && (
-              <Form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (modal === 'rename')
-                    void mutate(
-                      `groups/${group}`,
-                      { name: groupName.trim() },
-                      '分组名称已更新。',
-                      'PATCH',
-                    );
-                  else void mutate('groups', { name: groupName.trim() }, '资料分组已创建。');
-                }}
-              >
-                <label className="form-field">
-                  分组名称
-                  <input
-                    autoFocus
-                    required
-                    maxLength={80}
-                    value={groupName}
-                    disabled={busy}
-                    onChange={(e) => setGroupName(e.target.value)}
-                    placeholder="例如：成员管理页面截图"
-                  />
-                </label>
+          {(modal === 'create' || modal === 'rename') && (
+            <Form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (modal === 'rename')
+                  void mutate(
+                    `groups/${group}`,
+                    { name: groupName.trim() },
+                    '分组名称已更新。',
+                    'PATCH',
+                  );
+                else void mutate('groups', { name: groupName.trim() }, '资料分组已创建。');
+              }}
+            >
+              <label className="form-field">
+                分组名称
+                <input
+                  autoFocus
+                  required
+                  maxLength={80}
+                  value={groupName}
+                  disabled={busy}
+                  onChange={(e) => setGroupName(e.target.value)}
+                  placeholder="例如：成员管理页面截图"
+                />
+              </label>
 
-                <button className="primary" disabled={busy || !groupName.trim()}>
-                  {busy ? '正在保存…' : modal === 'rename' ? '保存名称' : '创建分组'}
-                </button>
-              </Form>
-            )}
-            {modal === 'move' && (
-              <>
+              <button className="primary" disabled={busy || !groupName.trim()}>
+                {busy ? '正在保存…' : modal === 'rename' ? '保存名称' : '创建分组'}
+              </button>
+            </Form>
+          )}
+          {modal === 'move' && (
+            <>
+              <GroupSelect
+                groups={library?.groups || []}
+                value={group}
+                onChange={setGroup}
+                disabled={busy}
+              />
+              <p className="hint">将{checked.length}份资料移入此分组。</p>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() =>
+                  void mutate(
+                    'move',
+                    { document_ids: checked, group_id: group },
+                    '所选资料已整理。',
+                  )
+                }
+              >
+                {busy ? '正在保存…' : '保存分组'}
+              </button>
+            </>
+          )}
+          {modal === 'upload' && (
+            <>
+              {!uploadDocument && (
                 <GroupSelect
                   groups={library?.groups || []}
                   value={group}
                   onChange={setGroup}
                   disabled={busy}
                 />
-                <p className="hint">将{checked.length}份资料移入此分组。</p>
-                <button
-                  className="primary"
+              )}
+              <label
+                className={`doc-upload-zone${fileHover ? ' active' : ''}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (!busy) setFileHover(true);
+                }}
+                onDragLeave={() => setFileHover(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setFileHover(false);
+                  const incoming = Array.from(e.dataTransfer.files);
+                  if (!busy && incoming.length)
+                    setFiles((previous) =>
+                      uploadDocument ? incoming : [...previous, ...incoming],
+                    );
+                }}
+              >
+                <Icon name="upload" />
+                <strong>选择文件，或拖放到此处</strong>
+                <span>图片 · Word · PDF · Excel · Markdown · TXT</span>
+                <span>
+                  分块上传，原件完整保留
+                  {uploadDocument ? ' · 仅选择一个新版本文件' : ' · 可一次多选，也可继续添加'}
+                </span>
+                <FilePicker
+                  accept={allowed}
+                  multiple={!uploadDocument}
                   disabled={busy}
-                  onClick={() =>
-                    void mutate(
-                      'move',
-                      { document_ids: checked, group_id: group },
-                      '所选资料已整理。',
-                    )
-                  }
-                >
-                  {busy ? '正在保存…' : '保存分组'}
-                </button>
-              </>
-            )}
-            {modal === 'upload' && (
-              <>
-                {!uploadDocument && (
-                  <GroupSelect
-                    groups={library?.groups || []}
-                    value={group}
-                    onChange={setGroup}
-                    disabled={busy}
-                  />
-                )}
-                <label
-                  className={`doc-upload-zone${fileHover ? ' active' : ''}`}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    if (!busy) setFileHover(true);
-                  }}
-                  onDragLeave={() => setFileHover(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setFileHover(false);
-                    const incoming = Array.from(e.dataTransfer.files);
-                    if (!busy && incoming.length)
+                  onChange={(e) => {
+                    const incoming = e;
+                    if (incoming.length)
                       setFiles((previous) =>
                         uploadDocument ? incoming : [...previous, ...incoming],
                       );
                   }}
-                >
-                  <Icon name="upload" />
-                  <strong>选择文件，或拖放到此处</strong>
-                  <span>图片 · Word · PDF · Excel · Markdown · TXT</span>
-                  <span>
-                    分块上传，原件完整保留
-                    {uploadDocument ? ' · 仅选择一个新版本文件' : ' · 可一次多选，也可继续添加'}
-                  </span>
-                  <FilePicker
-                    accept={allowed}
-                    multiple={!uploadDocument}
-                    disabled={busy}
-                    onChange={(e) => {
-                      const incoming = e;
-                      if (incoming.length)
-                        setFiles((previous) =>
-                          uploadDocument ? incoming : [...previous, ...incoming],
-                        );
-                    }}
-                  />
-                </label>
-                <ul className="doc-upload-list">
-                  {files.map((f, i) => (
-                    <li key={`${f.name}-${i}`}>
-                      <span className="doc-upload-filename">{f.name}</span>
-                      <span>{fileSize(f.size)}</span>
-                      <button
-                        type="button"
-                        className="ghost small"
-                        disabled={busy}
-                        title="移除待上传文件"
-                        aria-label={`移除待上传文件：${f.name}`}
-                        onClick={() => {
-                          setFiles((previous) => previous.filter((_, index) => index !== i));
-                          if (!files.some((other, index) => index !== i && other === f))
-                            uploadIds.current.delete(f);
-                        }}
-                      >
-                        <Icon name="trash" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <p className="hint">文件保存在本项目，上传不调用AI。</p>
-                <button
-                  className="primary"
-                  disabled={busy || !files.length}
-                  onClick={() => void upload()}
-                >
-                  {busy ? '正在保存文件…' : '上传并保存'}
-                </button>
-              </>
-            )}
-            {modal === 'history' && (
-              <>
-                {busy ? (
-                  <p role="status">正在读取历史版本…</p>
-                ) : (
-                  history.map((v) => (
-                    <div className="document-version" key={v.id}>
-                      <div>
-                        <strong>
-                          v{v.number} {v.id === current?.current.id ? '· 当前版本' : ''}
-                        </strong>
-                        <p>{v.filename}</p>
-                        <span className="hint">
-                          {v.created_by} · {new Date(v.created_at).toLocaleString()}
-                        </span>
-                      </div>
-                      <button
-                        onClick={() => {
-                          setHistorical(v);
-                          setModal(null);
-                        }}
-                      >
-                        查看原文
-                      </button>
+                />
+              </label>
+              <ul className="doc-upload-list">
+                {files.map((f, i) => (
+                  <li key={`${f.name}-${i}`}>
+                    <span className="doc-upload-filename">{f.name}</span>
+                    <span>{fileSize(f.size)}</span>
+                    <button
+                      type="button"
+                      className="ghost small"
+                      disabled={busy}
+                      title="移除待上传文件"
+                      aria-label={`移除待上传文件：${f.name}`}
+                      onClick={() => {
+                        setFiles((previous) => previous.filter((_, index) => index !== i));
+                        if (!files.some((other, index) => index !== i && other === f))
+                          uploadIds.current.delete(f);
+                      }}
+                    >
+                      <Icon name="trash" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="hint">文件保存在本项目，上传不调用AI。</p>
+              <button
+                className="primary"
+                disabled={busy || !files.length}
+                onClick={() => void upload()}
+              >
+                {busy ? '正在保存文件…' : '上传并保存'}
+              </button>
+            </>
+          )}
+          {modal === 'history' && (
+            <>
+              {busy ? (
+                <p role="status">正在读取历史版本…</p>
+              ) : (
+                history.map((v) => (
+                  <div className="document-version" key={v.id}>
+                    <div>
+                      <strong>
+                        v{v.number} {v.id === current?.current.id ? '· 当前版本' : ''}
+                      </strong>
+                      <p>{v.filename}</p>
+                      <span className="hint">
+                        {v.created_by} · {new Date(v.created_at).toLocaleString()}
+                      </span>
                     </div>
-                  ))
-                )}
-              </>
-            )}
-            {modalError && (
-              <p role="alert" className="form-error">
-                {modalError}
-              </p>
-            )}
-          </div>
-        </DocumentDialog>
+                    <button
+                      onClick={() => {
+                        setHistorical(v);
+                        setModal(null);
+                      }}
+                    >
+                      查看原文
+                    </button>
+                  </div>
+                ))
+              )}
+            </>
+          )}
+          {modalError && (
+            <p role="alert" className="form-error">
+              {modalError}
+            </p>
+          )}
+        </CaseDialog>
       )}
     </section>
   );

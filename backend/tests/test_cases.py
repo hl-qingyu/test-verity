@@ -465,6 +465,7 @@ class CaseDatabaseTests(unittest.TestCase):
                 "request_id": str(uuid4()),
                 "category_id": cat,
                 "title": f"场景{i}",
+                "description": "快速查找 50% 范围" if i == 3 else "",
                 "module": "用户端" if i % 2 else "Web端",
                 "priority": "P4",
                 "result": "通过",
@@ -493,6 +494,21 @@ class CaseDatabaseTests(unittest.TestCase):
             },
         ).json()
         self.assertEqual(filtered["total"], 6)
+        self.assertEqual(self.post("/search", {"keyword": "12"}).json()["items"][0]["id"], ids[11])
+        self.assertEqual(self.post("/search", {"keyword": "场景0"}).json()["total"], 1)
+        description_matches = self.post("/search", {"keyword": " 50% "}).json()["items"]
+        self.assertEqual([item["id"] for item in description_matches], [ids[3]])
+        self.assertEqual(self.post("/search", {"keyword": "未匹配%"}).json()["total"], 0)
+        self.assertEqual(
+            self.post(
+                "/search",
+                {
+                    "keyword": "场景",
+                    "conditions": [{"field": "module", "operator": "equals", "value": "用户端"}],
+                },
+            ).json()["total"],
+            6,
+        )
         details = self.client.get(self.base + f"/{ids[0]}").json()
         old = details["versions"][0]
         update = {

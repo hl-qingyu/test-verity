@@ -2,6 +2,7 @@ import { PrototypeDirectoryFiles } from './PrototypeDirectoryFiles';
 import { PageJump } from './PageJump';
 import { useEffect, useId, useRef, useState } from 'react';
 import { CaseDialog } from './CaseDialog';
+import { Owl } from './Owl';
 import { Form } from './Form';
 import { FormSelect } from './FormSelect';
 import { CodeFileTree } from './CodeAnalysisNew';
@@ -125,6 +126,8 @@ export function GithubMaterial({
     </>
   );
 }
+const generationSteps = ['名称与模式', '资料与版本', '范围', '确认'];
+
 export function CaseGenerationNew({
   projectId,
   user,
@@ -150,6 +153,13 @@ export function CaseGenerationNew({
   onCreate: (record: GenerationRecord) => Promise<boolean>;
   onSessionEnd: () => void;
 }) {
+  const [step, setStep] = useState(0);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  function changeStep(next: number) {
+    setError('');
+    setStep(next);
+    stepHeading.current?.focus();
+  }
   const [title, setTitle] = useState(''),
     [mode, setMode] = useState<'INITIAL' | 'UPDATE'>('INITIAL'),
     [baselineId, setBaseline] = useState(''),
@@ -263,28 +273,36 @@ export function CaseGenerationNew({
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (submitting.current || inFlight) return;
-    if (baselineId && (!base || base.id !== baselineId || baselineBusy)) {
+    if (!title.trim()) {
+      setError('请填写名称。');
+      return;
+    }
+    if (step >= 1 && baselineId && (!base || base.id !== baselineId || baselineBusy)) {
       setError('请等待所选历史基准读取完成；读取失败时可重新选择。');
       return;
     }
-    if (!materialReady) {
+    if (step >= 1 && !materialReady) {
       setError('请勾选资料、固定版本，并完成每份已选GitHub/链接的文件或页面范围。');
       return;
     }
-    if (reference && !riskId) {
+    if (step >= 1 && picked.some((m) => m.before && m.before === m.version)) {
+      setError('同一资料旧新版本相同，请重新选择。');
+      return;
+    }
+    if (step >= 2 && reference && !riskId) {
       setError('请选择要固定带入的需求风险报告。');
       return;
     }
-    if (scope === '指定功能' && !scopeText.trim()) {
+    if (step >= 2 && scope === '指定功能' && !scopeText.trim()) {
       setError('请填写功能范围。');
       return;
     }
-    if (caseScope === '手动勾选' && !selectedCases.length) {
+    if (step >= 2 && caseScope === '手动勾选' && !selectedCases.length) {
       setError('请勾选用例。');
       return;
     }
-    if (picked.some((m) => m.before && m.before === m.version)) {
-      setError('同一资料旧新版本相同，请重新选择。');
+    if (step < generationSteps.length - 1) {
+      changeStep(step + 1);
       return;
     }
     const signature = JSON.stringify([
@@ -357,22 +375,29 @@ export function CaseGenerationNew({
   return (
     <CaseDialog
       title="新建用例生成"
+      size="xl"
       busy={inFlight}
       onClose={onClose}
       wide
-      className="code-analysis-dialog change-analysis-dialog generation-dialog"
+      className="code-analysis-dialog change-analysis-dialog generation-dialog generation-wizard"
+      icon={<Owl size={44} state="think" />}
       footer={
         <footer className="change-dialog-footer">
           <button type="button" disabled={inFlight} onClick={onClose}>
             取消
           </button>
+          {step > 0 && (
+            <button type="button" disabled={inFlight} onClick={() => changeStep(step - 1)}>
+              上一步
+            </button>
+          )}
           <button
             type="submit"
             form={formId}
             className="primary"
             disabled={inFlight || baselineBusy}
           >
-            {inFlight ? '正在准备并启动…' : '开始用例生成'}
+            {inFlight ? '正在准备并启动…' : step === 3 ? '开始用例生成' : '下一步'}
           </button>
         </footer>
       }
@@ -383,8 +408,26 @@ export function CaseGenerationNew({
             <span className="generation-spinner" aria-hidden="true" /> 正在准备并启动生成任务…
           </p>
         )}
-        <p className="hint">开始后将使用你的 AI 配置，可能计费，并打开本次历史对话。</p>
-        <fieldset disabled={inFlight} className="generation-prepare-fields">
+        <ol className="generation-steps" aria-label="用例生成步骤">
+          {generationSteps.map((label, index) => (
+            <li
+              key={label}
+              aria-current={step === index ? 'step' : undefined}
+              data-done={index < step}
+            >
+              <span aria-hidden="true">{index < step ? '✓' : index + 1}</span>
+              {label}
+            </li>
+          ))}
+        </ol>
+        <h3 ref={stepHeading} tabIndex={-1}>
+          {generationSteps[step]}
+        </h3>
+        <fieldset
+          hidden={step !== 0}
+          disabled={inFlight || step !== 0}
+          className="generation-prepare-fields"
+        >
           <label className="form-field">
             名称
             <input
@@ -394,19 +437,38 @@ export function CaseGenerationNew({
               onChange={(e) => setTitle(e.target.value)}
             />
           </label>
-          <FormSelect
-            label="生成模式"
-            value={mode}
-            options={[
-              { value: 'INITIAL', label: '首次生成' },
-              { value: 'UPDATE', label: '维护已有用例' },
-            ]}
-            onChange={(v) => {
-              setMode(v === 'UPDATE' ? 'UPDATE' : 'INITIAL');
-              setBaseline('');
-              setPicked((old) => old.map((m) => ({ ...m, before: '', update: '' })));
-            }}
-          />
+          <div className="generation-choice-cards" role="radiogroup" aria-label="生成模式">
+            {(
+              [
+                ['INITIAL', '首次生成', '从需求与原型生成全新用例'],
+                ['UPDATE', '维护已有用例', '对照已有用例，给出新增、复用、修改、停用建议'],
+              ] as const
+            ).map(([value, label, explanation]) => (
+              <label key={value}>
+                <input
+                  type="radio"
+                  name="generation-mode"
+                  value={value}
+                  checked={mode === value}
+                  onChange={() => {
+                    setMode(value);
+                    setBaseline('');
+                    setPicked((old) => old.map((m) => ({ ...m, before: '', update: '' })));
+                  }}
+                />
+                <span>
+                  <strong>{label}</strong>
+                  <small>{explanation}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset
+          hidden={step !== 1}
+          disabled={inFlight || step !== 1}
+          className="generation-prepare-fields"
+        >
           {mode === 'UPDATE' && (
             <>
               <FormSelect
@@ -639,6 +701,12 @@ export function CaseGenerationNew({
               <p className="hint">暂无资料，请先添加需求或原型资料。</p>
             )}
           </section>
+        </fieldset>
+        <fieldset
+          hidden={step !== 2}
+          disabled={inFlight || step !== 2}
+          className="generation-prepare-fields"
+        >
           <div className="form-grid">
             <FormSelect
               label="功能范围"
@@ -774,6 +842,53 @@ export function CaseGenerationNew({
             <textarea maxLength={4000} value={focus} onChange={(e) => setFocus(e.target.value)} />
           </label>
         </fieldset>
+        {step === 3 && (
+          <section className="generation-step-review">
+            <dl>
+              <div>
+                <dt>名称</dt>
+                <dd>{title}</dd>
+              </div>
+              <div>
+                <dt>生成模式</dt>
+                <dd>{mode === 'INITIAL' ? '首次生成' : '维护已有用例'}</dd>
+              </div>
+              <div>
+                <dt>资料与版本</dt>
+                <dd>
+                  <ul>
+                    {picked.map((material) => {
+                      const source = options.materials.find(
+                        (item) => item.id === material.documentId,
+                      );
+                      const version = source?.versions.find(
+                        (item) => String(item.id) === material.version,
+                      );
+                      return (
+                        <li key={material.documentId}>
+                          {source?.name || material.name} ·{' '}
+                          {version ? `v${version.number}` : material.version}
+                          {material.paths.length > 0 && ` · 已选 ${material.paths.length} 项`}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </dd>
+              </div>
+              <div>
+                <dt>功能范围</dt>
+                <dd>{scope === '指定功能' ? scopeText : scope}</dd>
+              </div>
+              <div>
+                <dt>现有用例范围</dt>
+                <dd>
+                  {caseScope} · {selectedCases.length} 条
+                </dd>
+              </div>
+            </dl>
+            <p className="hint">开始后将使用你的 AI 配置，可能计费，并打开本次历史对话。</p>
+          </section>
+        )}
         {(error || serverError) && (
           <p className="form-error" role="alert">
             {error || serverError}

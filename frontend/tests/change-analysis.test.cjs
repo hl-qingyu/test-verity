@@ -178,6 +178,7 @@ test('collapsed scopes defer thousands of file nodes and reveal the complete lis
   const Outer = ChangeAnalysis({
     project: { id: 1 },
     user: { id: 7 },
+    pageCache: new Map([['scopeOpen', true]]),
     rows: [row],
     onSessionEnd: () => {},
   });
@@ -628,6 +629,7 @@ test('association plan validates stages, dependencies and chargeable calls while
   const blocked = renderToStaticMarkup(
     React.createElement(ChangeAnalysis, {
       ...props,
+      pageCache: new Map([['scopeOpen', true]]),
       rows: [
         {
           ...parsed,
@@ -777,7 +779,9 @@ test('page actions paginate and open the selected record independent conversatio
   nodes.find((x) => x.type === 'button' && x.props.children === '下一页').props.onClick();
   nodes = elements(render());
   assert.equal(nodes.filter((x) => x.type === 'article').length, 2);
-  nodes.find((x) => x.type === 'button' && x.props.children === '历史对话').props.onClick();
+  nodes
+    .find((x) => x.type === 'button' && x.props.children?.includes?.('历史对话'))
+    .props.onClick();
   nodes = elements(render());
   const conversation = nodes.find((x) => x.type?.name === 'ChangeAnalysisChat');
   assert.equal(conversation.props.record.id, r.id);

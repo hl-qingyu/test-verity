@@ -246,6 +246,8 @@ export function PrototypeEditor({
   }
   return (
     <CaseDialog
+      iconName={kind === 'GITHUB' ? 'git' : kind === 'LINK' ? 'link' : 'upload'}
+      scrollBody={false}
       title={
         directory
           ? source
@@ -263,7 +265,7 @@ export function PrototypeEditor({
       }
       busy={busy}
       onClose={onClose}
-      wide
+      size={kind === 'GITHUB' || directory ? 'lg' : 'md'}
       className="prototype-editor-dialog"
     >
       <Form

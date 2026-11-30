@@ -219,12 +219,9 @@ test('workspace displays adoption alongside existing counts and handles loading 
     );
   const r = { ...record(32), origin: 'SERVER' };
   r.handling.N1 = [{ status: '已应用', draft: r.suggestions[0].design }];
-  assert.match(
-    render(r),
-    /<strong>3\.1%<\/strong><small>采纳率<\/small><small>已采纳 1\/32<\/small>/,
-  );
+  assert.match(render(r), /<strong>3\.1%<\/strong><small>采纳率 · 1\/32<\/small>/);
   assert.match(render(r), /待审阅/);
-  assert.match(render(r), /应用\/复用/);
+  assert.match(render(r), /已入库 \/ 复用/);
   assert.match(render(r), /需人工确认/);
   assert.match(render({ ...r, suggestions: [], handling: {}, rawReports: [{}] }), /暂无生成用例/);
   assert.doesNotMatch(render(null, { detailLoading: true }), /已采纳|NaN|Infinity/);
@@ -276,6 +273,22 @@ test('candidate XLSX exports all 512 rows with 14 literal-text columns, blank fo
   assert.match(xml, /<c r="L2" t="inlineStr"><is><t xml:space="preserve">未测<\/t>/);
   assert.match(xml, /<c r="M2" t="inlineStr"><is><t xml:space="preserve"><\/t>/);
 });
+test('selected library cases keep saved numbers and test records in the Excel export', async () => {
+  const { caseRowsXlsx } = load(src('generationExport.ts'));
+  const row = {
+    ...record(1).suggestions[0].design,
+    serial: 12,
+    number: '=QA-12',
+    result: '通过',
+    tester: '测试成员',
+  };
+  const contents = Buffer.from(await caseRowsXlsx([row]).arrayBuffer()).toString('utf8');
+  assert.equal((contents.match(/<row /g) || []).length, 2);
+  assert.match(contents, /<c r="A2"><v>1<\/v>/);
+  assert.match(contents, /<c r="B2" t="inlineStr"><is><t xml:space="preserve">=QA-12<\/t>/);
+  assert.match(contents, /<c r="L2" t="inlineStr"><is><t xml:space="preserve">通过<\/t>/);
+  assert.match(contents, /<c r="M2" t="inlineStr"><is><t xml:space="preserve">测试成员<\/t>/);
+});
 test('case snapshot uses only the existing readonly endpoint, combines cancellation and rejects truncated scope', async () => {
   let called;
   const read = load(src('generationRead.ts'), {
@@ -314,7 +327,7 @@ test('case snapshot uses only the existing readonly endpoint, combines cancellat
   });
   await assert.rejects(bad.generationCaseSnapshot(7, c.signal), /case_response_invalid/);
 });
-test('formal generation UI keeps expanded records, tabs, server operations and user/project isolated workspace', () => {
+test('formal generation UI collapses records by default and preserves tabs and server operations', () => {
   const { GenerationWorkspace } = load(src('CaseGeneration.tsx'));
   const props = { project: { id: 1 }, user: { id: 1 }, rows: [], onChange() {}, onSessionEnd() {} };
   const html = renderToStaticMarkup(
@@ -325,9 +338,9 @@ test('formal generation UI keeps expanded records, tabs, server operations and u
     ),
   );
   assert.match(html, /生成记录/);
-  assert.match(html, /固定依据与范围/);
-  assert.doesNotMatch(html, /id="generation-records" hidden=""/);
-  assert.match(html, /aria-expanded="true" aria-controls="generation-records"/);
+  assert.match(html, /固定依据 ·/);
+  assert.match(html, /id="generation-records" hidden=""/);
+  assert.match(html, /aria-expanded="false" aria-controls="generation-records"/);
   assert.match(html, /role="tablist"/);
   assert.match(html, /暂无用例生成记录/);
   assert.ok(!html.includes('512条 ·'));
@@ -337,11 +350,13 @@ test('formal generation UI keeps expanded records, tabs, server operations and u
       null,
       React.createElement(GenerationWorkspace, {
         ...props,
+        pageCache: { historyOpen: true },
         rows: [{ ...record(1), origin: 'SERVER' }],
       }),
     ),
   );
   assert.match(populated, /生成预览/);
+  assert.match(populated, /aria-expanded="true" aria-controls="generation-records"/);
   assert.match(populated, /场景1/);
   assert.doesNotMatch(populated, /暂无用例生成记录/);
 });
@@ -423,7 +438,8 @@ test('new generation prepares complete scope without asking users to accept batc
     }),
   );
   assert.match(html, /不对照已有用例/);
-  assert.match(html, /开始用例生成/);
+  assert.match(html, /下一步/);
+  assert.match(html, /名称与模式.*资料与版本.*范围.*确认/s);
   assert.ok(!/500\+分批计划|已核对资料、用例范围和分批调用规则/.test(html));
 });
 

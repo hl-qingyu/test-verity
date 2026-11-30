@@ -253,6 +253,8 @@ function harness() {
         ),
     },
     './Icon': { Icon: () => null },
+    './Owl': { Owl: () => null },
+    './OwlBubble': { OwlBubble: () => null },
     './CaseDialog': {
       CaseDialog: ({ children }) => React.createElement('div', { role: 'dialog' }, children),
     },
@@ -414,7 +416,9 @@ test('leaving overview aborts pending reads; unavailable counts remain unknown a
     h.requests[0].resolve(fixture());
     await h.tick();
     h.render();
-    const refresh = h.nodes().find((n) => n.type === 'button' && n.props?.children === '刷新');
+    const refresh = h
+      .nodes()
+      .find((n) => n.type === 'button' && n.props?.children?.includes('刷新'));
     refresh.props.onClick();
     h.render();
     h.requests.at(-1).reject(Error('project_not_found'));

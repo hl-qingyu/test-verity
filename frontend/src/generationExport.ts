@@ -1,4 +1,5 @@
 import { CASE_COLUMNS } from './caseApi';
+import type { CaseRow, Design } from './caseApi';
 import { currentHandling } from './generationPage';
 import type { GenerationRecord } from './generationPage';
 
@@ -33,10 +34,10 @@ export function generationXlsx(record: GenerationRecord): Blob {
       .map((s) => currentHandling(record, s)?.draft || s.design),
   );
 }
-export function caseDesignXlsx(designs: import('./caseApi').Design[]): Blob {
-  const rows = [
-    CASE_COLUMNS.map((c) => String(c[1])),
-    ...designs.map((d, i) =>
+export function caseDesignXlsx(designs: Design[]): Blob {
+  return caseXlsx(
+    '候选用例',
+    designs.map((d, i) =>
       CASE_COLUMNS.map(([f]) =>
         f === 'serial'
           ? String(i + 1)
@@ -47,8 +48,33 @@ export function caseDesignXlsx(designs: import('./caseApi').Design[]): Blob {
               : d[f],
       ),
     ),
-  ];
-  const sheet = `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rows.map((r, i) => `<row r="${i + 1}">${r.map((c, j) => `<c r="${String.fromCharCode(65 + j)}${i + 1}" t="inlineStr"><is><t xml:space="preserve">${xml(c)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
+  );
+}
+
+export function caseRowsXlsx(cases: CaseRow[]): Blob {
+  return caseXlsx(
+    '测试用例',
+    cases.map((row, index) =>
+      CASE_COLUMNS.map(([field]) => (field === 'serial' ? index + 1 : row[field])),
+    ),
+  );
+}
+
+function caseXlsx(name: string, dataRows: (string | number)[][]): Blob {
+  const rows = [CASE_COLUMNS.map(([, label]) => label), ...dataRows];
+  const sheet = `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rows
+    .map(
+      (row, i) =>
+        `<row r="${i + 1}">${row
+          .map((cell, j) => {
+            const ref = `${String.fromCharCode(65 + j)}${i + 1}`;
+            return typeof cell === 'number'
+              ? `<c r="${ref}"><v>${cell}</v></c>`
+              : `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xml(cell)}</t></is></c>`;
+          })
+          .join('')}</row>`,
+    )
+    .join('')}</sheetData></worksheet>`;
   const files: [string, string][] = [
     [
       '[Content_Types].xml',
@@ -60,7 +86,7 @@ export function caseDesignXlsx(designs: import('./caseApi').Design[]): Blob {
     ],
     [
       'xl/workbook.xml',
-      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="候选用例" sheetId="1" r:id="rId1"/></sheets></workbook>',
+      `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xml(name)}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
     ],
     [
       'xl/_rels/workbook.xml.rels',

@@ -149,6 +149,7 @@ class Search(Input):
     page: int = Field(default=1, ge=1)
     page_size: Literal[10, 20, 50, 100] = 10
     category_id: int | None = Field(default=None, ge=0)
+    keyword: str = Field(default="", max_length=1000)
     conditions: list[SearchCondition] = Field(default_factory=list, max_length=20)
 
 

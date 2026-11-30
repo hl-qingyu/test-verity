@@ -1,30 +1,89 @@
-/* Form dialogs own vertical scrolling; their selection lists grow with the content. */
 html:has(dialog:modal) {
   overflow: hidden;
 }
 
-.account-dialog[open]:is(.code-analysis-dialog, .document-dialog, .case-review-new):not(
-    .generation-detail-dialog
-  ) {
+.account-dialog.case-dialog:modal:not(:has(.case-dialog-surface)) {
+  inset-block-start: min(56px, 8svh);
+  margin-block: 0 auto;
+  max-height: calc(100svh - min(90px, 10svh));
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.account-dialog.case-dialog:modal::backdrop {
+  background: rgb(31 27 45 / 28%);
+  backdrop-filter: blur(4px);
+}
+
+.account-dialog.case-dialog .doc-dialog-head {
+  padding: 20px 22px 14px;
+  border-bottom: 0;
+}
+
+.account-dialog.case-dialog .doc-dialog-head h2 {
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.account-dialog.case-dialog .dialog-title {
+  gap: 14px;
+}
+
+.account-dialog.case-dialog:not(.prototype-editor-dialog, .generation-detail-dialog) > .panel-pad {
+  padding: 4px 22px 20px;
+}
+
+.account-dialog.case-dialog > footer:not(.visually-hidden) {
+  border-top: 1px solid var(--line-subtle);
+  background: #fcfbff;
+}
+
+.account-dialog.case-dialog .doc-dialog-head button.dialog-close {
+  align-self: flex-start;
+}
+
+.account-dialog.case-dialog.owl-confirmation .doc-dialog-head {
+  padding-block: 28px 10px;
+}
+
+.account-dialog.case-dialog[data-confirmation='alert'] .doc-dialog-head {
+  background: linear-gradient(90deg, #ff7a7e, #ffb3b5) top / 100% 3px no-repeat;
+}
+
+.account-dialog.case-dialog[data-confirmation='ask'] .doc-dialog-head {
+  background: linear-gradient(90deg, #f5a623, #ffd89a) top / 100% 3px no-repeat;
+}
+
+@media (max-width: 540px) {
+  .account-dialog.case-dialog:modal:not(:has(.case-dialog-surface)) {
+    inset-block-start: 12px;
+    max-height: calc(100svh - 24px);
+  }
+
+  .account-dialog.case-dialog .doc-dialog-head,
+  .account-dialog.case-dialog:not(.prototype-editor-dialog, .generation-detail-dialog)
+    > .panel-pad {
+    padding-inline: 16px;
+  }
+}
+
+.account-dialog[open]:is([data-scroll-body], .document-dialog:not(.case-dialog)) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  scrollbar-gutter: auto;
 }
 
-.account-dialog[open]:is(.code-analysis-dialog, .document-dialog, .case-review-new):not(
-    .generation-detail-dialog
-  )
-  > .panel-pad {
+.account-dialog[open]:is([data-scroll-body], .document-dialog:not(.case-dialog)) > .panel-pad {
   flex: 1 1 auto;
   min-height: 0;
   max-height: none;
+  overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-gutter: stable;
 }
 
-.account-dialog[open]:is(.code-analysis-dialog, .document-dialog, .case-review-new):not(
-    .generation-detail-dialog
-  )
+.account-dialog[open]:is([data-scroll-body], .document-dialog:not(.case-dialog))
   > :is(.doc-dialog-head, footer) {
   flex-shrink: 0;
 }

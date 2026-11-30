@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CaseDialog } from './CaseDialog';
+import { Icon } from './Icon';
+import { Owl } from './Owl';
 import { Form } from './Form';
 import { FormSelect } from './FormSelect';
 import { overviewModules } from './overviewApi';
@@ -83,7 +86,9 @@ export function AcceptanceEditor({
   }
   return (
     <CaseDialog
+      iconName="shield"
       title="遗漏与基准（按需补充）"
+      size="xl"
       wide
       busy={busy}
       onClose={close}
@@ -251,7 +256,12 @@ export function AcceptanceEditor({
         ))}
       </details>
       {exit && (
-        <CaseDialog title="放弃未保存的清单修改？" busy={false} onClose={() => setExit(false)}>
+        <CaseDialog
+          title="放弃未保存的清单修改？"
+          confirmation="ask"
+          busy={false}
+          onClose={() => setExit(false)}
+        >
           <p>当前清单修改尚未保存。</p>
           <div className="row">
             <button type="button" onClick={() => setExit(false)}>
@@ -283,28 +293,273 @@ function Rules() {
     </details>
   );
 }
-function Values({
-  metrics,
-  module,
-  part,
-}: {
-  metrics: AcceptanceMetrics;
-  module: OverviewModule;
-  part?: 'core' | 'special';
-}) {
+function Values({ metrics, module }: { metrics: AcceptanceMetrics; module: OverviewModule }) {
   const values = acceptanceValues(metrics, module);
   return (
     <dl className="aa-values">
-      {(part === 'core' ? values.slice(0, 5) : part === 'special' ? values.slice(5) : values).map(
-        ([label, value, detail]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-            <small>{detail}</small>
-          </div>
-        ),
-      )}
+      {values.map(([label, value, detail]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+          <small>{detail}</small>
+        </div>
+      ))}
     </dl>
+  );
+}
+
+const acceptanceRates = [0, 1, 2, 4];
+
+function meterTone(value: string) {
+  const rate = Number.parseFloat(value);
+  return rate < 60 ? 'low' : rate < 75 ? 'fair' : rate < 90 ? 'good' : 'high';
+}
+
+function AcceptanceModuleMetrics({
+  metrics,
+  module,
+}: {
+  metrics: AcceptanceMetrics;
+  module: OverviewModule;
+}) {
+  const values = acceptanceValues(metrics, module);
+  const [missingLabel, missing, missingDetail] = values[3];
+  return (
+    <>
+      <dl className="aa-module-meters">
+        {acceptanceRates.map((index) => {
+          const [label, value, detail] = values[index];
+          return (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd title={detail}>
+                <strong>{value === '—' && index === 4 ? '无基准' : value}</strong>
+                <span className="aa-matrix-meter" aria-hidden="true">
+                  {value.endsWith('%') && (
+                    <i data-tone={meterTone(value)} style={{ width: value }} />
+                  )}
+                </span>
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+      <p className="aa-module-missing" title={missingDetail}>
+        <span>{missingLabel}</span>
+        <span>
+          {missing === '—' ? (
+            '未补充基准'
+          ) : (
+            <>
+              <strong>{missing} 项</strong>
+              {metrics.baseline_total ? ` · 基准 ${metrics.baseline_total} 项` : ''}
+            </>
+          )}
+        </span>
+      </p>
+      <ul className="aa-module-tags" aria-label="模块专属指标">
+        {values.slice(5).map(([label, value, detail]) => (
+          <li key={label} className="badge" title={detail}>
+            {label} {value}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function AcceptanceCharts({ groups }: { groups: AcceptanceGroup[] }) {
+  return (
+    <div className="aa-charts">
+      <section className="panel panel-pad">
+        <h3>人工处理结果</h3>
+        <div className="aa-chart-legend">
+          <span data-verdict="valid">人工认可</span>
+          <span data-verdict="invalid">人工未认可</span>
+          <span data-verdict="pending">待人工处理</span>
+        </div>
+        {groups.map(({ module, metrics }) => {
+          const values = metrics
+            ? ([
+                ['valid', '人工认可', metrics.valid],
+                ['invalid', '人工未认可', metrics.invalid + metrics.dismissed],
+                ['pending', '待人工处理', metrics.needs_review + metrics.unreviewed],
+              ] as const)
+            : [];
+          return (
+            <div className="aa-chart-row" key={module}>
+              <div>
+                <strong>{overviewModules[module][0]}</strong>
+                <small>{metrics ? `${metrics.total} 条` : '暂不可用'}</small>
+              </div>
+              {metrics?.total ? (
+                <div className="aa-chart-track" aria-label={overviewModules[module][0]}>
+                  {values.map(
+                    ([key, label, count]) =>
+                      count > 0 && (
+                        <span
+                          key={key}
+                          data-verdict={key}
+                          style={{ flex: count }}
+                          tabIndex={0}
+                          aria-label={`${label} ${count} 条`}
+                          title={`${label} ${count} 条（${Math.round((count / metrics.total) * 100)}%）`}
+                        >
+                          {count / metrics.total >= 0.1 ? count : ''}
+                        </span>
+                      ),
+                  )}
+                </div>
+              ) : (
+                <span className="hint">—</span>
+              )}
+              <span className="aa-chart-processed">
+                {metrics
+                  ? `已处理 ${metrics.valid + metrics.invalid + metrics.dismissed} / ${metrics.total}`
+                  : '—'}
+              </span>
+            </div>
+          );
+        })}
+        <p className="aa-chart-note">每条按该类 AI 原始条目 100% 计，悬停色块查看条数。</p>
+      </section>
+      <section className="panel panel-pad">
+        <h3>可靠性矩阵</h3>
+        <div className="aa-matrix-scroll" tabIndex={0} role="region" aria-label="可靠性矩阵">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">模块</th>
+                {['人工处理进度', '人工认可率', '依据核对率', '基准覆盖率', '关键遗漏'].map(
+                  (label) => (
+                    <th scope="col" key={label}>
+                      {label}
+                    </th>
+                  ),
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map(({ module, metrics }) => {
+                const core = metrics ? acceptanceValues(metrics, module).slice(0, 5) : [];
+                return (
+                  <tr key={module}>
+                    <th scope="row">{overviewModules[module][0]}</th>
+                    {[...acceptanceRates, 3].map((index) => {
+                      const [, rate, detail] = core[index] || [];
+                      const missing = index === 3;
+                      const noBaseline = index === 4 && rate === '—';
+                      return (
+                        <td key={index}>
+                          <span
+                            className={missing ? 'aa-matrix-missing' : 'aa-matrix-value'}
+                            data-no-baseline={noBaseline || undefined}
+                            title={detail}
+                          >
+                            {noBaseline
+                              ? '无基准'
+                              : missing && rate
+                                ? rate === '—'
+                                  ? '未补基准'
+                                  : `${rate} 项`
+                                : rate || '—'}
+                            {rate?.endsWith('%') && (
+                              <span aria-hidden="true" className="aa-matrix-meter">
+                                <i data-tone={meterTone(rate)} style={{ width: rate }} />
+                              </span>
+                            )}
+                          </span>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className="aa-scale">
+          <span>条越长、颜色越深越可靠</span>
+          <span>
+            <i data-tone="low" />
+            低于 60%
+          </span>
+          <span>
+            <i data-tone="fair" />
+            60%–75%
+          </span>
+          <span>
+            <i data-tone="good" />
+            75%–90%
+          </span>
+          <span>
+            <i data-tone="high" />
+            90% 以上
+          </span>
+          <span>
+            <i data-no-baseline="true" />
+            无基准
+          </span>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function AcceptanceDataTable({ groups }: { groups: AcceptanceGroup[] }) {
+  const columns = [
+    '有结果记录',
+    'AI原始条目',
+    '已处理',
+    '人工认可',
+    '人工未认可',
+    '待人工处理',
+    '依据核对',
+    '关键遗漏',
+    '基准覆盖',
+  ];
+  return (
+    <section className="panel panel-pad aa-data-table">
+      <h3>数据表</h3>
+      <div className="aa-matrix-scroll" tabIndex={0} role="region" aria-label="验收指标数据表">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">分析类型</th>
+              {columns.map((label) => (
+                <th key={label} scope="col">
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map(({ module, metrics }) => (
+              <tr key={module}>
+                <th scope="row">{overviewModules[module][0]}</th>
+                {metrics ? (
+                  [
+                    metrics.records,
+                    metrics.total,
+                    metrics.valid + metrics.invalid + metrics.dismissed,
+                    metrics.valid,
+                    metrics.invalid + metrics.dismissed,
+                    metrics.needs_review + metrics.unreviewed,
+                    `${metrics.evidence_sufficient} / ${metrics.evidence_reviewed}`,
+                    metrics.scope_reviewed || metrics.missing ? metrics.missing : '未补充基准',
+                    metrics.baseline_total
+                      ? `${metrics.baseline_covered} / ${metrics.baseline_total}`
+                      : '无人工基准',
+                  ].map((value, index) => <td key={columns[index]}>{value}</td>)
+                ) : (
+                  <td colSpan={columns.length}>暂不可用</td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 
@@ -312,10 +567,16 @@ export function AcceptanceSummary({
   projectId,
   onSelectProject,
   onSessionEnd,
+  pageHeading,
+  scope,
+  showDataTable = false,
 }: {
   projectId: number | null;
   onSelectProject?: (id: number) => void;
   onSessionEnd: () => void;
+  pageHeading?: string;
+  scope?: ReactNode;
+  showDataTable?: boolean;
 }) {
   const [groups, setGroups] = useState<AcceptanceGroup[] | null>(null),
     [error, setError] = useState(''),
@@ -362,16 +623,29 @@ export function AcceptanceSummary({
   const available = groups?.filter((g) => g.available && g.metrics) || [];
   const sum = (key: keyof AcceptanceMetrics) => available.reduce((n, g) => n + g.metrics![key], 0);
   const processed = sum('valid') + sum('invalid') + sum('dismissed');
+  const refreshButton = (
+    <button disabled={loading} onClick={() => setReload((v) => v + 1)}>
+      <Icon name="clock" />
+      {loading ? '读取中…' : '刷新指标'}
+    </button>
+  );
   return (
     <section className="aa-summary" aria-label="AI结果汇总">
-      <div className="panel-head">
-        <div>
+      {pageHeading ? (
+        <header className="page-head">
+          <div>
+            <h1>{pageHeading}</h1>
+            <p>看 AI 的结果有多少被人工认可、依据是否核对过、有没有遗漏。</p>
+          </div>
+          <div className="head-actions">{refreshButton}</div>
+        </header>
+      ) : (
+        <div className="panel-head">
           <h2>结果总览</h2>
+          {refreshButton}
         </div>
-        <button className="ghost small" disabled={loading} onClick={() => setReload((v) => v + 1)}>
-          {loading ? '读取中…' : '刷新指标'}
-        </button>
-      </div>
+      )}
+      {scope}
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -384,19 +658,27 @@ export function AcceptanceSummary({
               已读取 {available.length}/5 类分析。以下总量仅包含已读取模块，暂不可用项请刷新重试。
             </p>
           )}
-          <dl className="aa-totals">
-            {[
-              ['有结果记录', sum('records')],
-              ['AI原始条目', sum('total')],
-              ['已明确处理', processed],
-              ['待人工处理', sum('needs_review') + sum('unreviewed')],
-            ].map(([label, value]) => (
-              <div className="panel" key={label}>
-                <dt>{label}</dt>
-                <dd>{available.length ? value : '—'}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="owl-acceptance-summary">
+            <Owl size={72} follow />
+            <dl className="aa-totals">
+              {[
+                ['有结果记录', sum('records')],
+                ['AI原始条目', sum('total')],
+                ['已明确处理', processed],
+                ['待人工处理', sum('needs_review') + sum('unreviewed')],
+              ].map(([label, value]) => (
+                <div className="panel" key={label}>
+                  <dt>{label}</dt>
+                  <dd>{available.length ? value : '—'}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          {showDataTable ? (
+            <AcceptanceDataTable groups={groups} />
+          ) : (
+            <AcceptanceCharts groups={groups} />
+          )}
         </>
       )}
       {!groups && loading ? (
@@ -404,46 +686,51 @@ export function AcceptanceSummary({
           正在汇总验收指标…
         </p>
       ) : (
-        groups?.map((g, index) => (
-          <article className="panel aa-module" key={g.module}>
-            <div className="aa-module-head">
-              <div className="aa-module-title">
-                <span className="aa-module-number" aria-hidden="true">
-                  0{index + 1}
-                </span>
-                <div>
-                  <h3>{overviewModules[g.module][0]}</h3>
-                  {g.metrics && (
-                    <p className="hint">
-                      {g.metrics.records} 次有结果记录 · {g.metrics.total} 条AI原始条目
-                    </p>
+        groups && (
+          <section className="aa-modules">
+            <h2>分模块明细</h2>
+            <div className="aa-module-grid">
+              {groups?.map((g, index) => (
+                <article className="panel aa-module" key={g.module}>
+                  <div className="aa-module-head">
+                    <div className="aa-module-title">
+                      <span className="aa-module-number" aria-hidden="true">
+                        0{index + 1}
+                      </span>
+                      <div>
+                        <h3>{overviewModules[g.module][0]}</h3>
+                        {g.metrics && (
+                          <p className="hint">
+                            {g.metrics.records} 次有结果记录 · {g.metrics.total} 条AI原始条目
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    {projectId !== null && (
+                      <Link
+                        className="action ghost small"
+                        to={overviewModules[g.module][1]}
+                        onClick={() => onSelectProject?.(projectId)}
+                      >
+                        进入分析
+                      </Link>
+                    )}
+                  </div>
+                  {g.available && g.metrics ? (
+                    <>
+                      {g.metrics.records === 0 && (
+                        <p className="hint aa-empty">暂无有结果的分析记录。</p>
+                      )}
+                      <AcceptanceModuleMetrics metrics={g.metrics} module={g.module} />
+                    </>
+                  ) : (
+                    <p className="hint">暂不可用</p>
                   )}
-                </div>
-              </div>
-              {projectId !== null && (
-                <Link
-                  className="action ghost small"
-                  to={overviewModules[g.module][1]}
-                  onClick={() => onSelectProject?.(projectId)}
-                >
-                  进入分析
-                </Link>
-              )}
+                </article>
+              ))}
             </div>
-            {g.available && g.metrics ? (
-              <>
-                {g.metrics.records === 0 && <p className="hint aa-empty">暂无有结果的分析记录。</p>}
-                <Values metrics={g.metrics} module={g.module} part="core" />
-                <div className="aa-special">
-                  <h4>模块专属指标</h4>
-                  <Values metrics={g.metrics} module={g.module} part="special" />
-                </div>
-              </>
-            ) : (
-              <p className="hint">暂不可用</p>
-            )}
-          </article>
-        ))
+          </section>
+        )
       )}
       <p className="aa-footnote">“—”表示暂无评价样本；覆盖率仅针对人工基准清单。</p>
       <Rules />

@@ -122,7 +122,7 @@ test('summary and detail reads preserve scope, cancellation and reject foreign o
   }
   response = row();
   assert.equal((await api.generationDetail(7, '10', controller.signal)).id, '10');
-  assert.match(calls.at(-1)[0], /case-generation\/10$/);
+  assert.match(calls.at(-1)[0], /case-generation\/10\?include_raw=false$/);
   await assert.rejects(
     api.generationDetail(7, '11', controller.signal),
     /generation_response_invalid/,

@@ -129,10 +129,29 @@ export function CaseEditor({
   const categories = detail?.categories || metadata.categories;
   return (
     <CaseDialog
+      iconName="list"
       title={id === null ? '新建用例' : `用例 ${detail?.number || '…'}`}
+      size="xl"
       busy={busy}
       onClose={onClose}
       wide
+      footer={
+        <footer className="change-dialog-footer">
+          <button type="button" disabled={busy} onClick={onClose}>
+            {historic ? '关闭' : '取消'}
+          </button>
+          {!loading && !historic && (
+            <button
+              type="submit"
+              form="case-design-form"
+              className="primary"
+              disabled={busy || (id !== null && !detail)}
+            >
+              {busy ? '正在保存…' : '保存用例'}
+            </button>
+          )}
+        </footer>
+      }
     >
       {loading ? (
         <p role="status">正在加载用例…</p>
@@ -236,6 +255,7 @@ export function CaseEditor({
             )}
           </div>
           <Form
+            id="case-design-form"
             onSubmit={(e) => {
               e.preventDefault();
               void save();
@@ -345,11 +365,6 @@ export function CaseEditor({
                 ))}
               </div>
             </details>
-            {!historic && (
-              <button className="primary" disabled={busy || (id !== null && !detail)}>
-                {busy ? '正在保存…' : '保存用例'}
-              </button>
-            )}
           </Form>
           {view && (
             <details className="evidence">

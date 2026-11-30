@@ -361,7 +361,9 @@ function LocalEditor({
   }
   return (
     <CaseDialog
+      iconName="folder"
       title={source ? '编辑本地代码目录' : '添加本地代码目录'}
+      size="lg"
       busy={busy}
       onClose={onClose}
       wide
@@ -618,7 +620,14 @@ function LocalHistory({
     }
   }
   return (
-    <CaseDialog title={`读取变化记录 · ${source.name}`} busy={false} onClose={onClose} wide>
+    <CaseDialog
+      iconName="clock"
+      title={`读取变化记录 · ${source.name}`}
+      size="lg"
+      busy={false}
+      onClose={onClose}
+      wide
+    >
       <p className="hint">显示本浏览器的读取历史，时间为发现时间。</p>
       {error && (
         <p className="form-error" role="alert">

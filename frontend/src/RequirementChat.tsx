@@ -1,3 +1,5 @@
+import { Icon } from './Icon';
+import { Owl } from './Owl';
 import { usePolling } from './usePolling';
 import { callModeName, readSelectedAI } from './aiConfiguration';
 import { PageJump } from './PageJump';
@@ -295,6 +297,7 @@ function Chat({
           <p>{detail?.title || '正在加载分析记录…'}</p>
         </div>
         <Link className="action" to="/requirements">
+          <Icon name="chevronLeft" />
           返回需求分析
         </Link>
       </header>
@@ -484,19 +487,22 @@ function Chat({
               void send();
             }}
           >
-            <label className="field-label">
-              继续提问
-              <textarea
-                name="question"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                rows={3}
-                required
-                maxLength={8000}
-                disabled={busy}
-                placeholder="例如：这个功能还遗漏了哪些异常情况？"
-              />
-            </label>
+            <div className="owl-chat-field">
+              <Owl size={30} follow />
+              <label className="field-label">
+                继续提问
+                <textarea
+                  name="question"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  rows={3}
+                  required
+                  maxLength={8000}
+                  disabled={busy}
+                  placeholder="例如：这个功能还遗漏了哪些异常情况？"
+                />
+              </label>
+            </div>
             <div className="row">
               <span className="hint">仅发送给本人配置的AI服务</span>
               <button className="primary" disabled={busy || loading || !detail || active}>
@@ -656,7 +662,7 @@ function ManualRiskDialog({
     }
   }
   return (
-    <CaseDialog title="添加为风险点" busy={busy} onClose={onClose} wide>
+    <CaseDialog title="人工添加风险点" iconName="plus" size="lg" busy={busy} onClose={onClose}>
       <Form onSubmit={(event) => void submit(event)}>
         <p className="hint">核对依据后再入库。</p>
         <FormSelect

@@ -408,7 +408,9 @@ export async function generationSummaries(
 }
 export async function generationDetail(projectId: number, runId: string, signal?: AbortSignal) {
   const row = parseGenerationRecord(
-    await apiRequest<unknown>(`${generationBase(projectId)}/${runId}`, { signal }),
+    await apiRequest<unknown>(`${generationBase(projectId)}/${runId}?include_raw=false`, {
+      signal,
+    }),
     projectId,
   );
   if (row.id !== runId) throw Error('generation_response_invalid');

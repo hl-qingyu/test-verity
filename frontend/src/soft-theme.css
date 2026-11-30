@@ -29,6 +29,10 @@
   --preview-focus: #d8c8f9;
   --radius-card: 18px;
   --radius-control: 10px;
+  --button-label-size: 14px;
+  --button-small-label-size: 13px;
+  --dialog-section-gap: 12px;
+  --dialog-action-gap: 16px;
   --card-shadow: 0 1px 2px #1f1b2d0a, 0 10px 30px -20px #6e56cf73;
   --button-shadow: 0 1px 2px #1f1b2d0d;
   --primary-shadow: 0 6px 16px -8px #6e56cfe6;
@@ -37,7 +41,8 @@
   --workspace-background:
     radial-gradient(900px 420px at 55% -140px, #e9e3ff, transparent 70%),
     radial-gradient(600px 360px at 100% 100%, #ffe9f2, transparent 70%), var(--paper);
-  --primary-gradient: linear-gradient(135deg, #785bd8, var(--accent) 48%, #5a3fc0);
+  --primary-gradient: linear-gradient(135deg, #704fc8, #654bc6 48%, #5a3fc0);
+  --primary-hover-gradient: linear-gradient(135deg, #5b45b8, #5238ad 48%, #49309e);
   --selected-gradient: linear-gradient(90deg, #ede7ff, #f8eeff);
   --pastel-gradient: linear-gradient(135deg, #f3efff, #fbefff);
   --aurora-gradient: linear-gradient(120deg, #b9a8ff, #ff9ec7 45%, #ffc98b 75%, #9fd8ff);
@@ -315,8 +320,56 @@ h1 {
 }
 
 button,
-.action {
+.action,
+.button-link {
   border-radius: var(--radius-control);
+}
+
+:is(button, .action, .button-link):not(
+    :where(.link, .req-select-trigger, [role='option'], [role='tab'])
+  ) {
+  font-size: var(--button-label-size);
+}
+
+:is(button, .action, .button-link).small:not(:where(.link, [role='option'], [role='tab'])) {
+  font-size: var(--button-small-label-size);
+}
+
+:where(
+    dialog.account-dialog,
+    dialog.modal:not(.prototype-image-viewer, .prototype-link-viewer, .cg-review-dialog)
+  )
+  :is(.panel-pad, .modal-body, .panel-pad > form, .modal-body > form):not(:where(.stack))
+  > :where(p, .form-field, .field-label, .form-grid, .account-form-grid, fieldset, details)
+  + :where(p, .form-field, .field-label, .form-grid, .account-form-grid, fieldset, details):not(
+    :where(.mt, .mt-s, .mb, [hidden])
+  ) {
+  margin-block-start: var(--dialog-section-gap);
+}
+
+:where(
+    dialog.account-dialog,
+    dialog.modal:not(.prototype-image-viewer, .prototype-link-viewer, .cg-review-dialog)
+  )
+  :is(.panel-pad, .modal-body, .panel-pad > form, .modal-body > form):not(:where(.stack))
+  > :where(p, .form-field, .field-label, .form-grid, .account-form-grid, fieldset, details)
+  + :where(.row, .account-dialog-actions):has(> button):not(
+    :where(.mt, .mt-s, .prototype-editor-footer, .change-dialog-footer)
+  ) {
+  margin-block-start: var(--dialog-action-gap);
+}
+
+:where(dialog.account-dialog, dialog.modal)
+  :is(.panel-pad, .modal-body):not(.stack)
+  > :where(p, label, section, details, .form-grid, .doc-upload-zone)
+  + button.primary:not(:where(.mt, .mt-s)) {
+  margin-block-start: var(--dialog-action-gap);
+}
+
+:where(dialog.account-dialog)
+  :where(.account-dialog-actions, .change-dialog-footer, .prototype-editor-footer)
+  > :is(button, .action, .button-link):not(:where(.small, .link, .dialog-close)) {
+  font-size: var(--button-label-size);
 }
 
 .ov-shortcut-buttons .action {
@@ -325,24 +378,38 @@ button,
   box-shadow: var(--button-shadow);
 }
 
-button:hover:not(:disabled),
-.action:hover {
-  background: var(--surface-hover);
+:is(button, .action, .button-link):is(:hover, :focus-visible):not(
+    :where(.primary, .link, :disabled, [aria-disabled='true'])
+  ) {
+  background-color: var(--surface-hover);
 }
 
-:is(button, .action).primary {
+:is(button, .action, .button-link).primary {
+  --button-gradient: var(--primary-gradient);
   background:
-    linear-gradient(108deg, transparent 39%, #ffffff36 50%, transparent 61%) 100% 0 / 240% 100%,
-    var(--primary-gradient);
+    linear-gradient(108deg, transparent 39%, #ffffff1a 50%, transparent 61%)
+      var(--sheen-position, 100%) 0 / 240% 100%,
+    var(--button-gradient);
   border-color: var(--accent);
   color: var(--white);
   box-shadow: var(--primary-shadow);
 }
 
-:is(button, .action).primary:hover:not(:disabled) {
-  background-position: 0 0;
+:is(button, .action, .button-link).primary:is(:hover, :focus-visible):not(
+    :where(:disabled, [aria-disabled='true'])
+  ) {
+  --button-gradient: var(--primary-hover-gradient);
+  --sheen-position: 0%;
   border-color: var(--accent-hover);
   box-shadow: 0 12px 26px -10px #6e56cfee;
+}
+
+:is(a, button.link):hover:not(
+    :where(.primary, .nav-item, .brand, .action, .button-link, :disabled)
+  ) {
+  color: var(--accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 button.lime {
@@ -438,6 +505,10 @@ button.lime {
 .req-select-options [role='option'][aria-selected='true'] {
   background: var(--accent-tint);
   color: var(--accent-hover);
+}
+
+.req-select-options [role='option'][aria-selected='true']:hover:not(:disabled) {
+  background: var(--accent-tint);
 }
 
 :is(.account-table, .case-table, .markdown-table) thead th {
@@ -615,18 +686,18 @@ dialog.modal {
     translate: 2px 0;
   }
 
-  :is(button, .action).primary {
+  :is(button, .action, .button-link).primary {
     transition:
       background-position 500ms var(--motion-ease),
       box-shadow 200ms,
       translate 180ms;
   }
 
-  :is(button, .action).primary:hover:not(:disabled) {
+  :is(button, .action, .button-link).primary:hover:not(:disabled) {
     translate: 0 -1px;
   }
 
-  :is(button, .action).primary:active:not(:disabled) {
+  :is(button, .action, .button-link).primary:active:not(:disabled) {
     translate: 0 0;
   }
 

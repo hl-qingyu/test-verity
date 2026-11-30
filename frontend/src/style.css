@@ -117,16 +117,10 @@ button {
     background 0.15s,
     box-shadow 0.15s;
 }
-button:hover:not(:disabled) {
-  background: var(--surface-hover);
-}
 button.primary {
   background: var(--accent);
   color: white;
   border-color: var(--accent);
-}
-button.primary:hover {
-  background: var(--ink-secondary);
 }
 button.lime {
   background: var(--accent-tint);
@@ -1339,7 +1333,7 @@ a {
 
 /* Resizable/collapsible sidebar; mobile keeps its existing overlay behavior. */
 :root {
-  --sidebar-expanded: 224px;
+  --sidebar-expanded: 236px;
   --sidebar-current: var(--sidebar-expanded);
 }
 .sidebar-toggle {
@@ -1642,7 +1636,7 @@ a {
 }
 
 .app {
-  --sidebar-current: var(--sidebar-expanded, 224px);
+  --sidebar-current: var(--sidebar-expanded);
 }
 .app.sidebar-collapsed {
   --sidebar-current: 72px;
@@ -1880,6 +1874,12 @@ a {
 .documents-layout > .panel {
   min-width: 0;
   overflow: hidden;
+}
+.material-list-note {
+  margin: 0;
+  padding: 12px 16px;
+  color: var(--muted);
+  font-size: 12px;
 }
 .document-group {
   border-top: 1px solid var(--line);
@@ -2777,11 +2777,6 @@ a {
   color: var(--ink);
   min-width: 0;
 }
-.case-selected-count {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--muted);
-}
 .case-search-panel {
   padding: 18px 20px;
   border-bottom: 1px solid var(--line);
@@ -3098,9 +3093,6 @@ a {
   .case-table th:nth-child(2),
   .case-table td:nth-child(2) {
     left: 0;
-  }
-  .case-selected-count {
-    margin-left: 0;
   }
 }
 .case-import-blocked {

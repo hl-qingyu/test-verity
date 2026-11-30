@@ -19,6 +19,7 @@ function harness(mode = 'remote', pageCache) {
     tree,
     summaryReads = 0;
   const react = {
+    lazy: require('react').lazy,
     useState(initial) {
       const i = cursor++;
       if (mode === 'export' && i === 19) initial = true;

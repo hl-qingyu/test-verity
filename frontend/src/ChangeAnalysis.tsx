@@ -2,16 +2,17 @@ import { usePolling } from './usePolling';
 import { AnalysisCandidateReview } from './AnalysisCandidateReview';
 import { useCachedView } from './pageViewCache';
 import type { PageViewCache } from './pageViewCache';
-import { AIConfigurationSummary } from './AIConfigurationSummary';
 import { AnalysisRecordDelete } from './AnalysisRecordDelete';
 import { PageJump } from './PageJump';
 import { AcceptancePanel } from './AnalysisAcceptance';
+import { AnalysisSummaryText } from './AnalysisSummaryText';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import type { Project } from './Projects';
 import type { User } from './Auth';
 import type { OverviewTarget } from './OverviewEntry';
 import { CaseDialog } from './CaseDialog';
+import { Owl } from './Owl';
 import { Form } from './Form';
 import { FormSelect } from './FormSelect';
 import { ChangeAnalysisNew } from './ChangeAnalysisNew';
@@ -244,6 +245,15 @@ function ChangeWorkspace({
     return () => c.abort();
   }, []);
   const record = rows.find((x) => x.id === selected) || (selected ? null : rows[0]) || null;
+  const showRecordDiagnostics = !!(
+    record &&
+    (record.error_code ||
+      record.batches ||
+      record.can_cancel ||
+      record.can_retry ||
+      record.candidate_available ||
+      record.can_revalidate)
+  );
   const base = `/api/projects/${project?.id || 0}/change-analysis`;
   const entrySelection = useRef(selected);
   useEffect(() => {
@@ -422,6 +432,8 @@ function ChangeWorkspace({
     setHandlingFilter('');
   }
   const historyButton = useHistoryButton(chat);
+  const [recordsOpen, setRecordsOpen] = useCachedView(pageCache, 'recordsOpen', true);
+  const [scopeOpen, setScopeOpen] = useCachedView(pageCache, 'scopeOpen', false);
 
   function choose(id: string) {
     setSelected(id);
@@ -543,10 +555,12 @@ function ChangeWorkspace({
       <header className="page-head">
         <div>
           <h1>{chat ? '变更分析对话' : '变更分析'}</h1>
+          {!chat && <p>比较固定的新旧版本。静态结论和回归建议不代表测试通过。</p>}
         </div>
         <div className="head-actions">
           {chat ? (
             <button className="ghost" onClick={() => setChat(false)}>
+              <Icon name="chevronLeft" />
               返回变更分析
             </button>
           ) : (
@@ -556,10 +570,11 @@ function ChangeWorkspace({
                 disabled={!project || loading}
                 onClick={() => void openNew()}
               >
-                <Icon name="branch" />
+                <Icon name="plus" />
                 {loading ? '加载来源…' : '新建变更分析'}
               </button>
               <button className="ghost" disabled={!project} onClick={() => setImportOpen(true)}>
+                <Icon name="upload" />
                 导入分析结果
               </button>
               <button
@@ -571,6 +586,7 @@ function ChangeWorkspace({
                   setReference('');
                 }}
               >
+                <Icon name="message" />
                 历史对话
               </button>
             </>
@@ -596,24 +612,164 @@ function ChangeWorkspace({
         <>
           {!chat && (
             <section className="panel code-analysis-overview">
-              <div>
-                <span className="eyebrow">
+              <Owl size={72} follow />
+              <div className="analysis-summary-copy">
+                <p className="analysis-summary-meta">
                   {record ? changeModes[record.mode] : '固定版本比较'}
-                </span>
-                <h2>{record?.title || '暂无变更分析'}</h2>
-                <p>
-                  <AIConfigurationSummary value={record?.ai} />
+                  {record &&
+                    ` · ${record.pairs.map((p) => p.before).join(' / ')} → ${record.pairs.map((p) => p.after).join(' / ')}`}
                 </p>
-
-                <p className="hint">
-                  {record
-                    ? `${record.pairs.map((p) => p.before).join(' / ')} → ${record.pairs.map((p) => p.after).join(' / ')}`
-                    : '选择旧基准 → 选择新目标'}
-                </p>
-                {record && (
-                  <>
-                    <span className="badge orange">{status(record)}</span>
-                    {record.summary && <p>{record.summary}</p>}
+                <h2>
+                  {record?.title || '暂无变更分析'}
+                  {record && (
+                    <span className={`badge ${status(record) === '已完成' ? 'green' : 'orange'}`}>
+                      {status(record)}
+                    </span>
+                  )}
+                </h2>
+                <AnalysisSummaryText text={record?.summary} />
+              </div>
+              <div className="code-analysis-stats">
+                {(['changes', 'impacts'] as ChangeTab[]).map((key) => (
+                  <button
+                    type="button"
+                    key={key}
+                    data-tone={key === 'impacts' ? 'red' : undefined}
+                    aria-pressed={tab === key}
+                    disabled={record?.status !== 'COMPLETED' || !record.loaded}
+                    onClick={() => {
+                      setTab(key);
+                      setPage(1);
+                    }}
+                  >
+                    <strong>
+                      {record?.status === 'COMPLETED' && record.loaded
+                        ? changeItems(record, key).length
+                        : '—'}
+                    </strong>
+                    <small>{changeTabs[key]}</small>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  disabled={record?.status !== 'COMPLETED' || !record.loaded}
+                  data-tone="orange"
+                  onClick={() => {
+                    setTab('impacts');
+                    setPage(1);
+                  }}
+                >
+                  <strong>
+                    {record?.status === 'COMPLETED' && record.loaded
+                      ? record.impacts.filter((x) => x.cause === 'introduced').length
+                      : '—'}
+                  </strong>
+                  <small>本次引入</small>
+                </button>
+                <button
+                  type="button"
+                  data-tone="green"
+                  aria-pressed={tab === 'regressions'}
+                  disabled={record?.status !== 'COMPLETED' || !record.loaded}
+                  onClick={() => {
+                    setTab('regressions');
+                    setPage(1);
+                  }}
+                >
+                  <strong>
+                    {record?.status === 'COMPLETED' && record.loaded
+                      ? changeItems(record, 'regressions').length
+                      : '—'}
+                  </strong>
+                  <small>建议回归</small>
+                </button>
+              </div>
+              <div className="owl-summary-actions">
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={!record?.loaded}
+                  onClick={() => setCompare(true)}
+                >
+                  <Icon name="eye" />
+                  查看新旧对照
+                </button>
+                <div className="analysis-layout-controls">
+                  <button
+                    type="button"
+                    className="small"
+                    aria-expanded={recordsOpen}
+                    onClick={() => setRecordsOpen((open) => !open)}
+                  >
+                    分析记录 · {rows.length}
+                  </button>
+                  <button
+                    type="button"
+                    className="small"
+                    aria-expanded={scopeOpen}
+                    onClick={() => setScopeOpen((open) => !open)}
+                  >
+                    比较范围
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
+          {!chat && project && record && (
+            <AcceptancePanel
+              projectId={project.id}
+              module="changes"
+              refreshKey={record.revision}
+              recordId={Number(record.id)}
+              onSessionEnd={onSessionEnd}
+            />
+          )}
+          <div
+            className={chat ? 'code-chat-layout' : 'code-analysis-workspace analysis-layout'}
+            data-records-open={recordsOpen}
+            data-scope-open={scopeOpen}
+          >
+            {(chat || recordsOpen) && nav}
+            {record?.terminal_available && (
+              <AnalysisCliHistory
+                kind="changes"
+                projectId={project.id}
+                recordId={record.id}
+                open={chat}
+                cancelUrl={`${base}/${record.id}/cancel`}
+                reference={reference}
+                onClose={() => setChat(false)}
+                errorMessage={(e) => changeError(e, onSessionEnd)}
+              />
+            )}
+            {chat ? (
+              record?.terminal_available ? null : record ? (
+                <ChangeAnalysisChat
+                  key={record.id}
+                  record={record}
+                  findingKey={reference}
+                  onClearFinding={() => setReference('')}
+                  onSessionEnd={onSessionEnd}
+                />
+              ) : (
+                <section className="panel panel-pad">请先选择已完成记录。</section>
+              )
+            ) : (
+              <section className="panel change-results">
+                <div className="panel-head">
+                  <div>
+                    <h2>本次变更结果</h2>
+                  </div>
+                  <button
+                    className="ghost small"
+                    disabled={!record || record.status !== 'COMPLETED' || !record.loaded}
+                    onClick={() => setExporting(true)}
+                  >
+                    导出完整记录
+                  </button>
+                </div>
+                {record && showRecordDiagnostics && (
+                  <div className="change-record-diagnostics">
                     {record.error_code && (
                       <p className="form-error">
                         {changeError(new Error(record.error_code), onSessionEnd)}
@@ -682,7 +838,7 @@ function ChangeWorkspace({
                         </div>
                       </details>
                     )}
-                    <div className="row mt">
+                    <div className="row">
                       {record.can_cancel && (
                         <button
                           className="small"
@@ -734,88 +890,8 @@ function ChangeWorkspace({
                         使用你的当前AI配置创建新任务，原失败记录保留。
                       </p>
                     )}
-                  </>
-                )}
-              </div>
-              <div className="code-analysis-stats">
-                {(['changes', 'impacts'] as ChangeTab[]).map((key) => (
-                  <span key={key}>
-                    <strong>
-                      {record?.status === 'COMPLETED' && record.loaded
-                        ? changeItems(record, key).length
-                        : '—'}
-                    </strong>
-                    <small>{changeTabs[key]}</small>
-                  </span>
-                ))}
-                <span>
-                  <strong>
-                    {record?.status === 'COMPLETED' && record.loaded
-                      ? record.impacts.filter((x) => x.cause === 'introduced').length
-                      : '—'}
-                  </strong>
-                  <small>本次引入</small>
-                </span>
-                <span>
-                  <strong>
-                    {record?.status === 'COMPLETED' && record.loaded
-                      ? changeItems(record, 'regressions').length
-                      : '—'}
-                  </strong>
-                  <small>建议回归</small>
-                </span>
-              </div>
-            </section>
-          )}
-          {!chat && project && record && (
-            <AcceptancePanel
-              projectId={project.id}
-              module="changes"
-              refreshKey={record.revision}
-              recordId={Number(record.id)}
-              onSessionEnd={onSessionEnd}
-            />
-          )}
-          <div className={chat ? 'code-chat-layout' : 'code-analysis-workspace'}>
-            {nav}
-            {record?.terminal_available && (
-              <AnalysisCliHistory
-                kind="changes"
-                projectId={project.id}
-                recordId={record.id}
-                open={chat}
-                cancelUrl={`${base}/${record.id}/cancel`}
-                reference={reference}
-                onClose={() => setChat(false)}
-                errorMessage={(e) => changeError(e, onSessionEnd)}
-              />
-            )}
-            {chat ? (
-              record?.terminal_available ? null : record ? (
-                <ChangeAnalysisChat
-                  key={record.id}
-                  record={record}
-                  findingKey={reference}
-                  onClearFinding={() => setReference('')}
-                  onSessionEnd={onSessionEnd}
-                />
-              ) : (
-                <section className="panel panel-pad">请先选择已完成记录。</section>
-              )
-            ) : (
-              <section className="panel change-results">
-                <div className="panel-head">
-                  <div>
-                    <h2>本次变更结果</h2>
                   </div>
-                  <button
-                    className="ghost small"
-                    disabled={!record || record.status !== 'COMPLETED' || !record.loaded}
-                    onClick={() => setExporting(true)}
-                  >
-                    导出完整记录
-                  </button>
-                </div>
+                )}
                 <div className="tabs change-result-tabs" role="tablist" aria-label="变更结果">
                   {(Object.entries(changeTabs) as [ChangeTab, string][]).map(
                     ([key, name], i, entries) => (
@@ -1013,7 +1089,9 @@ function ChangeWorkspace({
                 )}
               </section>
             )}
-            <ChangeScope record={record} onCompare={() => setCompare(true)} />
+            {(chat || scopeOpen) && (
+              <ChangeScope record={record} onCompare={() => setCompare(true)} />
+            )}
           </div>
         </>
       )}
@@ -1062,7 +1140,14 @@ function ChangeWorkspace({
         />
       )}
       {record && compare && (
-        <CaseDialog title="固定新旧对照" busy={false} wide onClose={() => setCompare(false)}>
+        <CaseDialog
+          iconName="eye"
+          title="固定新旧对照"
+          size="xl"
+          busy={false}
+          wide
+          onClose={() => setCompare(false)}
+        >
           <p className="notice">
             {record.status !== 'COMPLETED'
               ? '当前任务未完成，以下仅显示已固定范围。'
@@ -1088,7 +1173,13 @@ function ChangeWorkspace({
         </CaseDialog>
       )}
       {record && exporting && (
-        <CaseDialog title="导出完整变更记录" busy={false} onClose={() => setExporting(false)}>
+        <CaseDialog
+          iconName="external"
+          title="导出完整变更记录"
+          size="sm"
+          busy={false}
+          onClose={() => setExporting(false)}
+        >
           <p className="hint">导出当前记录的全部结果与人工处理，不受筛选限制。</p>
           <div className="row mt">
             <button className="primary" onClick={() => void exportRecord('markdown')}>
@@ -1132,7 +1223,9 @@ function ChangeDetail({
   const formId = useId();
   return (
     <CaseDialog
+      iconName="zap"
       title={`${item.key} · ${item.title}`}
+      size="xl"
       busy={busy}
       onClose={onClose}
       wide

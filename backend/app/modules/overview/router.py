@@ -13,6 +13,11 @@ def summary(project_id: int, actor: Actor, db: DB, query: Annotated[schemas.Quer
     return service.summary(project_id, actor, db, query)
 
 
+@router.get("/active-tasks")
+def active_tasks(project_id: int, actor: Actor, db: DB):
+    return service.active_task_counts(project_id, actor, db)
+
+
 @router.get("/attention")
 def attention(
     project_id: int, actor: Actor, db: DB, query: Annotated[schemas.AttentionQuery, Query()]

@@ -294,7 +294,14 @@ export function CaseTableEditor({
         </div>
       </div>
       {uniform && (
-        <CaseDialog title="统一修改字段" busy={busy} onClose={() => setUniform(false)} wide>
+        <CaseDialog
+          iconName="list"
+          title="统一修改字段"
+          size="md"
+          busy={busy}
+          onClose={() => setUniform(false)}
+          wide
+        >
           <p className="doc-note">
             范围：{scopeLabel}，共{snapshot.items.length}
             条，包含其他分页。仅修改勾选字段；勾选后留空表示清空该字段。
@@ -347,7 +354,12 @@ export function CaseTableEditor({
         </CaseDialog>
       )}
       {confirm && (
-        <CaseDialog title="确认保存用例" busy={busy} onClose={() => setConfirm(null)}>
+        <CaseDialog
+          title="确认保存用例"
+          confirmation="happy"
+          busy={busy}
+          onClose={() => setConfirm(null)}
+        >
           <p>
             将{confirm === 'uniform' ? '统一修改' : '保存'}
             {affected}条用例。范围：{scopeLabel}。
@@ -381,6 +393,7 @@ export function CaseTableEditor({
       {blocker.state === 'blocked' && !leave && (
         <CaseDialog
           title={busy ? '正在保存，请稍候' : '放弃未保存修改？'}
+          confirmation="ask"
           busy={busy}
           onClose={() => blocker.reset()}
         >
@@ -394,7 +407,12 @@ export function CaseTableEditor({
         </CaseDialog>
       )}
       {leave && (
-        <CaseDialog title="放弃未保存修改？" busy={busy} onClose={() => setLeave(null)}>
+        <CaseDialog
+          title="放弃未保存修改？"
+          confirmation="ask"
+          busy={busy}
+          onClose={() => setLeave(null)}
+        >
           <p>离开后本次草稿将丢失，尚未修改已保存的用例。</p>
           <div className="row">
             <button onClick={() => setLeave(null)}>继续编辑</button>

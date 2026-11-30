@@ -13,6 +13,7 @@ from app.modules.code_analysis.router import router as code_analysis_router
 from app.modules.documents.router import router as documents_router
 from app.modules.github.router import router as github_router
 from app.modules.local_code.router import router as local_code_router
+from app.modules.notifications.router import router as notifications_router
 from app.modules.overview.router import router as overview_router
 from app.modules.projects.router import router as projects_router
 from app.modules.prototypes.router import router as prototypes_router
@@ -23,6 +24,7 @@ router = APIRouter()
 router.include_router(analysis_terminal_router)
 router.include_router(acceptance_router)
 router.include_router(overview_router)
+router.include_router(notifications_router)
 router.include_router(skills_router)
 router.include_router(case_analysis_router)
 router.include_router(local_code_router)

@@ -53,6 +53,7 @@ function harness() {
         if (dep === 'react') return react;
         const stubs = {
           './CaseDialog': { CaseDialog: 'dialog' },
+          './Owl': { Owl: 'owl' },
           './Form': { Form: 'form' },
           './FormSelect': { FormSelect: 'select' },
           './CodeAnalysisNew': { CodeFileTree: 'file-tree' },
@@ -118,9 +119,13 @@ function harness() {
   }
   function fill() {
     field('名称', 'input').props.onChange({ target: { value: '新生成范围' } });
+    void submit();
     render()
       .find((n) => n.type === 'input' && n.props.type === 'checkbox')
       .props.onChange({ target: { checked: true } });
+    void submit();
+    void submit();
+    assert.equal(requests.length, 0);
   }
   const button = (label) => render().find((n) => n.type === 'button' && text(n) === label),
     submit = () =>
@@ -159,7 +164,7 @@ test('prepare failure restores controls, displays server error inside modal and 
   await pending;
   assert.equal(h.button('开始用例生成').props.disabled, false);
   assert.equal(h.button('取消').props.disabled, false);
-  assert.equal(h.render().find((n) => n.type === 'fieldset').props.disabled, false);
+  assert.equal(h.button('上一步').props.disabled, false);
   assert.ok(
     h.render().some((n) => n.props?.role === 'alert' && text(n) === '资料读取失败，请重试'),
   );
@@ -168,7 +173,9 @@ test('prepare failure restores controls, displays server error inside modal and 
   assert.equal(h.requests[1].draft.id, id);
   h.requests[1].resolve(false);
   await pending;
+  for (let i = 0; i < 3; i++) h.button('上一步').props.onClick();
   h.field('名称', 'input').props.onChange({ target: { value: '修改后的范围' } });
+  for (let i = 0; i < 3; i++) await h.submit();
   pending = h.submit();
   assert.notEqual(h.requests[2].draft.id, id);
   h.requests[2].resolve(false);

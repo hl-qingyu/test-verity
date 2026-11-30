@@ -1,41 +1,61 @@
-import './prototype-directory.css';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthStatus, Login, useAuth } from './Auth';
 import type { User } from './Auth';
 import { platformRoleLabels } from './accountRoles';
-import { Platform } from './Platform';
 import { Icon } from './Icon';
+import { CaseDialog } from './CaseDialog';
+import { Owl } from './Owl';
 import { CreateProjectDialog, ProjectSettings, useProjects } from './Projects';
-import { Documents } from './Documents';
-import { Prototypes } from './Prototypes';
-import { Cases } from './Cases';
-import { RiskReports } from './RiskReports';
-import { CodeAnalysis } from './CodeAnalysis';
-import { ChangeAnalysis } from './ChangeAnalysis';
-import { CaseGeneration } from './CaseGeneration';
 import type { GenerationPageCache } from './CaseGeneration';
-import { CaseAnalysis } from './CaseAnalysis';
-import { Skills } from './Skills';
 import { ProjectOverview } from './ProjectOverview';
-import { AIResultsAcceptance } from './AIResultsAcceptance';
 import { OverviewEntry } from './OverviewEntry';
-import { RequirementChat } from './RequirementChat';
+import { OverviewTaskLink } from './OverviewTaskLink';
+import { Notifications } from './Notifications';
+import { notificationStates } from './notificationApi';
+
+const AIResultsAcceptance = lazy(() =>
+  import('./AIResultsAcceptance').then((m) => ({ default: m.AIResultsAcceptance })),
+);
+const CaseAnalysis = lazy(() =>
+  import('./CaseAnalysis').then((m) => ({ default: m.CaseAnalysis })),
+);
+const CaseGeneration = lazy(() =>
+  import('./CaseGeneration').then((m) => ({ default: m.CaseGeneration })),
+);
+const Cases = lazy(() => import('./Cases').then((m) => ({ default: m.Cases })));
+const ChangeAnalysis = lazy(() =>
+  import('./ChangeAnalysis').then((m) => ({ default: m.ChangeAnalysis })),
+);
+const CodeAnalysis = lazy(() =>
+  import('./CodeAnalysis').then((m) => ({ default: m.CodeAnalysis })),
+);
+const Documents = lazy(() => import('./Documents').then((m) => ({ default: m.Documents })));
+const Platform = lazy(() => import('./Platform').then((m) => ({ default: m.Platform })));
+const Prototypes = lazy(() => import('./Prototypes').then((m) => ({ default: m.Prototypes })));
+const RequirementChat = lazy(() =>
+  import('./RequirementChat').then((m) => ({ default: m.RequirementChat })),
+);
+const RiskReports = lazy(() => import('./RiskReports').then((m) => ({ default: m.RiskReports })));
+const Skills = lazy(() => import('./Skills').then((m) => ({ default: m.Skills })));
 
 type SidebarLayout = { width: number; collapsed: boolean };
+const DEFAULT_SIDEBAR_WIDTH = 236;
 const SIDEBAR_STORAGE = 'verity-sidebar-layout';
 const clampSidebarWidth = (value: number) =>
-  Math.max(200, Math.min(360, Number.isFinite(value) ? value : 224));
+  Math.max(200, Math.min(360, Number.isFinite(value) ? value : DEFAULT_SIDEBAR_WIDTH));
 function readSidebarLayout(): SidebarLayout {
   try {
     const value = JSON.parse(localStorage.getItem(SIDEBAR_STORAGE) || 'null');
     return {
-      width: clampSidebarWidth(typeof value?.width === 'number' ? value.width : 224),
+      width: clampSidebarWidth(
+        typeof value?.width === 'number' ? value.width : DEFAULT_SIDEBAR_WIDTH,
+      ),
       collapsed: value?.collapsed === true,
     };
   } catch {
-    return { width: 224, collapsed: false };
+    return { width: DEFAULT_SIDEBAR_WIDTH, collapsed: false };
   }
 }
 
@@ -45,27 +65,27 @@ const groups = [
     title: '项目资料',
     items: [
       ['/documents', '需求资料', 'file'],
-      ['/prototypes', '原型资料', 'template'],
+      ['/prototypes', '原型资料', 'image'],
       ['/cases', '用例管理', 'list'],
     ],
   },
   {
     title: 'AI 分析工作台',
     items: [
-      ['/requirements', '需求分析', 'spark'],
-      ['/generate', '用例生成', 'list'],
+      ['/requirements', '需求分析', 'stars'],
+      ['/generate', '用例生成', 'layers'],
       ['/coverage', '用例分析', 'chart'],
-      ['/code', '代码分析', 'code'],
-      ['/changes', '变更分析', 'branch'],
+      ['/code', '代码分析', 'git'],
+      ['/changes', '变更分析', 'zap'],
     ],
   },
   {
     title: '配置与管理',
     items: [
       ['/skills', 'Skill 管理', 'spark'],
-      ['/ai-acceptance', 'AI结果验收', 'chart'],
+      ['/ai-acceptance', 'AI结果验收', 'shield'],
       ['/project', '项目设置', 'settings'],
-      ['/platform', '平台设置', 'sliders'],
+      ['/platform', '平台设置', 'user'],
     ],
   },
 ];
@@ -107,6 +127,29 @@ function Workspace({ user, onLogout }: { user: User; onLogout: (user: User | nul
   const documentId = Number.isSafeInteger(sourceId) && sourceId > 0 ? sourceId : undefined;
   const [menuOpen, setMenuOpen] = useState(false);
   const [help, setHelp] = useState(false);
+  const [taskCounts, setTaskCounts] = useState<{
+    projectId: number;
+    queued: number;
+    running: number;
+  }>();
+  const receiveTaskCounts = useCallback(
+    (projectId: number, counts: { queued: number; running: number } | null) => {
+      setTaskCounts((previous) => {
+        if (!counts) return previous?.projectId === projectId ? undefined : previous;
+        if (
+          previous?.projectId === projectId &&
+          previous.queued === counts.queued &&
+          previous.running === counts.running
+        )
+          return previous;
+        return { projectId, ...counts };
+      });
+    },
+    [],
+  );
+  const [completions, setCompletions] = useState(
+    new Map<number, { message: string; time: number }>(),
+  );
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
   const current = modules.find((m) => m[0] === pathname)?.[1] || '页面不存在';
@@ -294,7 +337,9 @@ function Workspace({ user, onLogout }: { user: User; onLogout: (user: User | nul
           onPointerUp={() => finishResize()}
           onPointerCancel={() => finishResize(true)}
           onLostPointerCapture={() => finishResize()}
-          onDoubleClick={() => updateSidebar({ ...sidebarValue.current, width: 224 })}
+          onDoubleClick={() =>
+            updateSidebar({ ...sidebarValue.current, width: DEFAULT_SIDEBAR_WIDTH })
+          }
           onKeyDown={(event) => {
             if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
             event.preventDefault();
@@ -308,10 +353,10 @@ function Workspace({ user, onLogout }: { user: User; onLogout: (user: User | nul
           }}
         />
         <Link to="/" className="brand" aria-label="质序首页">
-          <div className="brand-mark">v</div>
+          <Owl follow wave />
           <div>
             <strong>质序</strong>
-            <small>VERITY / AI QUALITY</small>
+            <small>软件质量分析平台</small>
           </div>
         </Link>
         <div className="project-pick">
@@ -413,6 +458,57 @@ function Workspace({ user, onLogout }: { user: User; onLogout: (user: User | nul
             </Fragment>
           ))}
         </nav>
+        {projectId && (
+          <OverviewTaskLink key={projectId} projectId={projectId} onCounts={receiveTaskCounts} />
+        )}
+        <details className="account-menu sidebar-account" ref={accountMenu}>
+          <summary
+            className="account-trigger"
+            aria-label={`账号菜单：${user.display_name}`}
+            title="账号菜单"
+          >
+            <span className="avatar" aria-hidden="true">
+              {user.display_name.slice(0, 1)}
+            </span>
+            <span className="sidebar-account-label">
+              <strong>{user.display_name}</strong>
+              <small>{platformRoleLabels[user.platform_role]}</small>
+            </span>
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="m4 6 4 4 4-4"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </summary>
+          <div className="account-dropdown">
+            <div className="account-menu-info">
+              <strong>{user.display_name}</strong>
+              <span>账号：{user.login_name}</span>
+              <span>{platformRoleLabels[user.platform_role]}</span>
+            </div>
+            <button type="button" className="account-logout" disabled={loggingOut} onClick={logout}>
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path
+                  d="M8 4H4v12h4m4-10 4 4-4 4m-4-4h8"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              {loggingOut ? '正在退出…' : '退出登录'}
+            </button>
+            {logoutError && (
+              <p className="form-error" role="alert">
+                {logoutError}
+              </p>
+            )}
+          </div>
+        </details>
       </aside>
       <div className="shell">
         <header className="topbar">
@@ -427,66 +523,36 @@ function Workspace({ user, onLogout }: { user: User; onLogout: (user: User | nul
             </button>
             <div className="breadcrumb">
               <span>工作空间</span>
-              <span>/</span>
+              <Icon name="chevron" />
               <span>{projects.current?.name || '未选择项目'}</span>
-              <span>/</span>
+              <Icon name="chevron" />
               <strong>{current}</strong>
             </div>
           </div>
           <div className="topbar-right">
             <span className="demo-label">GitHub 只读接入</span>
-            <button className="ghost small" aria-label="说明" onClick={() => setHelp(!help)}>
-              ⓘ
+            <button className="ghost small" aria-haspopup="dialog" onClick={() => setHelp(true)}>
+              <Icon name="file" />
+              业务说明
             </button>
-            <details className="account-menu" ref={accountMenu}>
-              <summary
-                className="account-trigger"
-                aria-label={`账号菜单：${user.display_name}`}
-                title="账号菜单"
-              >
-                <span className="avatar" aria-hidden="true">
-                  {user.display_name.slice(0, 1)}
-                </span>
-                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path
-                    d="m4 6 4 4 4-4"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </summary>
-              <div className="account-dropdown">
-                <div className="account-menu-info">
-                  <strong>{user.display_name}</strong>
-                  <span>账号：{user.login_name}</span>
-                  <span>{platformRoleLabels[user.platform_role]}</span>
-                </div>
-                <button
-                  type="button"
-                  className="account-logout"
-                  disabled={loggingOut}
-                  onClick={logout}
-                >
-                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                    <path
-                      d="M8 4H4v12h4m4-10 4 4-4 4m-4-4h8"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  {loggingOut ? '正在退出…' : '退出登录'}
-                </button>
-                {logoutError && (
-                  <p className="form-error" role="alert">
-                    {logoutError}
-                  </p>
-                )}
-              </div>
-            </details>
+            <Notifications
+              selectProject={chooseProject}
+              onSessionEnd={endSession}
+              reportCompletion={(items) => {
+                const recent = new Map<number, { message: string; time: number }>();
+                const cutoff = Date.now() - 120000;
+                for (const item of items) {
+                  const time = Date.parse(item.createdAt);
+                  if (!Number.isFinite(time) || time <= cutoff || recent.has(item.projectId))
+                    continue;
+                  recent.set(item.projectId, {
+                    message: `${item.title} · ${notificationStates[item.status]}`,
+                    time,
+                  });
+                }
+                setCompletions(recent);
+              }}
+            />
           </div>
         </header>
         <main className="main" tabIndex={-1}>
@@ -511,251 +577,275 @@ function Workspace({ user, onLogout }: { user: User; onLogout: (user: User | nul
             />
           )}
           {help && (
-            <div role="status" className="panel panel-pad mb">
-              <p className="smalltext">Git 来源仅支持读取。</p>
-            </div>
+            <CaseDialog
+              title={`业务说明 · ${current}`}
+              size="md"
+              busy={false}
+              onClose={() => setHelp(false)}
+              footer={
+                <footer className="change-dialog-footer">
+                  <button type="button" onClick={() => setHelp(false)}>
+                    收起说明
+                  </button>
+                </footer>
+              }
+            >
+              <section>
+                <h3>填写要求</h3>
+                <ul>
+                  <li>资料按固定版本参与分析，后续上传会保留已发起任务的输入。</li>
+                  <li>AI 调用使用当前用户本人的配置。</li>
+                </ul>
+              </section>
+              <section className="mt">
+                <h3>操作说明</h3>
+                <ul>
+                  <li>Git 来源仅支持读取。</li>
+                  <li>分析结果由人工核对，测试通过以实际测试记录为准。</li>
+                </ul>
+              </section>
+            </CaseDialog>
           )}
-          <Routes>
-            <Route
-              path="/ai-acceptance"
-              element={
-                <AIResultsAcceptance
-                  user={user}
-                  pageCache={accountViews.acceptance}
-                  projects={projects.projects}
-                  projectsLoading={projects.loading}
-                  onSelectProject={projects.setSelected}
-                  onSessionEnd={endSession}
-                />
-              }
-            />
-            <Route
-              path="/skills"
-              element={
-                <Skills user={user} onSessionEnd={endSession} pageCache={accountViews.skills} />
-              }
-            />
-            <Route
-              path="/"
-              element={
-                <ProjectOverview
-                  key={`${user.id}:${projects.current?.id}`}
-                  project={projects.current}
-                  pageCache={projectViews.overview}
-                  onSessionEnd={endSession}
-                />
-              }
-            />
-            <Route
-              path="/prototypes"
-              element={
-                <Prototypes
-                  key={`${projectId}:${documentId}`}
-                  project={projects.current}
-                  documentId={documentId}
-                  pageCache={projectViews.prototypes}
-                  onSessionEnd={endSession}
-                />
-              }
-            />
-            <Route
-              path="/project"
-              element={
-                <ProjectSettings
-                  key={projects.current?.id || 0}
-                  project={projects.current}
-                  pageCache={projectViews.settings}
-                  user={user}
-                  onChanged={projects.reload}
-                  onSessionEnd={endSession}
-                />
-              }
-            />
-            <Route
-              path="/documents"
-              element={
-                <Documents
-                  key={`${projectId}:${documentId}`}
-                  project={projects.current}
-                  documentId={documentId}
-                  pageCache={projectViews.documents}
-                  onSessionEnd={endSession}
-                />
-              }
-            />
-            <Route
-              path="/cases"
-              element={
-                <Cases
-                  key={projects.current?.id || 0}
-                  project={projects.current}
-                  pageCache={projectViews.cases}
-                  onSessionEnd={endSession}
-                />
-              }
-            />
-            <Route
-              path="/requirements"
-              element={
-                <OverviewEntry
-                  projectId={projects.current?.id}
-                  projectLoading={projects.loading}
-                  module="requirements"
-                >
-                  {(target) => (
-                    <RiskReports
-                      key={`${projects.current?.id}:${target?.recordType}:${target?.id}:${target?.state}`}
-                      project={projects.current}
-                      onSessionEnd={endSession}
-                      overviewTarget={target}
-                      pageCache={target ? undefined : projectViews.requirements}
-                    />
-                  )}
-                </OverviewEntry>
-              }
-            />
-            <Route
-              path="/requirements/chat/:reportId"
-              element={
-                <RequirementChat
-                  project={projects.current}
-                  onSessionEnd={endSession}
-                  pageCache={projectViews.requirementChat}
-                />
-              }
-            />
-            <Route
-              path="/code"
-              element={
-                <OverviewEntry
-                  projectId={projects.current?.id}
-                  projectLoading={projects.loading}
-                  module="code"
-                >
-                  {(target) => (
-                    <CodeAnalysis
-                      key={`${projects.current?.id}:${target?.recordType}:${target?.id}:${target?.group}:${target?.state}`}
-                      project={projects.current}
-                      user={user}
-                      onSessionEnd={endSession}
-                      overviewTarget={target}
-                      pageCache={target ? undefined : projectViews.code}
-                    />
-                  )}
-                </OverviewEntry>
-              }
-            />
-            <Route
-              path="/changes"
-              element={
-                <OverviewEntry
-                  projectId={projects.current?.id}
-                  projectLoading={projects.loading}
-                  module="changes"
-                >
-                  {(target) => (
-                    <ChangeAnalysis
-                      key={`${projects.current?.id}:${target?.recordType}:${target?.id}:${target?.group}:${target?.state}`}
-                      project={projects.current}
-                      user={user}
-                      onSessionEnd={endSession}
-                      overviewTarget={target}
-                      pageCache={target ? undefined : projectViews.changes}
-                    />
-                  )}
-                </OverviewEntry>
-              }
-            />
-            <Route
-              path="/generate"
-              element={
-                <OverviewEntry
-                  projectId={projects.current?.id}
-                  projectLoading={projects.loading}
-                  module="generate"
-                >
-                  {(target) => (
-                    <CaseGeneration
-                      key={`${projects.current?.id}:${target?.recordType}:${target?.id}:${target?.group}:${target?.state}`}
-                      project={projects.current}
-                      user={user}
-                      onSessionEnd={endSession}
-                      overviewTarget={target}
-                      pageCache={target ? undefined : generationPageCache}
-                    />
-                  )}
-                </OverviewEntry>
-              }
-            />
-            <Route
-              path="/coverage"
-              element={
-                <OverviewEntry
-                  projectId={projects.current?.id}
-                  projectLoading={projects.loading}
-                  module="coverage"
-                >
-                  {(target) => (
-                    <CaseAnalysis
-                      key={`${projects.current?.id}:${target?.recordType}:${target?.id}:${target?.group}:${target?.state}`}
-                      project={projects.current}
-                      user={user}
-                      onSessionEnd={endSession}
-                      overviewTarget={target}
-                      pageCache={target ? undefined : projectViews.coverage}
-                    />
-                  )}
-                </OverviewEntry>
-              }
-            />
-            {modules
-              .filter(
-                (m) =>
-                  m[0] !== '/skills' &&
-                  m[0] !== '/ai-acceptance' &&
-                  m[0] !== '/' &&
-                  m[0] !== '/platform' &&
-                  m[0] !== '/project' &&
-                  m[0] !== '/documents' &&
-                  m[0] !== '/prototypes' &&
-                  m[0] !== '/cases' &&
-                  m[0] !== '/code' &&
-                  m[0] !== '/changes' &&
-                  m[0] !== '/generate' &&
-                  m[0] !== '/coverage' &&
-                  m[0] !== '/requirements',
-              )
-              .map(([path, name]) => (
-                <Route key={path} path={path} element={<Pending name={name} />} />
-              ))}
-            <Route
-              path="/platform"
-              element={
-                <Platform
-                  user={user}
-                  onSessionEnd={endSession}
-                  onUserChange={onLogout}
-                  pageCache={accountViews.platform}
-                />
-              }
-            />
-            <Route path="/interfaces" element={<Navigate to="/documents" replace />} />
-            <Route path="/projects" element={<Navigate to="/project" replace />} />
-            <Route path="/settings" element={<Navigate to="/platform" replace />} />
-            <Route path="*" element={<Pending name="页面不存在" />} />
-          </Routes>
-          <footer className="footer-note">
-            <span>VERITY · 让每一个质量判断都有依据</span>
-            <span>
-              {pathname === '/'
-                ? '项目摘要 · 人工审阅'
-                : pathname === '/ai-acceptance'
-                  ? 'AI结果验收 · 管理员可见'
-                  : pathname === '/changes'
-                    ? '静态证据 · 人工审阅'
-                    : '分析功能待接入'}
-            </span>
-          </footer>
+          <Suspense
+            fallback={
+              <p className="panel-pad muted" role="status">
+                正在加载页面…
+              </p>
+            }
+          >
+            <Routes>
+              <Route
+                path="/ai-acceptance"
+                element={
+                  <AIResultsAcceptance
+                    user={user}
+                    pageCache={accountViews.acceptance}
+                    projects={projects.projects}
+                    projectsLoading={projects.loading}
+                    onSelectProject={projects.setSelected}
+                    onSessionEnd={endSession}
+                  />
+                }
+              />
+              <Route
+                path="/skills"
+                element={
+                  <Skills user={user} onSessionEnd={endSession} pageCache={accountViews.skills} />
+                }
+              />
+              <Route
+                path="/"
+                element={
+                  <ProjectOverview
+                    displayName={user.display_name}
+                    taskCounts={taskCounts?.projectId === projectId ? taskCounts : undefined}
+                    completion={projectId === undefined ? undefined : completions.get(projectId)}
+                    key={`${user.id}:${projects.current?.id}`}
+                    project={projects.current}
+                    pageCache={projectViews.overview}
+                    onSessionEnd={endSession}
+                  />
+                }
+              />
+              <Route
+                path="/prototypes"
+                element={
+                  <Prototypes
+                    key={`${projectId}:${documentId}`}
+                    project={projects.current}
+                    documentId={documentId}
+                    pageCache={projectViews.prototypes}
+                    onSessionEnd={endSession}
+                  />
+                }
+              />
+              <Route
+                path="/project"
+                element={
+                  <ProjectSettings
+                    key={projects.current?.id || 0}
+                    project={projects.current}
+                    pageCache={projectViews.settings}
+                    user={user}
+                    onChanged={projects.reload}
+                    onSessionEnd={endSession}
+                  />
+                }
+              />
+              <Route
+                path="/documents"
+                element={
+                  <Documents
+                    key={`${projectId}:${documentId}`}
+                    project={projects.current}
+                    documentId={documentId}
+                    pageCache={projectViews.documents}
+                    onSessionEnd={endSession}
+                  />
+                }
+              />
+              <Route
+                path="/cases"
+                element={
+                  <Cases
+                    key={projects.current?.id || 0}
+                    project={projects.current}
+                    pageCache={projectViews.cases}
+                    onSessionEnd={endSession}
+                  />
+                }
+              />
+              <Route
+                path="/requirements"
+                element={
+                  <OverviewEntry
+                    projectId={projects.current?.id}
+                    projectLoading={projects.loading}
+                    module="requirements"
+                  >
+                    {(target) => (
+                      <RiskReports
+                        key={`${projects.current?.id}:${target?.recordType}:${target?.id}:${target?.state}`}
+                        project={projects.current}
+                        onSessionEnd={endSession}
+                        overviewTarget={target}
+                        pageCache={target ? undefined : projectViews.requirements}
+                      />
+                    )}
+                  </OverviewEntry>
+                }
+              />
+              <Route
+                path="/requirements/chat/:reportId"
+                element={
+                  <RequirementChat
+                    project={projects.current}
+                    onSessionEnd={endSession}
+                    pageCache={projectViews.requirementChat}
+                  />
+                }
+              />
+              <Route
+                path="/code"
+                element={
+                  <OverviewEntry
+                    projectId={projects.current?.id}
+                    projectLoading={projects.loading}
+                    module="code"
+                  >
+                    {(target) => (
+                      <CodeAnalysis
+                        key={`${projects.current?.id}:${target?.recordType}:${target?.id}:${target?.group}:${target?.state}`}
+                        project={projects.current}
+                        user={user}
+                        onSessionEnd={endSession}
+                        overviewTarget={target}
+                        pageCache={target ? undefined : projectViews.code}
+                      />
+                    )}
+                  </OverviewEntry>
+                }
+              />
+              <Route
+                path="/changes"
+                element={
+                  <OverviewEntry
+                    projectId={projects.current?.id}
+                    projectLoading={projects.loading}
+                    module="changes"
+                  >
+                    {(target) => (
+                      <ChangeAnalysis
+                        key={`${projects.current?.id}:${target?.recordType}:${target?.id}:${target?.group}:${target?.state}`}
+                        project={projects.current}
+                        user={user}
+                        onSessionEnd={endSession}
+                        overviewTarget={target}
+                        pageCache={target ? undefined : projectViews.changes}
+                      />
+                    )}
+                  </OverviewEntry>
+                }
+              />
+              <Route
+                path="/generate"
+                element={
+                  <OverviewEntry
+                    projectId={projects.current?.id}
+                    projectLoading={projects.loading}
+                    module="generate"
+                  >
+                    {(target) => (
+                      <CaseGeneration
+                        key={`${projects.current?.id}:${target?.recordType}:${target?.id}:${target?.group}:${target?.state}`}
+                        project={projects.current}
+                        user={user}
+                        onSessionEnd={endSession}
+                        overviewTarget={target}
+                        pageCache={target ? undefined : generationPageCache}
+                      />
+                    )}
+                  </OverviewEntry>
+                }
+              />
+              <Route
+                path="/coverage"
+                element={
+                  <OverviewEntry
+                    projectId={projects.current?.id}
+                    projectLoading={projects.loading}
+                    module="coverage"
+                  >
+                    {(target) => (
+                      <CaseAnalysis
+                        key={`${projects.current?.id}:${target?.recordType}:${target?.id}:${target?.group}:${target?.state}`}
+                        project={projects.current}
+                        user={user}
+                        onSessionEnd={endSession}
+                        overviewTarget={target}
+                        pageCache={target ? undefined : projectViews.coverage}
+                      />
+                    )}
+                  </OverviewEntry>
+                }
+              />
+              {modules
+                .filter(
+                  (m) =>
+                    m[0] !== '/skills' &&
+                    m[0] !== '/ai-acceptance' &&
+                    m[0] !== '/' &&
+                    m[0] !== '/platform' &&
+                    m[0] !== '/project' &&
+                    m[0] !== '/documents' &&
+                    m[0] !== '/prototypes' &&
+                    m[0] !== '/cases' &&
+                    m[0] !== '/code' &&
+                    m[0] !== '/changes' &&
+                    m[0] !== '/generate' &&
+                    m[0] !== '/coverage' &&
+                    m[0] !== '/requirements',
+                )
+                .map(([path, name]) => (
+                  <Route key={path} path={path} element={<Pending name={name} />} />
+                ))}
+              <Route
+                path="/platform"
+                element={
+                  <Platform
+                    user={user}
+                    onSessionEnd={endSession}
+                    onUserChange={onLogout}
+                    pageCache={accountViews.platform}
+                  />
+                }
+              />
+              <Route path="/interfaces" element={<Navigate to="/documents" replace />} />
+              <Route path="/projects" element={<Navigate to="/project" replace />} />
+              <Route path="/settings" element={<Navigate to="/platform" replace />} />
+              <Route path="*" element={<Pending name="页面不存在" />} />
+            </Routes>
+          </Suspense>
         </main>
       </div>
     </div>

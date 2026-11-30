@@ -28,13 +28,13 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
-  margin: 18px 0;
+  margin: 16px 0;
 }
 .ov-stat {
   display: flex;
   flex-direction: column;
-  gap: 11px;
-  padding: 19px 20px;
+  gap: 4px;
+  padding: 16px 18px;
   text-align: left;
   align-items: stretch;
   min-width: 0;
@@ -51,6 +51,7 @@
   justify-content: space-between;
   gap: 8px;
   font-weight: 600;
+  font-size: 13px;
 }
 .ov-stat-title .icon {
   width: 15px;
@@ -58,9 +59,10 @@
   color: var(--muted);
 }
 .ov-stat-value {
-  font-size: 32px;
-  font-weight: 650;
+  font-size: 30px;
+  font-weight: 700;
   line-height: 1.25;
+  letter-spacing: -0.03em;
   overflow-wrap: anywhere;
 }
 .ov-stat-value small {
@@ -73,6 +75,38 @@
   font-weight: 400;
   white-space: normal;
   line-height: 1.6;
+}
+.ov-project-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+.ov-project-meta span + span::before {
+  content: '·';
+  margin-inline-end: 8px;
+}
+.ov-state {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin-block: 16px;
+  padding: 42px 20px;
+  text-align: center;
+}
+.ov-state h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.ov-state p {
+  margin: 0;
+  color: var(--muted);
+}
+.ov-state :is(button, .action) {
+  margin-top: 8px;
+}
+.ov-stat-value[data-unavailable='true'] {
+  font-size: 18px;
+  line-height: 37.5px;
 }
 .ov-shortcuts {
   display: flex;

@@ -94,7 +94,9 @@ export function CaseAnalysisNew({
   }
   return (
     <CaseDialog
+      iconName="chart"
       title={parentId ? '关联复核 · 新建分析' : '新建用例分析'}
+      size="xl"
       busy={busy}
       onClose={onClose}
       wide

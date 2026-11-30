@@ -1,4 +1,4 @@
-import { CachedNativeCliWorkspace } from './NativeCliWorkspace';
+import { CachedNativeCliWorkspace } from './CachedNativeCliWorkspace';
 import { NativeResultReview } from './NativeResultReview';
 import { generationBase, generationError } from './generationApi';
 

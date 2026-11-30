@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { AnalysisCandidateReview } from './AnalysisCandidateReview';
 import { useCachedView } from './pageViewCache';
 import type { PageViewCache } from './pageViewCache';
@@ -13,6 +14,7 @@ import type { Project } from './Projects';
 import type { User } from './Auth';
 import type { OverviewTarget } from './OverviewEntry';
 import { CaseDialog } from './CaseDialog';
+import { Owl } from './Owl';
 import { Form } from './Form';
 import { FormSelect } from './FormSelect';
 import { FilePicker } from './FilePicker';
@@ -90,6 +92,8 @@ function ReviewWorkspace({
     [kind, setKind] = useCachedView(pageCache, 'kind', '全部类型'),
     [state, setState] = useCachedView(pageCache, 'state', overviewTarget?.state || '全部状态'),
     [severity, setSeverity] = useCachedView(pageCache, 'severity', '全部等级');
+  const [recordsOpen, setRecordsOpen] = useCachedView(pageCache, 'recordsOpen', true);
+  const [scopeOpen, setScopeOpen] = useCachedView(pageCache, 'scopeOpen', false);
   const [create, setCreate] = useState(false),
     [parent, setParent] = useState<number | undefined>(),
     [options, setOptions] = useState<CodeOptions | null>(null),
@@ -365,6 +369,7 @@ function ReviewWorkspace({
         </div>
         <div className="head-actions">
           <button className="primary" disabled={busy} onClick={() => void newAnalysis()}>
+            <Icon name="plus" />
             新建用例分析
           </button>
           <button
@@ -373,15 +378,19 @@ function ReviewWorkspace({
               setImport(true);
             }}
           >
+            <Icon name="upload" />
             导入分析结果
           </button>
           <button disabled={!record} onClick={exportRecord}>
+            <Icon name="external" />
             导出
           </button>
           <button disabled={!complete || busy} onClick={() => void newAnalysis(record?.id)}>
+            <Icon name="link" />
             关联复核
           </button>
           <Link className="action" to="/cases">
+            <Icon name="list" />
             打开用例管理
           </Link>
         </div>
@@ -392,21 +401,27 @@ function ReviewWorkspace({
         </p>
       )}
       <section className="code-analysis-overview">
-        <div>
-          <div className="eyebrow">用例分析</div>
-          <h2>{record?.title || '从现有用例开始'}</h2>
-          <p>
-            <AIConfigurationSummary value={record?.ai_config} />
+        <Owl size={72} follow />
+        <div className="analysis-summary-copy">
+          <p className="analysis-summary-meta">
+            用例分析{record && (record.mode === 'COMPARE' ? ' · 对照需求' : ' · 仅检查质量')}
           </p>
-
-          <p>
-            {record ? taskStates[record.status] : '正在读取记录…'}
-            {record?.outcome === 'PARTIAL'
-              ? ' · 部分完成'
-              : complete
-                ? ' · AI声明范围完成，待人工核对'
-                : ''}
-          </p>
+          <h2>
+            {record?.title || '从现有用例开始'}
+            {record && (
+              <span
+                className={`badge ${complete && record.outcome !== 'PARTIAL' ? 'green' : 'orange'}`}
+              >
+                {record.outcome === 'PARTIAL' ? '部分完成' : taskStates[record.status]}
+              </span>
+            )}
+          </h2>
+          {complete && (
+            <p className="analysis-summary-description">
+              发现 {findings.length} 项问题，已检查 {record.report.checked_case_ids?.length ?? '—'}{' '}
+              条用例。
+            </p>
+          )}
         </div>
         <div className="code-analysis-stats">
           {[
@@ -415,20 +430,68 @@ function ReviewWorkspace({
               complete
                 ? findings.filter((f) => ['MISMATCH', 'QUALITY'].includes(f.kind)).length
                 : '—',
+              'red',
             ],
-            ['缺失场景', complete ? findings.filter((f) => f.kind === 'MISSING').length : '—'],
+            [
+              '缺失场景',
+              complete ? findings.filter((f) => f.kind === 'MISSING').length : '—',
+              'orange',
+            ],
             [
               '待澄清 / 准备',
               complete
                 ? findings.filter((f) => ['SETUP', 'QUESTION'].includes(f.kind)).length
                 : '—',
             ],
-          ].map(([n, v]) => (
-            <span key={n}>
+            ['已检查用例', complete ? (record.report.checked_case_ids?.length ?? '—') : '—', 'ink'],
+          ].map(([n, v, tone]) => (
+            <button
+              type="button"
+              key={n}
+              data-tone={tone}
+              disabled={!complete}
+              onClick={() => {
+                setTab(n === '已检查用例' ? 'checks' : 'findings');
+                if (n === '缺失场景') setKind(reviewKinds.MISSING);
+                else setKind('全部类型');
+                setPage(1);
+              }}
+            >
               <strong>{v}</strong>
               <small>{n}</small>
-            </span>
+            </button>
           ))}
+        </div>
+        <div className="owl-summary-actions">
+          <button
+            type="button"
+            className="primary"
+            disabled={
+              busy || !record || !Object.values(record.handling).some((h) => h.draft && !h.applied)
+            }
+            onClick={() => void openReview()}
+          >
+            <Icon name="check" />
+            审核用例草案
+          </button>
+          <div className="analysis-layout-controls">
+            <button
+              type="button"
+              className="small"
+              aria-expanded={recordsOpen}
+              onClick={() => setRecordsOpen((open) => !open)}
+            >
+              分析记录 · {rows.length}
+            </button>
+            <button
+              type="button"
+              className="small"
+              aria-expanded={scopeOpen}
+              onClick={() => setScopeOpen((open) => !open)}
+            >
+              固定范围
+            </button>
+          </div>
         </div>
       </section>
       {project && record && (
@@ -440,8 +503,12 @@ function ReviewWorkspace({
           onSessionEnd={onSessionEnd}
         />
       )}
-      <div className="code-analysis-layout">
-        <aside className="panel code-analysis-records">
+      <div
+        className="code-analysis-layout analysis-layout"
+        data-records-open={recordsOpen}
+        data-scope-open={scopeOpen}
+      >
+        <aside className="panel code-analysis-records" hidden={!recordsOpen}>
           <div className="panel-head">
             <h2>分析记录</h2>
             <span className="badge">{rows.length}</span>
@@ -756,7 +823,8 @@ function ReviewWorkspace({
                 {!filtered.length && <p className="hint">当前筛选未发现问题。</p>}
               </div>
               <Pagination page={page} count={filtered.length} onChange={setPage} />
-              <div className="review-bottom between">
+              <div className="review-bottom between owl-sticky-bar">
+                <Owl size={40} follow />
                 <span className="hint">问题处理与用例审核分别保留</span>
                 <button
                   className="primary"
@@ -771,7 +839,8 @@ function ReviewWorkspace({
             </>
           )}
         </section>
-        <aside className="panel code-analysis-context">
+        <aside className="panel code-analysis-context" hidden={!scopeOpen}>
+          <AIConfigurationSummary value={record?.ai_config} />
           <h2>固定依据与范围</h2>
           <p>
             {record?.mode === 'QUALITY' ? '仅检查用例质量，没有需求对照' : '对照所选需求及原型'}
@@ -1053,6 +1122,7 @@ function ReviewDetail({
   return (
     <ReviewDialog
       title={`分析详情 · ${finding.key}`}
+      iconName="alert"
       busy={busy}
       onClose={onClose}
       wide
@@ -1211,6 +1281,8 @@ function ReviewDraft({
   return (
     <ReviewDialog
       title="准备用例草案"
+      size="lg"
+      iconName="list"
       busy={busy}
       onClose={onClose}
       wide
@@ -1356,6 +1428,8 @@ function ReviewAudit({
   return (
     <ReviewDialog
       title="审核用例草案"
+      size="xl"
+      iconName="check"
       busy={busy}
       onClose={onClose}
       wide
@@ -1690,6 +1764,8 @@ function ReviewImport({
   return (
     <ReviewDialog
       title="导入固定配对结果"
+      size="md"
+      iconName="upload"
       busy={busy}
       onClose={onClose}
       footer={
@@ -1740,6 +1816,8 @@ function ReviewManual({
   return (
     <ReviewDialog
       title="从回复添加待确认事项"
+      size="lg"
+      iconName="plus"
       busy={busy}
       onClose={onClose}
       wide

@@ -23,7 +23,7 @@ vm.runInNewContext(
 let project={id:'p1',sample:false},projectList=null,errors=[],saved=0,rendered=0,modal='',modalContext=null;
 const visibleProjects=()=>S.projects.filter(p=>!p.deletedAt);
 const P=()=>project,S={role:'平台管理员',get projects(){return projectList || [project]}},admin=()=>S.role==='平台管理员',header=(t,d)=>'<h1>'+t+'</h1>'+d,clone=x=>JSON.parse(JSON.stringify(x)),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const btn=(t,a,id='',k='')=>'<button data-action="'+a+'" data-id="'+esc(id)+'">'+t+'</button>',label=(t,c)=>'<label>'+t+c+'</label>',select=()=>'';
+const btn=(t,a,id='',k='')=>'<button data-action="'+a+'" data-id="'+esc(id)+'">'+t+'</button>',label=(t,c)=>'<label>'+t+c+'</label>',select=()=>'',icon=()=>'';
 const save=()=>saved++,render=()=>rendered++,error=t=>errors.push(t),openModal=(t,b,f)=>modal=t+b+f,closeModal=()=>modal='',document={addEventListener(){},getElementById:()=>null};
 const input={requirements:[],generate:[],coverage:[],code:[],changes:[]},ovSources=(p=P())=>p.data || input,ovStatus=r=>r.status;
 const riskSelected=()=>input.requirements[0],cgActive=()=>input.generate[0],crActive=()=>input.coverage[0],codeSelectedTask=()=>input.code[0],changeActive=()=>input.changes[0],crypto={randomUUID:()=>String(Math.random())};

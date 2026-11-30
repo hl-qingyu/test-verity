@@ -156,7 +156,9 @@ export function ChangeImport({
   }
   return (
     <CaseDialog
+      iconName="upload"
       title="导入变更分析结果"
+      size="md"
       busy={busy}
       wide
       onClose={onClose}

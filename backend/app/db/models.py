@@ -331,6 +331,42 @@ class Project(Base):
     )
 
 
+class AnalysisNotification(Base):
+    __tablename__ = "analysis_notification"
+    __table_args__ = (
+        CheckConstraint(
+            "module IN ('requirements','generate','coverage','code','changes')",
+            name="ck_analysis_notification_module",
+        ),
+        CheckConstraint(
+            "status IN ('COMPLETED','FAILED','CANCELLED')",
+            name="ck_analysis_notification_status",
+        ),
+        Index("ix_analysis_notification_actor_id_id", "actor_id", "id"),
+        {"comment": "分析任务每次结束时发送给发起人的站内通知及已读记录"},
+    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True, comment="通知主键")
+    actor_id: Mapped[int] = mapped_column(
+        ForeignKey("user_account.id"), comment="接收通知的任务发起人账号ID"
+    )
+    project_id: Mapped[int] = mapped_column(ForeignKey("project.id"), comment="任务所属项目ID")
+    module: Mapped[str] = mapped_column(
+        String(16),
+        comment="分析模块：requirements需求、generate生成、coverage用例、code代码、changes变更",
+    )
+    record_id: Mapped[int] = mapped_column(BigInteger, comment="相应模块的分析任务或运行记录ID")
+    title: Mapped[str] = mapped_column(String(200), comment="任务结束时的记录名称")
+    status: Mapped[str] = mapped_column(
+        String(16), comment="最终状态：COMPLETED完成、FAILED失败、CANCELLED取消"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), comment="通知产生时间，带时区"
+    )
+    read_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), comment="本人标记已读时间，带时区；空表示未读"
+    )
+
+
 class ProjectMember(Base):
     __tablename__ = "project_member"
     __table_args__ = {"comment": "项目成员关系，负责人另由项目表记录"}

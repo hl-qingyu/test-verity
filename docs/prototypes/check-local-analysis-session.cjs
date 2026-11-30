@@ -150,7 +150,7 @@ localSessionCreateModal();assert.ok(!markup.includes('data-chat-history'));
 localSessionAction('local-session-risk-return',riskA.id);assert.equal(localSessionOpen,false);assert.equal(riskSelected(),report);assert.equal(modalContext.id,riskA.id);assert.match(markup,/人工处理/);
 localSessionAction('local-session-feature-chat',featureB);assert.equal(localSessionOpen,true);assert.equal(localSessionChat(),chatB);
 localSessionAction('local-session-close');assert.equal(localSessionOpen,false);
-assert.ok(!riskReportPage().includes('报告快照'));assert.ok(riskReportPage().includes('导出风险清单'));
+assert.ok(!riskReportPage().includes('报告快照'));assert.ok(riskReportPage().includes('导出清单'));assert.match(riskReportPage(), /id="prototype-risk-records" hidden/);
 
 // Project changes cannot reveal or select another project's record.
 const previous=project;project={id:'p2',name:'另一个项目'};assert.equal(localSession(),null);

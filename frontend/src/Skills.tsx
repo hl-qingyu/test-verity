@@ -319,17 +319,6 @@ function SkillWorkspace({ user, onSessionEnd, pageCache }: Props) {
         <div>
           <h1>Skill 管理</h1>
         </div>
-        <button
-          type="button"
-          disabled={loading || fileLoading}
-          onClick={() => {
-            cache.current.clear();
-            forceFresh.current = true;
-            setReload((n) => n + 1);
-          }}
-        >
-          重新加载
-        </button>
       </div>
       {error && (
         <p className="form-error" role="alert">
@@ -345,7 +334,22 @@ function SkillWorkspace({ user, onSessionEnd, pageCache }: Props) {
         <nav className="panel sk-list" aria-label="Skill列表">
           <div className="panel-head">
             <h2>分析 Skill</h2>
-            <span className="hint">{items.length}项</span>
+            <div className="row">
+              <span className="hint">{items.length}项</span>{' '}
+              <button
+                type="button"
+                className="small"
+                disabled={loading || fileLoading}
+                onClick={() => {
+                  cache.current.clear();
+                  forceFresh.current = true;
+                  setReload((n) => n + 1);
+                }}
+              >
+                <Icon name="clock" />
+                重新加载
+              </button>
+            </div>
           </div>
           <div className="sk-list-body" onKeyDown={treeKeys}>
             {items.map((s) => (
@@ -746,10 +750,13 @@ export function SkillEditor({
   const diff = candidate ? skillDifference(candidate.before, candidate.after) : null;
   return (
     <CaseDialog
+      iconName="spark"
       title={
         confirm === 'save' ? '保存确认' : confirm === 'discard' ? '放弃修改' : '修改 Skill 内容'
       }
       wide={!confirm}
+      size={confirm ? 'sm' : 'xl'}
+      confirmation={confirm === 'save' ? 'happy' : confirm === 'discard' ? 'ask' : undefined}
       busy={busy || !!active}
       onClose={close}
       className={`skills-editor sk-edit-dialog ${assistant && !confirm ? 'sk-ai-dialog' : ''}`}

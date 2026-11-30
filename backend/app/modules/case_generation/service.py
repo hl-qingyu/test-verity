@@ -156,7 +156,7 @@ def batch_timing(request_id, status, attempt):
     }
 
 
-def projection(row, actor, db):
+def projection(row, actor, db, *, include_raw=True):
     require_visible(row)
     data = row.input_snapshot
     bs = batches(row, db)
@@ -409,12 +409,16 @@ def projection(row, actor, db):
             row.metadata_snapshot.get("original_input") or bundle(row, db, "input", bs),
             ensure_ascii=False,
             indent=2,
-        ),
+        )
+        if include_raw
+        else "",
         "reportText": json.dumps(
             row.metadata_snapshot.get("original_report") or bundle(row, db, "report", bs),
             ensure_ascii=False,
             indent=2,
-        ),
+        )
+        if include_raw
+        else "",
         "rawReports": details,
         "applications": [
             {
@@ -445,8 +449,8 @@ def projection(row, actor, db):
     }
 
 
-def detail(project_id, run_id, actor, db):
-    return projection(own(project_id, run_id, actor, db), actor, db)
+def detail(project_id, run_id, actor, db, *, include_raw=True):
+    return projection(own(project_id, run_id, actor, db), actor, db, include_raw=include_raw)
 
 
 def listing(project_id, actor, db, page=1, summary=False):

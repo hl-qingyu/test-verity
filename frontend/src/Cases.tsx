@@ -1,3 +1,4 @@
+import { Owl } from './Owl';
 import { PageJump } from './PageJump';
 import { useCachedView } from './pageViewCache';
 import type { PageViewCache } from './pageViewCache';
@@ -54,6 +55,9 @@ export function Cases({
       search.conditions.length ? search.conditions : [firstCondition()],
     ),
     [selected, setSelected] = useState<number[]>([]);
+  const [keyword, setKeyword] = useState(search.keyword || '');
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const activeConditions = search.conditions.filter((condition) => condition.value.trim()).length;
   const [modal, setModal] = useState<
       | 'manage'
       | 'category'
@@ -78,6 +82,11 @@ export function Cases({
   } | null>(null);
   const [editScope, setEditScope] = useState<'selected' | 'filtered' | 'project'>('filtered');
   const [deleting, setDeleting] = useState<CaseRow | null>(null);
+  function openBatch(scope: 'selected' | 'filtered') {
+    setEditScope(scope);
+    setModalError('');
+    setModal('batch');
+  }
   async function startBatch() {
     if (pending.current) return;
     pending.current = true;
@@ -87,7 +96,10 @@ export function Cases({
       editScope !== 'filtered'
         ? { page: 1, page_size: 100, category_id: null, conditions: [] }
         : { ...search, page: 1, page_size: 100 };
-    if (editScope === 'selected') scope.case_ids = [...selected];
+    if (editScope === 'selected') {
+      scope.lifecycle = 'ALL';
+      scope.case_ids = [...selected];
+    }
     try {
       const snapshot = parseCaseList(
         await apiRequest<unknown>(`${base}/edit-scope`, {
@@ -192,21 +204,43 @@ export function Cases({
       if (alive.current) setBusy(false);
     }
   }
-  async function exportFile() {
-    if (pending.current) return;
+  async function exportFile(selectedOnly = false) {
+    if (pending.current || (selectedOnly && !selected.length)) return;
     pending.current = true;
     setBusy(true);
     setError('');
     try {
-      const blob = await apiDownload(`${base}/export`, {
-        method: 'POST',
-        body: JSON.stringify(search),
-        timeoutMs: 180000,
-      });
+      let blob: Blob;
+      if (selectedOnly) {
+        const scope: CaseEditScope = {
+          page: 1,
+          page_size: 100,
+          category_id: null,
+          conditions: [],
+          lifecycle: 'ALL',
+          case_ids: [...selected],
+        };
+        const snapshot = parseCaseList(
+          await apiRequest<unknown>(`${base}/edit-scope`, {
+            method: 'POST',
+            body: JSON.stringify(scope),
+            timeoutMs: 180000,
+          }),
+        );
+        const { caseRowsXlsx } = await import('./generationExport');
+        if (!alive.current) return;
+        blob = caseRowsXlsx(snapshot.items);
+      } else {
+        blob = await apiDownload(`${base}/export`, {
+          method: 'POST',
+          body: JSON.stringify(search),
+          timeoutMs: 180000,
+        });
+      }
       const url = URL.createObjectURL(blob),
         anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = '测试用例.xlsx';
+      anchor.download = selectedOnly ? '所选测试用例.xlsx' : '测试用例.xlsx';
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {
@@ -249,25 +283,15 @@ export function Cases({
       <header className="page-head">
         <div>
           <h1>用例管理</h1>
+          <p>有项目权限即可查看、编辑、导入、审核和记录测试结果，审核不等于测试通过。</p>
         </div>
         <div className="row">
-          <button
-            disabled={busy || loading || !data}
-            onClick={() => {
-              setEditScope(selected.length ? 'selected' : 'filtered');
-              setModalError('');
-              setModal('batch');
-            }}
-          >
-            <Icon name="edit" />
-            批量编辑
-          </button>
           <button disabled={busy || loading || !data} onClick={() => setModal('import')}>
             <Icon name="upload" />
             导入用例
           </button>
           <button disabled={busy || loading || !data} onClick={() => void exportFile()}>
-            <Icon name="download" />
+            <Icon name="external" />
             导出 Excel
           </button>
           <button
@@ -300,25 +324,7 @@ export function Cases({
       <section className="panel">
         <div className="case-category-toolbar">
           <label className="case-inline-label">
-            生命周期
-            <Select
-              disabled={busy}
-              value={search.lifecycle || 'ACTIVE'}
-              onChange={(v) =>
-                setSearch((q) => ({
-                  ...q,
-                  page: 1,
-                  lifecycle: v === 'RETIRED' ? 'RETIRED' : v === 'ALL' ? 'ALL' : 'ACTIVE',
-                }))
-              }
-            >
-              <option value="ACTIVE">活动</option>
-              <option value="RETIRED">停用</option>
-              <option value="ALL">全部</option>
-            </Select>
-          </label>
-          <label className="case-inline-label">
-            用例分类
+            分类
             <Select
               value={search.category_id ?? '*'}
               disabled={busy}
@@ -340,15 +346,16 @@ export function Cases({
             </Select>
           </label>
           <button
-            className="small"
+            className="ghost small case-category-create"
             disabled={!data || busy || loading}
             onClick={() => openCategory(null)}
+            aria-label="创建分类"
+            title="创建分类"
           >
             <Icon name="plus" />
-            创建分类
           </button>
           <button
-            className="small"
+            className="ghost small"
             disabled={!data || busy || loading}
             onClick={() => {
               setModalError('');
@@ -357,23 +364,76 @@ export function Cases({
           >
             管理分类
           </button>
-          <span className="case-selected-count">已选 {selected.length} 条</span>
-          <button
-            className="small"
-            disabled={!selected.length || busy || loading}
-            onClick={() => {
-              setTarget(null);
-              setModalError('');
-              setModal('assign');
+          <div className="case-lifecycle-control">
+            <span>状态</span>
+            <div className="case-lifecycle-options" role="group" aria-label="用例状态">
+              {(
+                [
+                  ['ACTIVE', '活动'],
+                  ['RETIRED', '已停用'],
+                  ['ALL', '全部'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={(search.lifecycle || 'ACTIVE') === value}
+                  onClick={() => setSearch((query) => ({ ...query, page: 1, lifecycle: value }))}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {!selected.length && (
+            <button
+              className="small"
+              disabled={busy || loading || !data}
+              onClick={() => openBatch('filtered')}
+            >
+              <Icon name="list" />
+              批量编辑
+            </button>
+          )}
+          <Form
+            className="case-keyword-search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setSearch((query) => ({ ...query, page: 1, keyword: keyword.trim() || undefined }));
             }}
           >
-            批量修改分类
-          </button>
-          <button className="ghost small" disabled={busy} onClick={() => setSelected([])}>
-            清空选择
+            <button type="submit" aria-label="搜索用例" title="搜索用例" className="ghost small">
+              <Icon name="search" />
+            </button>
+            <input
+              type="search"
+              aria-label="用例编号、描述或子项"
+              placeholder="用例编号、描述或子项"
+              maxLength={1000}
+              value={keyword}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                setKeyword(value);
+                if (!value && search.keyword) {
+                  setSearch((query) => ({ ...query, page: 1, keyword: undefined }));
+                }
+              }}
+            />
+          </Form>
+          <button
+            type="button"
+            className="small case-advanced-toggle"
+            aria-controls="case-advanced-filters"
+            aria-expanded={advancedOpen}
+            onClick={() => setAdvancedOpen((open) => !open)}
+          >
+            高级筛选{activeConditions > 0 && ` · ${activeConditions}`}
           </button>
         </div>
         <Form
+          id="case-advanced-filters"
+          hidden={!advancedOpen}
           className="case-search-panel"
           onSubmit={(e) => {
             e.preventDefault();
@@ -465,6 +525,54 @@ export function Cases({
             </button>
           </div>
         </Form>
+        {selected.length > 0 && (
+          <div className="case-selection-toolbar" role="group" aria-label="已选用例操作">
+            <Owl size={32} follow />
+            <span role="status">
+              已选 <strong>{selected.length}</strong> 条用例
+            </span>
+            <button
+              type="button"
+              className="ghost small"
+              disabled={busy}
+              onClick={() => setSelected([])}
+            >
+              清空选择
+            </button>
+            <div className="row case-selection-actions">
+              <button
+                type="button"
+                className="small"
+                disabled={busy || loading}
+                onClick={() => {
+                  setTarget(null);
+                  setModalError('');
+                  setModal('assign');
+                }}
+              >
+                批量修改分类
+              </button>
+              <button
+                type="button"
+                className="small"
+                disabled={busy || loading}
+                onClick={() => openBatch('selected')}
+              >
+                <Icon name="list" />
+                批量编辑
+              </button>
+              <button
+                type="button"
+                className="small"
+                disabled={busy || loading}
+                onClick={() => void exportFile(true)}
+              >
+                <Icon name="external" />
+                导出所选
+              </button>
+            </div>
+          </div>
+        )}
         <div
           className="case-table-scroll"
           tabIndex={0}
@@ -505,7 +613,7 @@ export function Cases({
             </thead>
             <tbody>
               {data?.items.map((row) => (
-                <tr key={row.id}>
+                <tr key={row.id} data-selected={selected.includes(row.id)}>
                   {CASE_COLUMNS.map(([key]) => (
                     <td key={key}>
                       {key === 'serial' ? (
@@ -523,7 +631,7 @@ export function Cases({
                               )
                             }
                           />
-                          {row.serial}
+                          <span className="case-serial">{row.serial}</span>
                         </label>
                       ) : key === 'number' ? (
                         <>
@@ -537,11 +645,11 @@ export function Cases({
                           >
                             {row.number}
                           </button>
-                          <div className="hint">
-                            {categoryName(row.category_id)}
-                            {row.lifecycle === 'RETIRED' ? ' · 停用' : ''}
-                          </div>
                           <div className="row case-row-actions">
+                            <span className="hint">
+                              {categoryName(row.category_id)}
+                              {row.lifecycle === 'RETIRED' ? ' · 停用' : ''}
+                            </span>
                             <button
                               className="ghost small"
                               disabled={busy || loading}
@@ -552,7 +660,7 @@ export function Cases({
                                 setModal('case');
                               }}
                             >
-                              <Icon name="edit" />
+                              <Icon name="file" />
                             </button>
                             <button
                               className="ghost small danger"
@@ -565,27 +673,27 @@ export function Cases({
                                 setModal('delete-case');
                               }}
                             >
-                              <Icon name="trash" />
+                              <Icon name="close" />
                             </button>
                           </div>
                         </>
+                      ) : key === 'case_type' ? (
+                        row.case_type && <span className="badge">{row.case_type}</span>
                       ) : key === 'priority' ? (
-                        <span className={row.priority === 'P0' ? 'case-priority-high' : ''}>
-                          {row.priority}
-                        </span>
+                        row.priority && (
+                          <span className={`badge ${row.priority === 'P0' ? 'red' : ''}`}>
+                            {row.priority}
+                          </span>
+                        )
                       ) : key === 'result' ? (
                         <>
-                          <span
-                            className={
-                              row.result === '通过'
-                                ? 'case-result-pass'
-                                : row.result === '失败'
-                                  ? 'case-result-fail'
-                                  : ''
-                            }
-                          >
-                            {row.result}
-                          </span>
+                          {row.result && (
+                            <span
+                              className={`badge case-result ${row.result === '通过' ? 'green' : row.result === '失败' ? 'red' : row.result === '阻塞' ? 'orange' : ''}`}
+                            >
+                              {row.result}
+                            </span>
+                          )}
                           <div className="hint">
                             {row.result_origin === 'IMPORT'
                               ? '导入记录'
@@ -595,7 +703,9 @@ export function Cases({
                           </div>
                         </>
                       ) : (
-                        <div className="case-cell">{row[key]}</div>
+                        <div className={`case-cell${key === 'title' ? ' case-cell-title' : ''}`}>
+                          {row[key]}
+                        </div>
                       )}
                     </td>
                   ))}
@@ -605,7 +715,21 @@ export function Cases({
                 <tr>
                   <td colSpan={14}>
                     <div className="empty">
-                      {loading ? '正在加载用例…' : '暂无匹配用例，可新建或导入。'}
+                      {loading ? (
+                        <p role="status">正在加载用例…</p>
+                      ) : search.lifecycle === 'RETIRED' &&
+                        !search.conditions.length &&
+                        !search.keyword &&
+                        search.category_id === null &&
+                        data?.total === 0 ? (
+                        <>
+                          <Owl size={84} state="sleep" />
+                          <h3>没有已停用的用例</h3>
+                          <p>停用后的用例会出现在这里，可以随时恢复。</p>
+                        </>
+                      ) : (
+                        '暂无匹配用例，可新建或导入。'
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -690,7 +814,28 @@ export function Cases({
         />
       )}
       {modal === 'batch' && (
-        <CaseDialog title="批量编辑用例" busy={busy} onClose={() => setModal(null)}>
+        <CaseDialog
+          iconName="list"
+          title="批量编辑用例"
+          size="md"
+          busy={busy}
+          onClose={() => setModal(null)}
+          footer={
+            <footer className="change-dialog-footer">
+              <button type="button" disabled={busy} onClick={() => setModal(null)}>
+                取消
+              </button>
+              <button
+                type="button"
+                className="primary"
+                disabled={busy}
+                onClick={() => void startBatch()}
+              >
+                {busy ? '正在加载全部用例…' : '进入批量编辑'}
+              </button>
+            </footer>
+          }
+        >
           <p className="doc-note">逐行编辑或统一修改所选字段。</p>
           <label className="form-field">
             编辑范围
@@ -715,18 +860,15 @@ export function Cases({
               {modalError}
             </p>
           )}
-          <div className="row">
-            <button disabled={busy} onClick={() => setModal(null)}>
-              取消
-            </button>
-            <button className="primary" disabled={busy} onClick={() => void startBatch()}>
-              {busy ? '正在加载全部用例…' : '进入批量编辑'}
-            </button>
-          </div>
         </CaseDialog>
       )}
       {modal === 'delete-case' && deleting && (
-        <CaseDialog title="确认删除用例" busy={busy} onClose={() => setModal(null)}>
+        <CaseDialog
+          title="确认删除用例"
+          confirmation="alert"
+          busy={busy}
+          onClose={() => setModal(null)}
+        >
           <p>
             确定删除用例 {deleting.number}「{deleting.title || '未填写标题'}」吗？
           </p>
@@ -754,6 +896,7 @@ export function Cases({
       )}
       {modal && ['manage', 'category', 'delete', 'assign'].includes(modal) && data && (
         <CaseDialog
+          iconName="folder"
           title={
             modal === 'manage'
               ? '管理用例分类'
@@ -769,6 +912,64 @@ export function Cases({
           }
           busy={busy}
           onClose={() => setModal(null)}
+          footer={
+            <footer className="change-dialog-footer">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setModal(modal === 'delete' ? 'manage' : null)}
+              >
+                {modal === 'manage' ? '关闭' : '取消'}
+              </button>
+              {modal === 'manage' && (
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => openCategory(null)}
+                >
+                  创建分类
+                </button>
+              )}
+              {modal === 'category' && (
+                <button
+                  type="submit"
+                  form="case-category-form"
+                  className="primary"
+                  disabled={busy || !name.trim()}
+                >
+                  保存分类
+                </button>
+              )}
+              {modal === 'assign' && (
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy}
+                  onClick={() =>
+                    void mutate('assign-category', { case_ids: selected, category_id: target })
+                  }
+                >
+                  保存分类
+                </button>
+              )}
+              {modal === 'delete' && category && (
+                <button
+                  type="button"
+                  className="danger"
+                  disabled={busy || (category.count > 0 && !target)}
+                  onClick={() =>
+                    void mutate(`categories/${category.id}/delete`, {
+                      target_id: target,
+                      confirmed: true,
+                    })
+                  }
+                >
+                  {category.count ? '迁移并删除分类' : '确认删除'}
+                </button>
+              )}
+            </footer>
+          }
         >
           {modal === 'manage' && (
             <>
@@ -802,13 +1003,11 @@ export function Cases({
                 </div>
               ))}
               {!data.categories.length && <p className="muted">尚未创建分类。</p>}
-              <button className="primary" onClick={() => openCategory(null)}>
-                创建分类
-              </button>
             </>
           )}
           {modal === 'category' && (
             <Form
+              id="case-category-form"
               onSubmit={(e) => {
                 e.preventDefault();
                 void mutate(
@@ -830,9 +1029,6 @@ export function Cases({
                 />
               </label>
               <p className="hint">同项目名称不能重复；未分类为保留项。</p>
-              <button className="primary" disabled={busy || !name.trim()}>
-                保存分类
-              </button>
             </Form>
           )}
           {modal === 'assign' && (
@@ -853,15 +1049,6 @@ export function Cases({
                   ))}
                 </Select>
               </label>
-              <button
-                className="primary"
-                disabled={busy}
-                onClick={() =>
-                  void mutate('assign-category', { case_ids: selected, category_id: target })
-                }
-              >
-                保存分类
-              </button>
             </>
           )}
           {modal === 'delete' && category && (
@@ -894,23 +1081,6 @@ export function Cases({
                   <p>没有其他分类，请先取消并创建目标分类。</p>
                 ))}
               <p className="hint">用例本身不会删除，编号、内容和历史记录保留。</p>
-              <div className="row">
-                <button disabled={busy} onClick={() => setModal('manage')}>
-                  取消
-                </button>
-                <button
-                  className="danger"
-                  disabled={busy || (category.count > 0 && !target)}
-                  onClick={() =>
-                    void mutate(`categories/${category.id}/delete`, {
-                      target_id: target,
-                      confirmed: true,
-                    })
-                  }
-                >
-                  {category.count ? '迁移并删除分类' : '确认删除'}
-                </button>
-              </div>
             </>
           )}
           {modalError && (

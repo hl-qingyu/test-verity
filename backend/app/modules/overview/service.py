@@ -3,11 +3,19 @@
 import logging
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, union_all
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.errors import AppError
-from app.db.models import ManagedCase, SourceDocument
+from app.db.models import (
+    CaseAnalysisRun,
+    CaseGenerationRun,
+    ChangeAnalysisTask,
+    CodeAnalysisTask,
+    ManagedCase,
+    RequirementRiskAnalysis,
+    SourceDocument,
+)
 from app.modules.case_analysis.overview import project_summary as review_summary
 from app.modules.case_generation.overview import project_summary as generation_summary
 from app.modules.change_analysis.overview import project_summary as change_summary
@@ -72,6 +80,32 @@ def sorted_records(items):
             -r["record_id"],
         ),
     )
+
+
+def active_task_counts(project_id, actor, db):
+    access_project(project_id, actor, db)
+    models = (
+        RequirementRiskAnalysis,
+        CaseGenerationRun,
+        CaseAnalysisRun,
+        CodeAnalysisTask,
+        ChangeAnalysisTask,
+    )
+    active = union_all(
+        *(
+            select(model.status, func.count().label("total"))
+            .where(
+                model.project_id == project_id,
+                model.deleted_at.is_(None),
+                model.status.in_(("QUEUED", "RUNNING")),
+            )
+            .group_by(model.status)
+            for model in models
+        )
+    ).subquery()
+    totals = select(active.c.status, func.sum(active.c.total)).group_by(active.c.status)
+    counts = {status: int(total) for status, total in db.execute(totals)}
+    return {"queued": counts.get("QUEUED", 0), "running": counts.get("RUNNING", 0)}
 
 
 def summary(project_id, actor, db, payload: schemas.Query):

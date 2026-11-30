@@ -32,14 +32,6 @@ type Props = {
   cancelResume?: (id: number) => string;
 };
 
-export function CachedNativeCliWorkspace(props: Props) {
-  const [opened, setOpened] = useState(false);
-  useEffect(() => {
-    if (props.open) setOpened(true);
-  }, [props.open]);
-  return opened || props.open ? <NativeCliWorkspace {...props} /> : null;
-}
-
 export function NativeCliWorkspace({
   base,
   cancelInitial,

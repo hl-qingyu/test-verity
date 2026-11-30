@@ -10,7 +10,7 @@ from uuid import uuid4
 import openpyxl
 from openpyxl.styles import Alignment, Font, PatternFill
 from pydantic import ValidationError
-from sqlalchemy import String, cast, func, select
+from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -224,6 +224,14 @@ def filtered(project_id: int, payload: Search):
         query = query.where(base.c.lifecycle == payload.lifecycle)
     if payload.category_id is not None:
         query = query.where(base.c.category_id == (payload.category_id or None))
+    if keyword := payload.keyword.strip():
+        query = query.where(
+            or_(
+                base.c.number.icontains(keyword, autoescape=True),
+                base.c.description.icontains(keyword, autoescape=True),
+                base.c.title.icontains(keyword, autoescape=True),
+            )
+        )
     for condition in payload.conditions:
         if not condition.value.strip():
             continue

@@ -10,6 +10,7 @@ import { CaseDialog } from './CaseDialog';
 import { Form } from './Form';
 import { FormSelect } from './FormSelect';
 import { Icon } from './Icon';
+import { MaterialIcon } from './MaterialIcon';
 import { OriginalPreview } from './Documents';
 import { parseVersion } from './documentApi';
 import type { DocumentVersion } from './documentApi';
@@ -287,22 +288,14 @@ export function Prototypes({
       <div className="page-head">
         <div>
           <h1>原型资料</h1>
+          <p>GitHub 与链接跟随实时来源，图片与网页文件保留版本。</p>
         </div>
         <div className="head-actions">
-          <button
-            disabled={!library || busy}
-            onClick={(e) => {
-              editorTrigger.current = e.currentTarget;
-              setEditor({ kind: 'DIRECTORY' });
-            }}
-          >
-            <Icon name="folder" />
-            上传目录
-          </button>
           <button disabled={!library || busy} onClick={() => setEditor({ kind: 'GITHUB' })}>
-            <Icon name="github" />从 GitHub 添加
+            <Icon name="git" />从 GitHub 添加
           </button>
           <button disabled={!library || busy} onClick={() => setEditor({ kind: 'LINK' })}>
+            <Icon name="link" />
             添加链接
           </button>
           <button
@@ -310,7 +303,7 @@ export function Prototypes({
             onClick={() => setEditor({ kind: 'FILE', html: true })}
           >
             <Icon name="upload" />
-            上传 HTML
+            上传网页
           </button>
           <button
             disabled={!library || busy}
@@ -332,33 +325,44 @@ export function Prototypes({
           {notice}
         </p>
       )}
-      <div className="toolbar mt">
-        <p className="hint">GitHub/链接为实时来源，上传文件保留版本</p>
-      </div>
       {loading && (
         <p role="status" className="hint mt">
           正在加载原型资料…
         </p>
       )}
       {library && (
-        <div className="documents-layout mt">
+        <div className="documents-layout">
           <section className="panel">
             <div className="panel-head">
               <h2>
                 原型清单 <span className="badge">{library.sources.length}</span>
               </h2>
-              <button
-                className="ghost small"
-                disabled={!library || busy}
-                onClick={() => {
-                  setGroupName('');
-                  setGroupId('');
-                  setModalError('');
-                  setModal('create');
-                }}
-              >
-                创建分组
-              </button>
+              <div className="row">
+                <button
+                  className="ghost small"
+                  disabled={busy}
+                  onClick={(e) => {
+                    editorTrigger.current = e.currentTarget;
+                    setEditor({ kind: 'DIRECTORY' });
+                  }}
+                >
+                  <Icon name="upload" />
+                  上传目录
+                </button>
+                <button
+                  className="ghost small"
+                  disabled={busy}
+                  onClick={() => {
+                    setGroupName('');
+                    setGroupId('');
+                    setModalError('');
+                    setModal('create');
+                  }}
+                >
+                  <Icon name="plus" />
+                  创建分组
+                </button>
+              </div>
             </div>
             <div className="prototype-list">
               {groups.map((g) => {
@@ -372,6 +376,7 @@ export function Prototypes({
                   >
                     <div className="prototype-group-head">
                       <strong>
+                        <Icon name="folder" />
                         {g.name} <span className="hint">{rows.length}</span>
                       </strong>
                       {g.id && (
@@ -407,17 +412,21 @@ export function Prototypes({
                         onLostPointerCapture={cancelDrag}
                       >
                         <button className="document-open" onClick={() => choose(s)}>
-                          <span className="prototype-item-name">
-                            <Icon
-                              name={
-                                s.kind === 'GITHUB' ? 'github' : s.kind === 'LINK' ? 'plug' : 'file'
-                              }
-                            />
+                          <MaterialIcon kind={s.current?.extension || s.kind} />
+                          <span className="material-row-text">
                             <strong>{s.name}</strong>
+                            <span className="hint">
+                              {kindNames[s.kind]} ·{' '}
+                              {s.current
+                                ? `v${s.current.number}`
+                                : s.branch
+                                  ? `跟随 ${s.branch}${s.latest_commit ? ` · ${s.latest_commit.slice(0, 7)}` : ''}`
+                                  : '实时'}
+                            </span>
                           </span>
-                          <span className="hint">
-                            {kindNames[s.kind]} · {s.current ? `v${s.current.number}` : '实时资料'}
-                          </span>
+                          {(s.kind === 'GITHUB' || s.kind === 'LINK') && (
+                            <span className="badge green">实时</span>
+                          )}
                         </button>
                         <div className="doc-order">
                           <button
@@ -428,7 +437,7 @@ export function Prototypes({
                               void mutate('reorder', { document_id: s.id, direction: -1 })
                             }
                           >
-                            ↑
+                            <Icon name="chevronUp" />
                           </button>
                           <button
                             className="ghost small"
@@ -438,7 +447,7 @@ export function Prototypes({
                               void mutate('reorder', { document_id: s.id, direction: 1 })
                             }
                           >
-                            ↓
+                            <Icon name="chevronDown" />
                           </button>
                         </div>
                       </div>
@@ -452,14 +461,19 @@ export function Prototypes({
             {current ? (
               <>
                 <div className="panel-head">
-                  <div>
-                    <h2>{current.name}</h2>
-                    <p className="hint">
-                      {kindNames[current.kind]} ·{' '}
-                      {['FILE', 'DIRECTORY'].includes(current.kind)
-                        ? `v${image?.number}${historical ? ' · 历史文件' : ''}`
-                        : '实时资料'}
-                    </p>
+                  <div className="material-preview-heading">
+                    <MaterialIcon kind={image?.extension || current.kind} />
+                    <div>
+                      <h2>{current.name}</h2>
+                      <p className="hint">
+                        {kindNames[current.kind]} ·{' '}
+                        {['FILE', 'DIRECTORY'].includes(current.kind)
+                          ? `v${image?.number}${historical ? ' · 历史文件' : ''}`
+                          : current.branch
+                            ? `跟随 ${current.branch}${current.latest_commit ? ` · ${current.latest_commit.slice(0, 7)}` : ''}`
+                            : '实时'}
+                      </p>
+                    </div>
                   </div>
                   <div className="row">
                     {['FILE', 'DIRECTORY'].includes(current.kind) && image && (
@@ -471,11 +485,13 @@ export function Prototypes({
                             : `${documents}/versions/${image.id}/file`
                         }
                       >
+                        <Icon name="download" />
                         {current.kind === 'DIRECTORY' ? '下载目录包' : '下载原件'}
                       </a>
                     )}
                     {['FILE', 'DIRECTORY'].includes(current.kind) && (
                       <button className="small" disabled={busy} onClick={() => void showHistory()}>
+                        <Icon name="clock" />
                         历史版本
                       </button>
                     )}
@@ -491,7 +507,7 @@ export function Prototypes({
                       整理分组
                     </button>
                     <button
-                      className="primary small"
+                      className="small"
                       disabled={busy}
                       onClick={(e) => {
                         if (current.kind === 'DIRECTORY') editorTrigger.current = e.currentTarget;
@@ -502,6 +518,9 @@ export function Prototypes({
                         });
                       }}
                     >
+                      {(current.kind === 'DIRECTORY' || current.kind === 'FILE') && (
+                        <Icon name="upload" />
+                      )}
                       {current.kind === 'DIRECTORY'
                         ? '上传目录新版本'
                         : current.kind === 'FILE'
@@ -518,10 +537,12 @@ export function Prototypes({
                     </button>
                   </div>
                 </div>
-                <section className="prototype-description">
-                  <h3>页面 / 交互说明</h3>
-                  <p>{current.description || '尚未填写页面说明'}</p>
-                </section>
+                {current.description && (
+                  <section className="prototype-description">
+                    <h3>页面 / 交互说明</h3>
+                    <p>{current.description}</p>
+                  </section>
+                )}
                 {current.kind === 'LINK' && current.url && (
                   <PrototypeLinkPreview
                     key={`${current.id}:${current.url}`}
@@ -705,6 +726,7 @@ export function Prototypes({
       )}
       {modal && library && (
         <CaseDialog
+          iconName="folder"
           title={
             {
               create: '创建原型分组',

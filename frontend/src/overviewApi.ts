@@ -2,11 +2,11 @@ import { createGuards } from './api/guards';
 import { apiErrorMessage, apiRequest } from './api/http';
 
 export const overviewModules = {
-  requirements: ['需求分析', '/requirements', 'spark'],
-  generate: ['用例生成', '/generate', 'list'],
+  requirements: ['需求分析', '/requirements', 'stars'],
+  generate: ['用例生成', '/generate', 'layers'],
   coverage: ['用例分析', '/coverage', 'chart'],
-  code: ['代码分析', '/code', 'code'],
-  changes: ['变更分析', '/changes', 'branch'],
+  code: ['代码分析', '/code', 'git'],
+  changes: ['变更分析', '/changes', 'zap'],
 } as const;
 export type OverviewModule = keyof typeof overviewModules;
 export const overviewFilters = {
@@ -158,6 +158,13 @@ export function readOverview(project: number, filter: OverviewFilter, signal: Ab
     (value) => parseOverview(value, project, filter),
   );
 }
+export async function readActiveTaskCounts(project: number, signal: AbortSignal) {
+  const result = obj(
+    await apiRequest(`/api/projects/${project}/overview/active-tasks`, { signal }),
+  );
+  return { queued: guards.int(result.queued, 0), running: guards.int(result.running, 0) };
+}
+
 export async function readAttention(
   project: number,
   module: OverviewModule,
@@ -190,7 +197,11 @@ export async function readAttention(
   });
   return r as AttentionPage;
 }
-export function overviewHref(projectId: number, record: OverviewRecord, part?: AttentionPart) {
+export function overviewHref(
+  projectId: number,
+  record: Pick<OverviewRecord, 'module' | 'record_id' | 'record_type'>,
+  part?: AttentionPart,
+) {
   const query = new URLSearchParams({
     overview: '1',
     project: String(projectId),

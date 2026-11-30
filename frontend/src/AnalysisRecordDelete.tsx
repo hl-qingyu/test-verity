@@ -118,7 +118,13 @@ export function AnalysisRecordDelete({
         {iconOnly ? <Icon name="trash" /> : '删除记录'}
       </button>
       {open && (
-        <CaseDialog title="确认删除分析记录" busy={busy} onClose={() => setOpen(false)}>
+        <CaseDialog
+          title="确认删除分析记录"
+          size="sm"
+          confirmation="alert"
+          busy={busy}
+          onClose={() => setOpen(false)}
+        >
           {!info && !error && <p role="status">正在核对权限及关联任务…</p>}
           {info && (
             <>

@@ -6,8 +6,8 @@ const path = require('node:path');
 const ts = require('typescript');
 
 // Exercise the actual dialog cancel handler without adding a browser/renderer dependency.
-const source = fs.readFileSync(path.join(__dirname, '../src/Documents.tsx'), 'utf8');
-const compiled = compileModule(source + '\nexport { DocumentDialog };', {
+const source = fs.readFileSync(path.join(__dirname, '../src/CaseDialog.tsx'), 'utf8');
+const compiled = compileModule(source, {
   compilerOptions: {
     module: ts.ModuleKind.CommonJS,
     target: ts.ScriptTarget.ES2022,
@@ -32,7 +32,8 @@ test('cancelling the file picker does not close the upload dialog; explicit dial
   let closed = 0,
     prevented = 0;
   const render = (busy) =>
-    component.DocumentDialog({
+    component.CaseDialog({
+      className: 'document-dialog',
       title: '上传需求资料',
       busy,
       onClose: () => closed++,

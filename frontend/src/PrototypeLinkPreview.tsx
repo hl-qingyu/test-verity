@@ -64,6 +64,7 @@ export function PrototypeLinkPreview({ name, url }: { name: string; url: string 
       </div>
       {expanded && (
         <CaseDialog
+          iconName="eye"
           title={`${name} · 实时预览`}
           busy={false}
           onClose={() => setExpanded(false)}

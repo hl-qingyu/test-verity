@@ -109,6 +109,7 @@ export type CaseSearch = {
   page: number;
   page_size: 10 | 20 | 50 | 100;
   category_id: number | null;
+  keyword?: string;
   conditions: Condition[];
 };
 export type CaseEditScope = CaseSearch & { case_ids?: number[] };

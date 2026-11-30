@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon } from './Icon';
 import { useCachedView } from './pageViewCache';
 import type { PageViewCache } from './pageViewCache';
 import type { User } from './Auth';
@@ -18,17 +19,13 @@ export function Platform({
   onSessionEnd: () => void;
   onUserChange: (user: User) => void;
 }) {
-  const [tab, setTab] = useCachedView(
-    pageCache,
-    'tab',
-    user.platform_role === 'ADMIN' ? 'accounts' : 'general',
-  );
+  const [tab, setTab] = useCachedView(pageCache, 'tab', 'general');
   const [aiDirty, setAiDirty] = useState(false);
   const [pendingTab, setPendingTab] = useState<string | null>(null);
   const sections = [
-    ['general', 'AI 服务'],
-    ['github', 'GitHub 连接'],
-    ['accounts', '账号管理'],
+    ['general', 'AI 服务', 'stars'],
+    ['github', 'GitHub 连接', 'git'],
+    ['accounts', '账号管理', 'user'],
   ];
   return (
     <>
@@ -39,7 +36,7 @@ export function Platform({
       </div>
       <div className="settings-layout">
         <nav className="settings-nav" aria-label="平台设置分类">
-          {sections.map(([key, name]) => (
+          {sections.map(([key, name, icon]) => (
             <button
               key={key}
               className={tab === key ? 'active' : ''}
@@ -49,6 +46,7 @@ export function Platform({
               }}
               aria-current={tab === key ? 'page' : undefined}
             >
+              <Icon name={icon} />
               {name}
             </button>
           ))}
@@ -67,7 +65,12 @@ export function Platform({
         )}
       </div>
       {pendingTab && (
-        <CaseDialog title="放弃未保存内容？" busy={false} onClose={() => setPendingTab(null)}>
+        <CaseDialog
+          title="放弃未保存内容？"
+          confirmation="ask"
+          busy={false}
+          onClose={() => setPendingTab(null)}
+        >
           <p>AI 配置表单有未保存内容，切换设置分类将放弃本次修改。</p>
           <div className="row mt">
             <button onClick={() => setPendingTab(null)}>继续编辑</button>

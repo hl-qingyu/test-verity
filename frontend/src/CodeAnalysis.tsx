@@ -1,11 +1,13 @@
+import { Icon } from './Icon';
 import { usePolling } from './usePolling';
+import { Owl } from './Owl';
 import { AnalysisCandidateReview } from './AnalysisCandidateReview';
 import { useCachedView } from './pageViewCache';
 import type { PageViewCache } from './pageViewCache';
-import { AIConfigurationSummary } from './AIConfigurationSummary';
 import { AnalysisRecordDelete } from './AnalysisRecordDelete';
 import { PageJump } from './PageJump';
 import { AcceptancePanel } from './AnalysisAcceptance';
+import { AnalysisSummaryText } from './AnalysisSummaryText';
 import { useEffect, useRef, useState } from 'react';
 import type { Project } from './Projects';
 import type { User } from './Auth';
@@ -105,6 +107,20 @@ export function CodeScope({ record }: { record: CodeDetail | null }) {
             ))}
           </>
         )}
+        {!!record?.report?.target_results.length && (
+          <details className="evidence">
+            <summary>检查目标明细</summary>
+            {record.report.target_results.map((goal) => (
+              <div key={goal.target}>
+                <strong>
+                  {codeTargets[goal.target]} · {codeOutcomes[goal.status]}
+                </strong>
+                <p className="hint">{goal.scope}</p>
+                <p className="hint">关联发现 {goal.finding_refs.length} 条</p>
+              </div>
+            ))}
+          </details>
+        )}
         <p className="hint mt">
           {record?.origin === 'IMPORT'
             ? '导入快照尚未与真实仓库比对。'
@@ -151,6 +167,8 @@ function CodeWorkspace({
     retryIds = useRef(new Map<number, string>());
   const base = `/api/projects/${project?.id}/code-analysis`;
   const historyButton = useHistoryButton(chat);
+  const [recordsOpen, setRecordsOpen] = useCachedView(pageCache, 'recordsOpen', true);
+  const [scopeOpen, setScopeOpen] = useCachedView(pageCache, 'scopeOpen', false);
   useEffect(() => {
     const c = new AbortController();
     controller.current = c;
@@ -374,7 +392,13 @@ function CodeWorkspace({
     <aside className="panel code-analysis-records">
       <div className="panel-head">
         <h2>分析记录</h2>
-        <span className="badge">{rows.length}</span>
+        <div className="row">
+          <span className="badge">{rows.length}</span>{' '}
+          <button className="ghost small" onClick={() => setRefresh((v) => v + 1)}>
+            <Icon name="clock" />
+            刷新
+          </button>
+        </div>
       </div>
       {rows.map((row) => (
         <div className="analysis-record-row" key={row.id}>
@@ -421,12 +445,13 @@ function CodeWorkspace({
           <p>
             {chat
               ? '独立代码审查对话；按分析记录使用固定上下文。'
-              : '先选择分析记录，再查看该记录的固定结果。'}
+              : '分析发现来自固定代码提交和选定文件。静态分析不代表已运行验证。'}
           </p>
         </div>
         <div className="head-actions">
           {chat ? (
             <button className="ghost" onClick={() => setChat(false)}>
+              <Icon name="chevronLeft" />
               返回代码分析
             </button>
           ) : (
@@ -436,6 +461,7 @@ function CodeWorkspace({
                 disabled={!project || !options}
                 onClick={() => setStarting(true)}
               >
+                <Icon name="plus" />
                 新建代码分析
               </button>
               <button
@@ -443,16 +469,15 @@ function CodeWorkspace({
                 disabled={!project || !options}
                 onClick={() => setImporting(true)}
               >
+                <Icon name="upload" />
                 导入代码分析
               </button>
               <button ref={historyButton} className="ghost" onClick={() => setChat(true)}>
+                <Icon name="message" />
                 历史对话
               </button>
             </>
           )}
-          <button className="ghost small" onClick={() => setRefresh((v) => v + 1)}>
-            刷新
-          </button>
         </div>
       </header>
       {!project && <p className="notice">请先选择项目。</p>}
@@ -506,33 +531,43 @@ function CodeWorkspace({
         )
       ) : (
         <>
-          {record?.report && (
-            <div className="code-goal-summary">
-              {record.report.target_results.map((goal) => (
-                <section className="code-goal-row" key={goal.target}>
-                  <strong>{codeTargets[goal.target]}</strong>
-                  <span className="badge">{codeOutcomes[goal.status]}</span>
-                  <p className="hint">{goal.scope}</p>
-                  <span className="hint">关联发现 {goal.finding_refs.length} 条</span>
-                </section>
-              ))}
-            </div>
-          )}
           <section className="code-analysis-overview panel">
-            <div>
-              <span className="eyebrow">代码检查 · 分析记录</span>
-              <h2>{record?.title || '尚未选择分析记录'}</h2>
-
-              <p className="hint">
-                {rows.length}次记录 · 当前{findings.length}条发现 · 每页10条
+            <Owl size={72} follow />
+            <div className="analysis-summary-copy">
+              <p className="analysis-summary-meta">
+                代码检查{record && ` · ${codeStates[record.status]}`}
+                {record?.input?.sources.length ? (
+                  <>
+                    {' '}
+                    · {record.input.sources.map((source) => source.name).join(' / ')} · 选定{' '}
+                    {record.input.sources.reduce((total, source) => total + source.files.length, 0)}{' '}
+                    个文件
+                  </>
+                ) : null}
               </p>
+              <h2>{record?.title || '尚未选择分析记录'}</h2>
+              <AnalysisSummaryText text={record?.report?.summary.conclusion} />
+              {!!record?.report?.target_results.length && (
+                <div className="analysis-summary-badges">
+                  <span>检查目标</span>
+                  {record.report.target_results.map((goal) => (
+                    <span
+                      key={goal.target}
+                      className={`badge ${goal.status === 'COMPLETE' ? 'green' : 'orange'}`}
+                      title={goal.scope}
+                    >
+                      {codeTargets[goal.target]} · {codeOutcomes[goal.status]}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
             <div className="code-analysis-stats">
-              <span>
+              <span data-tone="red">
                 <strong>{findings.filter((f) => f.severity === 'HIGH').length}</strong>
                 <small>高风险</small>
               </span>
-              <span>
+              <span data-tone="orange">
                 <strong>
                   {findings.filter((f) => f.evidence_state === 'INSUFFICIENT').length}
                 </strong>
@@ -542,6 +577,37 @@ function CodeWorkspace({
                 <strong>{findings.length}</strong>
                 <small>当前记录发现</small>
               </span>
+            </div>
+            <div className="owl-summary-actions">
+              <button
+                type="button"
+                className="primary"
+                disabled={!findings.some((item) => item.severity === 'HIGH')}
+                onClick={() =>
+                  setFindingKey(findings.find((item) => item.severity === 'HIGH')?.key || '')
+                }
+              >
+                <Icon name="chevron" />
+                查看第一条高风险
+              </button>
+              <div className="analysis-layout-controls">
+                <button
+                  type="button"
+                  className="small"
+                  aria-expanded={recordsOpen}
+                  onClick={() => setRecordsOpen((open) => !open)}
+                >
+                  分析记录 · {rows.length}
+                </button>
+                <button
+                  type="button"
+                  className="small"
+                  aria-expanded={scopeOpen}
+                  onClick={() => setScopeOpen((open) => !open)}
+                >
+                  本记录范围
+                </button>
+              </div>
             </div>
           </section>
           {project && record && (
@@ -553,14 +619,18 @@ function CodeWorkspace({
               onSessionEnd={onSessionEnd}
             />
           )}
-          <div className="code-analysis-workspace">
-            {records}
+          <div
+            className="code-analysis-workspace analysis-layout"
+            data-records-open={recordsOpen}
+            data-scope-open={scopeOpen}
+          >
+            {recordsOpen && records}
             <section className="panel code-analysis-results">
               <div className="panel-head">
                 <div>
                   <h2>代码分析发现</h2>
                   <p className="hint">
-                    {record ? codeStates[record.status] : '未选择记录'} · 来源和版本见右侧
+                    {record ? codeStates[record.status] : '未选择记录'} · 来源和版本见「本记录范围」
                   </p>
                 </div>
                 {record?.report && (
@@ -609,9 +679,6 @@ function CodeWorkspace({
                   正在加载固定结果…
                 </p>
               )}
-              <p className="panel-pad">
-                <AIConfigurationSummary value={record?.ai} />
-              </p>
               {record && record.status !== 'COMPLETED' && (
                 <div className="evidence">
                   <strong>{codeStates[record.status]}</strong>
@@ -664,9 +731,6 @@ function CodeWorkspace({
               )}
               {record?.origin === 'LEGACY' && (
                 <p className="notice">历史v1记录未转换，请新建或导入v2结果。</p>
-              )}
-              {record?.report && (
-                <p className="code-report-conclusion">{record.report.summary.conclusion}</p>
               )}
               {record && record.evidence_corrections.length > 0 && (
                 <p className="hint panel-pad">
@@ -766,7 +830,7 @@ function CodeWorkspace({
                 </details>
               )}
             </section>
-            <CodeScope record={record} />
+            {scopeOpen && <CodeScope record={record} />}
           </div>
         </>
       )}

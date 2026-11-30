@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { CaseDialog } from './CaseDialog';
 import { useCachedView } from './pageViewCache';
 import type { PageViewCache } from './pageViewCache';
@@ -319,12 +320,22 @@ export function CreateProjectDialog({
       }}
       aria-labelledby="new-project-title"
     >
-      <div className="panel-head">
-        <h2 id="new-project-title">新建项目</h2>
-        <button onClick={onClose} aria-label="关闭">
-          ×
+      <header className="doc-dialog-head">
+        <div className="dialog-title">
+          <span className="dialog-icon">
+            <Icon name="folder" />
+          </span>
+          <h2 id="new-project-title">新建项目</h2>
+        </div>
+        <button
+          type="button"
+          className="ghost small dialog-close"
+          onClick={onClose}
+          aria-label="关闭"
+        >
+          <Icon name="close" />
         </button>
-      </div>
+      </header>
       <div className="panel-pad">
         <ProjectForm project={null} user={user} onSaved={onCreated} onSessionEnd={onSessionEnd} />
       </div>
@@ -345,16 +356,16 @@ export function ProjectSettings({
   onChanged: () => void;
   onSessionEnd: () => void;
 }) {
-  const [tab, setTab] = useCachedView(pageCache, 'tab', 'repos');
+  const [tab, setTab] = useCachedView(pageCache, 'tab', 'general');
   const [deleting, setDeleting] = useState(false),
     [deleteBusy, setDeleteBusy] = useState(false),
     [deleteError, setDeleteError] = useState('');
   const deleteLock = useRef(false);
   const sections = [
-    ['general', '基本信息'],
-    ['repos', 'GitHub 仓库'],
-    ['local-code', '本地代码'],
-    ['members', '成员与权限'],
+    ['general', '基本信息', 'settings'],
+    ['repos', 'GitHub 仓库', 'git'],
+    ['local-code', '本地代码', 'folder'],
+    ['members', '成员与权限', 'users'],
   ];
   return (
     <>
@@ -371,13 +382,14 @@ export function ProjectSettings({
       ) : (
         <div className="settings-layout">
           <nav className="settings-nav" aria-label="项目设置分类">
-            {sections.map(([key, title]) => (
+            {sections.map(([key, title, icon]) => (
               <button
                 key={key}
                 className={tab === key ? 'active' : ''}
                 aria-current={tab === key ? 'page' : undefined}
                 onClick={() => setTab(key)}
               >
+                <Icon name={icon} />
                 {title}
               </button>
             ))}
@@ -431,6 +443,7 @@ export function ProjectSettings({
         <CaseDialog
           key={project.id}
           title="删除项目"
+          confirmation="alert"
           busy={deleteBusy}
           onClose={() => setDeleting(false)}
           footer={
@@ -680,7 +693,12 @@ function ProjectRepositories({
         刷新仓库
       </button>
       {deleting && (
-        <CaseDialog title="删除项目仓库关联" busy={deletingBusy} onClose={() => setDeleting(null)}>
+        <CaseDialog
+          title="删除项目仓库关联"
+          confirmation="alert"
+          busy={deletingBusy}
+          onClose={() => setDeleting(null)}
+        >
           <p>
             确认从项目“{project.name}”移除仓库“{deleting.full_name}
             ”？仅移除本项目关联，不删除远端仓库、个人连接或其他项目的关联。
@@ -888,7 +906,7 @@ function RepositoryDialog({
               {error}
             </p>
           )}
-          <div className="row">
+          <div className="row account-dialog-actions">
             <button type="button" disabled={busy} onClick={onClose}>
               取消
             </button>

@@ -77,6 +77,7 @@ export function GenerationSingleReview({
   return (
     <CaseDialog
       title="确认入库"
+      confirmation="happy"
       busy={busy}
       onClose={onClose}
       className="generation-single-confirm"
@@ -289,6 +290,7 @@ export function GenerationReview({
       onClose={onClose}
       wide
       className="generation-review-dialog"
+      scrollBody={false}
       footer={
         <footer className="change-dialog-footer generation-review-footer">
           <label className="check-label">

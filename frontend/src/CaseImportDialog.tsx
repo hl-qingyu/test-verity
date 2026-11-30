@@ -113,7 +113,41 @@ export function CaseImportDialog({
     });
   }
   return (
-    <CaseDialog title="导入用例" busy={busy} onClose={onClose} wide={!!duplicates.length}>
+    <CaseDialog
+      iconName="upload"
+      title="导入用例"
+      size={duplicates.length ? 'lg' : 'md'}
+      busy={busy}
+      onClose={onClose}
+      wide={!!duplicates.length}
+      footer={
+        <footer className="change-dialog-footer">
+          <button type="button" onClick={onClose} disabled={busy}>
+            取消
+          </button>
+          <button
+            type="button"
+            className={preview && !preview.errors.length ? undefined : 'primary'}
+            disabled={busy || !file}
+            onClick={() => void check()}
+          >
+            {!preview && busy ? '正在处理…' : preview ? '重新检查' : '检查并导入'}
+          </button>
+          {preview && !preview.errors.length && (
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() => void confirm()}
+            >
+              {duplicates.length
+                ? `确认新增${count}条，跳过${skippedDuplicates}条`
+                : `确认导入${count}条用例`}
+            </button>
+          )}
+        </footer>
+      }
+    >
       <p className="hint">支持 XLSX / XLS / CSV，各工作表首个非空行作为表头。</p>
       <label className="form-field">
         用例分类
@@ -151,9 +185,6 @@ export function CaseImportDialog({
         />
         <span>{file?.name || '选择后自动匹配标准列名，不需要设置字段映射'}</span>
       </label>
-      <button className="primary" disabled={busy || !file} onClick={() => void check()}>
-        {busy ? '正在处理…' : preview ? '重新检查' : '检查并导入'}
-      </button>
       {error && (
         <p role="alert" className="form-error">
           {error}
@@ -287,11 +318,6 @@ export function CaseImportDialog({
                   )}
                 </section>
               )}
-              <button className="primary" disabled={busy} onClick={() => void confirm()}>
-                {duplicates.length
-                  ? `确认新增${count}条，跳过${skippedDuplicates}条`
-                  : `确认导入${count}条用例`}
-              </button>
               {!!preview.warnings.length && (
                 <p className="hint">
                   {preview.warnings.length}行未填写测试人员，保留为空，不影响导入。

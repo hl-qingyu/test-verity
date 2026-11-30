@@ -414,7 +414,9 @@ export function NewCodeAnalysis({
   }
   return (
     <CaseDialog
+      iconName="git"
       title="新建代码分析"
+      size="xl"
       busy={busy}
       onClose={onClose}
       wide

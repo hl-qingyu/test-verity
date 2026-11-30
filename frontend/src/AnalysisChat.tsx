@@ -1,3 +1,4 @@
+import { Owl } from './Owl';
 import { usePolling } from './usePolling';
 import { callModeName } from './aiConfiguration';
 import { useEffect, useRef, useState } from 'react';
@@ -203,17 +204,20 @@ export function AnalysisChat({
             </button>
           </div>
         )}
-        <label className="form-field">
-          {questionLabel}
-          <textarea
-            required
-            maxLength={10000}
-            value={question}
-            onChange={(event) => setQuestion(event.target.value)}
-            disabled={!allowed || busy || active}
-            placeholder="例如：请核对这条调用链还缺少哪些证据"
-          />
-        </label>
+        <div className="owl-chat-field">
+          <Owl size={30} follow />
+          <label className="form-field">
+            {questionLabel}
+            <textarea
+              required
+              maxLength={10000}
+              value={question}
+              onChange={(event) => setQuestion(event.target.value)}
+              disabled={!allowed || busy || active}
+              placeholder="例如：请核对这条调用链还缺少哪些证据"
+            />
+          </label>
+        </div>
 
         {!allowed && <p className="hint">{unavailableText}</p>}
         {error && (

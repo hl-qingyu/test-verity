@@ -534,7 +534,9 @@ export function ChangeAnalysisNew({
   }
   return (
     <CaseDialog
+      iconName="zap"
       title="新建变更分析"
+      size="xl"
       busy={busy}
       onClose={onClose}
       wide

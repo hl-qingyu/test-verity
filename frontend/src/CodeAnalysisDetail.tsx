@@ -117,7 +117,9 @@ export function CodeFindingDetail({
   }
   return (
     <CaseDialog
+      iconName="git"
       title={`${finding.key} · 代码分析内容`}
+      size="xl"
       busy={busy}
       onClose={onClose}
       wide

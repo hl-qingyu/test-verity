@@ -16,6 +16,7 @@ import type { Project } from './Projects';
 import type { OverviewTarget } from './OverviewEntry';
 import { apiDownload, apiRequest } from './api/http';
 import { CaseDialog } from './CaseDialog';
+import { Owl } from './Owl';
 import { FilePicker } from './FilePicker';
 import { Form } from './Form';
 import { FormSelect } from './FormSelect';
@@ -152,6 +153,31 @@ function RiskWorkspace({
 }) {
   const base = `/api/projects/${project?.id}/requirements/risk-reports`;
   const [search, setSearch] = useSearchParams();
+  const materialIds =
+    project && search.get('material_project') === String(project.id)
+      ? [
+          ...new Set(
+            search
+              .getAll('material')
+              .map(Number)
+              .filter((id) => Number.isSafeInteger(id) && id > 0),
+          ),
+        ]
+      : [];
+  function closeStartAnalysis() {
+    setStarting(null);
+    if (materialIds.length) {
+      setSearch(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.delete('material');
+          next.delete('material_project');
+          return next;
+        },
+        { replace: true },
+      );
+    }
+  }
   const cliId = Number(search.get('cli'));
   const cliOpen =
     search.get('cli_project') === String(project?.id) && Number.isSafeInteger(cliId) && cliId > 0;
@@ -174,6 +200,8 @@ function RiskWorkspace({
     [reload, setReload] = useState(0),
     [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false),
+    [cancelTask, setCancelTask] = useState<RiskAnalysisTask | null>(null),
+    [cancelError, setCancelError] = useState(''),
     [acceptanceReport, setAcceptanceReport] = useState(''),
     [starting, setStarting] = useState<RiskAnalysisTask | true | null>(null),
     [history, setHistory] = useState(false),
@@ -207,6 +235,7 @@ function RiskWorkspace({
     [tasks, setTasks] = useState<RiskAnalysisTask[]>([]),
     [tasksLoaded, setTasksLoaded] = useState(false),
     [catalogLoading, setCatalogLoading] = useState(false);
+  const [recordsOpen, setRecordsOpen] = useState(overviewTarget?.recordType === 'task');
   const abort = useRef(new AbortController()),
     pending = useRef(false),
     hadActiveTasks = useRef(false);
@@ -369,17 +398,20 @@ function RiskWorkspace({
     }
   }
   async function cancelAnalysis(task: RiskAnalysisTask) {
-    if (!project) return;
+    if (!project || pending.current) return;
+    pending.current = true;
     setBusy(true);
-    setError('');
+    setCancelError('');
     try {
       await apiRequest(`/api/projects/${project.id}/requirements/risk-analyses/${task.id}/cancel`, {
         method: 'POST',
       });
+      setCancelTask(null);
       setReload((value) => value + 1);
     } catch (reason) {
-      setError(riskError(reason, onSessionEnd));
+      setCancelError(riskError(reason, onSessionEnd));
     } finally {
+      pending.current = false;
       setBusy(false);
     }
   }
@@ -420,6 +452,26 @@ function RiskWorkspace({
     setDetail(null);
     setSelected(reportId);
     setScopeOpen(true);
+  }
+  async function startWithHighRisk() {
+    if (!project) return;
+    setCatalogLoading(true);
+    const signal = abort.current.signal;
+    const query = new URLSearchParams({ page: '1', severity: 'HIGH' });
+    if (catalogSource) query.set('source', catalogSource);
+    try {
+      const result = await riskCatalog(
+        `/api/projects/${project.id}/requirements/risk-reports-catalog?${query}`,
+        signal,
+      );
+      if (signal.aborted) return;
+      if (result.items[0]) setCatalogRisk(result.items[0]);
+      else setNotice('当前范围没有可处理的高风险。');
+    } catch (reason) {
+      if (!signal.aborted) setError(riskError(reason, onSessionEnd));
+    } finally {
+      if (!signal.aborted) setCatalogLoading(false);
+    }
   }
   if (!project)
     return (
@@ -512,90 +564,132 @@ function RiskWorkspace({
         </p>
       )}
       {loading && <p role="status">正在加载分析记录…</p>}
-      {project && catalog && catalog.reports.length > 0 && (
-        <section className="aa-requirement-record">
-          <FormSelect
-            label="AI结果指标 · 选择分析记录"
-            value={String(acceptanceReport || catalogSource || selected || catalog.reports[0].id)}
-            options={catalog.reports.map((r) => ({
-              value: String(r.id),
-              label: `#${r.id} · ${r.title}`,
-            }))}
-            onChange={setAcceptanceReport}
-          />
-          <AcceptancePanel
-            refreshKey={reload}
-            projectId={project.id}
-            module="requirements"
-            recordId={Number(
-              acceptanceReport || catalogSource || selected || catalog.reports[0].id,
-            )}
-            onSessionEnd={onSessionEnd}
-          />
-        </section>
-      )}
       {catalog && (catalog.reports.length || tasks.length) > 0 && (
         <>
           <section className="panel panel-pad ra-overview">
-            <div className="between ra-heading">
-              <div>
-                <h2>{catalogSource ? '按来源分析筛选' : '累计功能风险清单'}</h2>
-                <p className="hint">
-                  已入库 {catalog.overview.reports} 次分析 · {catalog.overview.functions} 个功能项 ·{' '}
-                  {catalog.overview.risks} 条风险
+            <Owl size={72} follow />
+            <div className="analysis-summary-copy">
+              <p className="analysis-summary-meta">
+                累计功能风险清单 · 已入库 {catalog.overview.reports} 次分析 ·{' '}
+                {catalog.overview.functions} 个功能项
+              </p>
+              <h2>
+                {catalog.overview.risks} 条风险，{catalog.overview.pending} 条待确认
+              </h2>
+              {!catalogSource && (
+                <p className="analysis-summary-description">
+                  {catalog.overview.high > 0 && <>当前有 {catalog.overview.high} 条高风险。 </>}
+                  点击指标可筛选清单。
                 </p>
-                {catalogSource && (
-                  <p className="hint">
-                    当前来源：
-                    {catalog.reports.find((item) => item.id === Number(catalogSource))?.title} · #
-                    {catalogSource}
-                  </p>
-                )}
-              </div>
-              <div className="row">
-                {catalogSource && (
-                  <button
-                    className="ghost"
-                    onClick={() => {
-                      setCatalogSource('');
-                      setCatalogFunction('');
-                      setCatalogPage(1);
-                    }}
-                  >
-                    查看全部分析
-                  </button>
-                )}
+              )}
+              {catalogSource && (
+                <p className="analysis-summary-description">
+                  当前来源：
+                  {catalog.reports.find((item) => item.id === Number(catalogSource))?.title} · #
+                  {catalogSource}
+                </p>
+              )}
+            </div>
+            <div className="ra-stats">
+              <button
+                type="button"
+                data-tone="red"
+                aria-pressed={catalogLevel === 'HIGH'}
+                onClick={() => {
+                  setCatalogLevel(catalogLevel === 'HIGH' ? '' : 'HIGH');
+                  setCatalogPage(1);
+                }}
+              >
+                <strong>{catalog.overview.high}</strong>
+                <small>高风险</small>
+              </button>
+              <button
+                type="button"
+                data-tone="orange"
+                aria-pressed={catalogLevel === 'MEDIUM'}
+                onClick={() => {
+                  setCatalogLevel(catalogLevel === 'MEDIUM' ? '' : 'MEDIUM');
+                  setCatalogPage(1);
+                }}
+              >
+                <strong>{catalog.overview.medium}</strong>
+                <small>中风险</small>
+              </button>
+              <button
+                type="button"
+                data-tone="ink"
+                aria-pressed={catalogLevel === 'LOW'}
+                onClick={() => {
+                  setCatalogLevel(catalogLevel === 'LOW' ? '' : 'LOW');
+                  setCatalogPage(1);
+                }}
+              >
+                <strong>{catalog.overview.low}</strong>
+                <small>低风险</small>
+              </button>
+              <button
+                type="button"
+                data-tone="accent"
+                aria-pressed={catalogState === 'PENDING'}
+                onClick={() => {
+                  setCatalogState(catalogState === 'PENDING' ? '' : 'PENDING');
+                  setCatalogPage(1);
+                }}
+              >
+                <strong>{catalog.overview.pending}</strong>
+                <small>待确认</small>
+              </button>
+            </div>
+            <div className="owl-summary-actions">
+              {catalogSource && (
                 <button
-                  className="primary small"
+                  className="ghost"
+                  onClick={() => {
+                    setCatalogSource('');
+                    setCatalogFunction('');
+                    setCatalogPage(1);
+                  }}
+                >
+                  查看全部分析
+                </button>
+              )}
+              <button
+                className="primary small"
+                disabled={catalogLoading || !catalog.overview.high}
+                onClick={() => void startWithHighRisk()}
+              >
+                <Icon name="chevron" />
+                从高风险开始处理
+              </button>
+              <div className="analysis-layout-controls">
+                <button
+                  type="button"
+                  className="small"
+                  aria-expanded={recordsOpen}
+                  aria-controls="requirement-analysis-records"
+                  onClick={() => setRecordsOpen((open) => !open)}
+                >
+                  分析记录 ·{' '}
+                  {catalog.reports.length + tasks.filter((task) => !task.report_id).length}
+                </button>
+                <button
+                  type="button"
+                  className="small"
                   disabled={busy || !catalog.total}
                   onClick={() => void exportCatalog()}
                 >
-                  导出风险清单
+                  <Icon name="external" />
+                  导出清单
                 </button>
               </div>
             </div>
-            <div className="ra-stats">
-              <span>
-                <strong>{catalog.overview.high}</strong> 高风险
-              </span>
-              <span>
-                <strong>{catalog.overview.medium}</strong> 中风险
-              </span>
-              <span>
-                <strong>{catalog.overview.low}</strong> 低风险
-              </span>
-              <span>
-                <strong>{catalog.overview.pending}</strong> 待处理
-              </span>
-            </div>
-            <details
-              className="ra-conclusion"
-              open={overviewTarget?.recordType === 'task' ? true : undefined}
+          </section>
+          {recordsOpen && (
+            <section
+              className="panel panel-pad ra-conclusion requirement-analysis-records"
+              id="requirement-analysis-records"
             >
-              <summary>
-                分析记录 · {catalog.reports.length + tasks.filter((task) => !task.report_id).length}{' '}
-                次（展开查看各次资料、结论和对话）
-              </summary>
+              <h2>分析记录</h2>
               <label className="field-label mt">
                 查找分析记录
                 <input
@@ -755,7 +849,10 @@ function RiskWorkspace({
                               <button
                                 className="danger small"
                                 disabled={busy}
-                                onClick={() => void cancelAnalysis(record)}
+                                onClick={() => {
+                                  setCancelError('');
+                                  setCancelTask(record);
+                                }}
                               >
                                 取消分析
                               </button>
@@ -772,8 +869,32 @@ function RiskWorkspace({
                   </tbody>
                 </table>
               </div>
-            </details>
-          </section>
+              {project && catalog && catalog.reports.length > 0 && (
+                <section className="aa-requirement-record">
+                  <FormSelect
+                    label="AI结果指标 · 选择分析记录"
+                    value={String(
+                      acceptanceReport || catalogSource || selected || catalog.reports[0].id,
+                    )}
+                    options={catalog.reports.map((r) => ({
+                      value: String(r.id),
+                      label: `#${r.id} · ${r.title}`,
+                    }))}
+                    onChange={setAcceptanceReport}
+                  />
+                  <AcceptancePanel
+                    refreshKey={reload}
+                    projectId={project.id}
+                    module="requirements"
+                    recordId={Number(
+                      acceptanceReport || catalogSource || selected || catalog.reports[0].id,
+                    )}
+                    onSessionEnd={onSessionEnd}
+                  />
+                </section>
+              )}
+            </section>
+          )}
           <div className="risk-workspace">
             <aside className="panel risk-functions">
               <div className="panel-head">
@@ -992,7 +1113,9 @@ function RiskWorkspace({
                     ? '资料不足，暂不能形成完整判断'
                     : '本次已检查范围未发现实质风险'}
               </h2>
-              <p>{report.summary.conclusion}</p>
+              {report.summary.conclusion.trim() && (
+                <p className="owl-report-summary">{report.summary.conclusion}</p>
+              )}
             </div>
             <div className="risk-metrics">
               {Object.entries(riskLevels).map(([key, label]) => (
@@ -1235,6 +1358,35 @@ function RiskWorkspace({
           )}
         </>
       )}
+      {cancelTask && (
+        <CaseDialog
+          title="取消本次分析？"
+          confirmation="ask"
+          busy={busy}
+          onClose={() => setCancelTask(null)}
+          footer={
+            <footer className="change-dialog-footer">
+              <button disabled={busy} onClick={() => setCancelTask(null)}>
+                继续分析
+              </button>
+              <button
+                className="danger"
+                disabled={busy}
+                onClick={() => void cancelAnalysis(cancelTask)}
+              >
+                {busy ? '正在取消…' : '确认取消'}
+              </button>
+            </footer>
+          }
+        >
+          <p>保留本次所选范围，停止本次分析。后续可人工重新发起。</p>
+          {cancelError && (
+            <p className="form-error" role="alert">
+              {cancelError}
+            </p>
+          )}
+        </CaseDialog>
+      )}
       {history && (
         <CaseDialog title="分析记录" busy={false} onClose={() => setHistory(false)} wide>
           {items.map((item) => (
@@ -1272,7 +1424,12 @@ function RiskWorkspace({
         </CaseDialog>
       )}
       {scopeOpen && detailLoading && (
-        <CaseDialog title="分析范围与边界" busy={false} onClose={() => setScopeOpen(false)}>
+        <CaseDialog
+          title="分析范围与边界"
+          size="lg"
+          busy={false}
+          onClose={() => setScopeOpen(false)}
+        >
           <p role="status">正在加载分析记录…</p>
         </CaseDialog>
       )}
@@ -1299,14 +1456,15 @@ function RiskWorkspace({
           }}
         />
       )}
-      {starting && (
+      {(starting || materialIds.length > 0) && (
         <StartAnalysis
           project={project.id}
           base={base}
-          retry={starting === true ? null : starting}
-          onClose={() => setStarting(null)}
+          retry={starting && starting !== true ? starting : null}
+          materialSelection={materialIds.join(',')}
+          onClose={closeStartAnalysis}
           onStarted={(task) => {
-            setStarting(null);
+            closeStartAnalysis();
             setTasks((old) => [task, ...old.filter((item) => item.id !== task.id)]);
             if (task.terminal_available) openCli(task);
             setReload((value) => value + 1);
@@ -1364,6 +1522,7 @@ function RiskWorkspace({
         {cliOpen ? (
           <div className="row">
             <button className="ghost" onClick={closeCli}>
+              <Icon name="chevronLeft" />
               返回需求分析
             </button>
             {cliRecord?.report_id && (
@@ -1375,6 +1534,7 @@ function RiskWorkspace({
                   closeCli();
                 }}
               >
+                <Icon name="file" />
                 查看本次报告
               </button>
             )}
@@ -1382,18 +1542,22 @@ function RiskWorkspace({
         ) : (
           <div className="row">
             <button className="primary" onClick={() => setStarting(true)}>
+              <Icon name="plus" />
               新建分析会话
             </button>
             {newestCli ? (
               <button ref={historyButton} className="ghost" onClick={() => openCli(newestCli)}>
+                <Icon name="clock" />
                 历史会话
               </button>
             ) : newestReport ? (
               <Link className="action ghost" to={`/requirements/chat/${newestReport.id}`}>
+                <Icon name="clock" />
                 历史会话
               </Link>
             ) : (
               <button className="ghost" disabled>
+                <Icon name="clock" />
                 历史会话
               </button>
             )}
@@ -1677,7 +1841,7 @@ function SourceDialog({
 
 function ScopeDialog({ detail, onClose }: { detail: RiskDetail; onClose: () => void }) {
   return (
-    <CaseDialog title="分析范围与边界" busy={false} onClose={onClose} wide>
+    <CaseDialog title="分析范围与边界" size="lg" busy={false} onClose={onClose} wide>
       <div className="row">
         <Badge>报告 #{detail.id}</Badge>
         <Badge>{outcomes[detail.report.outcome]}</Badge>
@@ -1772,7 +1936,9 @@ export function HandleRisk({
   }, []);
   return (
     <CaseDialog
+      iconName="alert"
       title={`${risk.key} · 风险详情`}
+      size="xl"
       busy={busy}
       onClose={onClose}
       className="prototype-editor-dialog"
@@ -2011,13 +2177,31 @@ export function ImportReport({
   const matched = !!input && !!report && !pairingError;
   return (
     <CaseDialog
+      iconName="upload"
       title="导入本地分析结果"
+      size="md"
       busy={busy}
       onClose={onClose}
       className="prototype-editor-dialog"
       wide
+      footer={
+        <footer className="row prototype-editor-footer">
+          <button type="button" disabled={busy} onClick={onClose}>
+            取消
+          </button>
+          <button
+            type="submit"
+            form="risk-analysis-import"
+            className="primary"
+            disabled={busy || reading.input || reading.report || !matched || !!sourcesError}
+          >
+            {busy ? '校验并保存中…' : '校验并入库'}
+          </button>
+        </footer>
+      }
     >
       <Form
+        id="risk-analysis-import"
         className="prototype-editor-form"
         onSubmit={async (e) => {
           e.preventDefault();
@@ -2190,17 +2374,6 @@ export function ImportReport({
             </p>
           )}
         </div>
-        <div className="row prototype-editor-footer">
-          <button type="button" disabled={busy} onClick={onClose}>
-            取消
-          </button>
-          <button
-            className="primary"
-            disabled={busy || reading.input || reading.report || !matched || !!sourcesError}
-          >
-            {busy ? '校验并保存中…' : '校验并入库'}
-          </button>
-        </div>
       </Form>
     </CaseDialog>
   );
@@ -2210,6 +2383,7 @@ function StartAnalysis({
   project,
   base,
   retry,
+  materialSelection,
   onClose,
   onStarted,
   onSessionEnd,
@@ -2217,6 +2391,7 @@ function StartAnalysis({
   project: number;
   base: string;
   retry: RiskAnalysisTask | null;
+  materialSelection: string;
   onClose: () => void;
   onStarted: (task: RiskAnalysisTask) => void;
   onSessionEnd: () => void;
@@ -2244,7 +2419,16 @@ function StartAnalysis({
     const c = new AbortController();
     riskOptions(`${base}/options`, c.signal)
       .then((value) => {
-        if (!c.signal.aborted) setOptions(value);
+        if (c.signal.aborted) return;
+        setOptions(value);
+        if (materialSelection) {
+          const ids = new Set(materialSelection.split(',').map(Number));
+          const matches = value.filter(
+            (item) => ids.has(item.id) && item.kind === 'FILE' && item.versions.length,
+          );
+          setSelected(Object.fromEntries(matches.map((item) => [item.id, item.versions[0].id])));
+          if (matches.length !== ids.size) setError('部分所选资料已不可用，请核对资料范围。');
+        }
       })
       .catch((reason) => {
         if (!c.signal.aborted) setError(riskError(reason, onSessionEnd));
@@ -2263,7 +2447,7 @@ function StartAnalysis({
         if (!c.signal.aborted) setError(riskError(reason, onSessionEnd));
       });
     return () => c.abort();
-  }, [base, onSessionEnd]);
+  }, [base, materialSelection, onSessionEnd]);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const selections =
@@ -2416,7 +2600,9 @@ function StartAnalysis({
   }
   return (
     <CaseDialog
+      iconName="stars"
       title={retry ? '重试分析会话' : '新建分析会话'}
+      size={retry ? 'md' : 'lg'}
       busy={busy}
       onClose={onClose}
       wide
@@ -2603,7 +2789,9 @@ function CatalogRiskDialog({
   const functionKey = item.functions[0]?.key || '';
   return (
     <CaseDialog
+      iconName="alert"
       title={`${item.risk_key} · 风险详情`}
+      size="xl"
       busy={busy}
       onClose={onClose}
       wide

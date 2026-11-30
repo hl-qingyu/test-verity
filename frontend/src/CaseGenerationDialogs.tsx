@@ -166,7 +166,9 @@ export function GenerationImport({
   }
   return (
     <CaseDialog
+      iconName="upload"
       title="导入用例生成结果"
+      size="md"
       busy={busy}
       onClose={onClose}
       wide
@@ -510,6 +512,7 @@ export function GenerationDetail({
     field;
   return (
     <CaseDialog
+      iconName="layers"
       title={`建议详情 · ${generationKinds[suggestion.kind]} / ${suggestion.key}`}
       busy={busy}
       onClose={onClose}
@@ -841,7 +844,9 @@ export function GenerationClarification({
     openedVersion = useRef(old?.version || 0);
   return (
     <CaseDialog
+      iconName="message"
       title="确认业务澄清结论"
+      size="md"
       busy={busy}
       onClose={onClose}
       wide

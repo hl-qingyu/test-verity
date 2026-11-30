@@ -71,8 +71,8 @@ async def import_report(project_id: int, request: Request, actor: Actor, db: DB)
 
 
 @router.get("/{run_id}")
-def detail(project_id: int, run_id: int, actor: Actor, db: DB):
-    return service.detail(project_id, run_id, actor, db)
+def detail(project_id: int, run_id: int, actor: Actor, db: DB, include_raw: bool = True):
+    return service.detail(project_id, run_id, actor, db, include_raw=include_raw)
 
 
 @router.post("/{run_id}/start", dependencies=[Depends(check_origin)], status_code=202)

@@ -1,4 +1,5 @@
 import { usePolling } from './usePolling';
+import { apiDownload } from './api/http';
 import { CandidateIssueDialog, GenerationCandidateIssues } from './GenerationCandidateIssues';
 import type { GenerationCandidateIssue } from './generationPage';
 import { AIConfigurationSummary } from './AIConfigurationSummary';
@@ -29,6 +30,7 @@ import type { User } from './Auth';
 import type { OverviewTarget } from './OverviewEntry';
 import type { Project } from './Projects';
 import { CaseGenerationNew } from './CaseGenerationNew';
+import { Owl } from './Owl';
 import {
   GenerationClarification,
   GenerationDetail,
@@ -681,6 +683,7 @@ function GenerationScope({ record }: { record: GenerationRecord | null }) {
     <aside className="panel code-analysis-scope">
       <h2>固定依据与范围</h2>
       <div className="panel-pad">
+        <AIConfigurationSummary value={record?.ai_config} />
         {record ? (
           <>
             <p className="hint">{record.scope}</p>
@@ -807,7 +810,7 @@ export function GenerationWorkspace({
       single: boolean;
     } | null>(null),
     [reviewApplicationId, setReviewApplicationId] = useState<number | null>(null),
-    [historyOpen, setHistoryOpen] = useState(pageCache?.historyOpen ?? true),
+    [historyOpen, setHistoryOpen] = useState(pageCache?.historyOpen ?? false),
     [scopeKey, setScopeKey] = useState<string | null>(null),
     [textQuery, setTextQuery] = useState(''),
     [reviewChecks, setReviewChecks] = useState<GenerationPreviewItem[]>([]),
@@ -1000,6 +1003,21 @@ export function GenerationWorkspace({
     setReference('');
     setChatFunction('整体');
   }
+  async function exportRaw(kind: 'input' | 'report') {
+    if (loading || !project || !record) return;
+    setLoading(true);
+    setError('');
+    try {
+      const file = await apiDownload(
+        `${generationBase(project.id)}/${record.id}/export?kind=${kind}`,
+      );
+      if (alive.current) downloadGeneration(`${record.id}_${kind}.json`, file);
+    } catch (reason) {
+      if (alive.current) setError(generationError(reason, onSessionEnd));
+    } finally {
+      if (alive.current) setLoading(false);
+    }
+  }
   async function exportRecords() {
     if (!project || loading || !exportIds.length) return;
     controller.current?.abort();
@@ -1172,10 +1190,12 @@ export function GenerationWorkspace({
     setPage(Math.floor(detailKeys.indexOf(nextDetailKey) / GENERATION_PAGE_SIZE) + 1);
     setDetail(nextDetailKey);
   }
-  const matching = (roundRecord?.suggestions || []).filter(
-      (s) =>
+  const matching = (roundRecord?.suggestions || []).filter((s) => {
+      const status = currentHandling(record!, s)?.status || '待审阅';
+      return (
         (!kind || s.kind === kind) &&
-        (!handling || (currentHandling(record!, s)?.status || '待审阅') === handling) &&
+        (!handling ||
+          (handling === 'applied' ? ['已应用', '已复用'].includes(status) : status === handling)) &&
         (!feature || s.function === feature) &&
         (!textQuery.trim() ||
           [s.key, s.function, ...Object.values(currentHandling(record!, s)?.draft || s.design)]
@@ -1185,10 +1205,9 @@ export function GenerationWorkspace({
         (!overviewTarget?.state ||
           record?.id !== String(overviewTarget.id) ||
           overviewTarget.group !== 'suggestions' ||
-          !['已应用', '已复用', '已忽略'].includes(
-            currentHandling(record!, s)?.status || '待审阅',
-          )),
-    ),
+          !['已应用', '已复用', '已忽略'].includes(status))
+      );
+    }),
     filtered = [...generationGroups(matching).values()].flat(),
     pages = Math.max(1, Math.ceil(filtered.length / GENERATION_PAGE_SIZE)),
     currentPage = Math.min(page, pages),
@@ -1211,6 +1230,16 @@ export function GenerationWorkspace({
     record?.id === String(overviewTarget.id) &&
     overviewTarget.group === 'questions';
   const failed = record?.failures || [],
+    pendingCount = ready
+      ? record!.suggestions.filter(
+          (item) => (currentHandling(record!, item)?.status || '待审阅') === '待审阅',
+        ).length
+      : null,
+    appliedCount = ready
+      ? record!.suggestions.filter((item) =>
+          ['已应用', '已复用'].includes(currentHandling(record!, item)?.status || ''),
+        ).length
+      : null,
     questionEntries = (roundRecord?.questions || []).filter(
       (q) =>
         !overviewTarget?.state ||
@@ -1449,7 +1478,10 @@ export function GenerationWorkspace({
                   取消生成
                 </button>
               )}
-              <button onClick={() => setChat(false)}>返回生成报告</button>
+              <button onClick={() => setChat(false)}>
+                <Icon name="chevronLeft" />
+                返回生成报告
+              </button>
             </>
           ) : (
             <>
@@ -1463,6 +1495,7 @@ export function GenerationWorkspace({
                 {loading ? '读取来源中…' : '新建用例生成'}
               </button>
               <button disabled={!project} onClick={() => setImportOpen(true)}>
+                <Icon name="upload" />
                 导入生成结果
               </button>
               {record?.canCancel && (
@@ -1471,9 +1504,11 @@ export function GenerationWorkspace({
                 </button>
               )}
               <button ref={historyTrigger} disabled={!project} onClick={() => setChat(true)}>
+                <Icon name="message" />
                 历史对话
               </button>
               <Link className="button-link" to="/cases">
+                <Icon name="list" />
                 打开用例管理
               </Link>
             </>
@@ -1522,51 +1557,98 @@ export function GenerationWorkspace({
           )}
           {!chat && (
             <section className="code-analysis-overview">
-              <div>
-                <div className="eyebrow">CASE GENERATION / v0.2</div>
-                <h2>{record?.title || '从固定依据开始'}</h2>
-                <p>
-                  <AIConfigurationSummary value={record?.ai_config} />
+              <Owl size={72} follow />
+              <div className="analysis-summary-copy">
+                <p className="analysis-summary-meta">
+                  用例生成 · 连续审阅
+                  {record && (record.mode === 'UPDATE' ? ' · 维护已有用例' : ' · 首次生成')}
                 </p>
-
-                <p className="hint">{record ? state(record) : '暂无生成结果'}</p>
+                <h2>
+                  {record?.title || '从固定依据开始'}
+                  {record && (
+                    <span
+                      className={`badge ${record.status === 'COMPLETED' && record.outcome === 'COMPLETE' ? 'green' : 'orange'}`}
+                    >
+                      {state(record)?.split(' · ')[0]}
+                    </span>
+                  )}
+                </h2>
+                <p className="analysis-summary-description">
+                  {pendingCount === null
+                    ? '暂无生成结果'
+                    : `还有 ${pendingCount} 条建议待审阅、${failed.length} 条需人工确认。勾选建议后可批量审核入库。`}
+                  {record?.outcome === 'PARTIAL' && ' 部分范围仍待补充。'}
+                </p>
               </div>
               <div className="code-analysis-stats">
                 {[
-                  [
-                    '待审阅',
-                    ready
-                      ? record!.suggestions.filter(
-                          (s) => (currentHandling(record!, s)?.status || '待审阅') === '待审阅',
-                        ).length
-                      : '—',
-                  ],
-                  [
-                    '应用/复用',
-                    ready
-                      ? record!.suggestions.filter((s) =>
-                          ['已应用', '已复用'].includes(currentHandling(record!, s)?.status || ''),
-                        ).length
-                      : '—',
-                  ],
-                  ['需人工确认', ready ? failed.length : '—'],
-                ].map(([t, n]) => (
-                  <span key={t}>
+                  ['待审阅', pendingCount ?? '—', 'orange'],
+                  ['已入库 / 复用', appliedCount ?? '—', 'green'],
+                  ['需人工确认', ready ? failed.length : '—', 'red'],
+                ].map(([t, n, tone]) => (
+                  <button
+                    type="button"
+                    key={t}
+                    data-tone={tone}
+                    disabled={!ready}
+                    onClick={() => {
+                      if (t === '需人工确认') {
+                        setFailuresOpen(true);
+                        return;
+                      }
+                      setTab('suggestions');
+                      setPage(1);
+                      setKind('');
+                      setFeature('');
+                      setQuery('');
+                      setHandling(t === '待审阅' ? '待审阅' : 'applied');
+                    }}
+                  >
                     <strong>{n}</strong>
                     <small>{t}</small>
-                  </span>
+                  </button>
                 ))}
                 <span>
                   <strong>{ready ? adoption!.rate : '—'}</strong>
-                  <small>采纳率</small>
-                  {ready && (
-                    <small>
-                      {adoption!.total
-                        ? `已采纳 ${adoption!.adopted}/${adoption!.total}`
-                        : '暂无生成用例'}
-                    </small>
-                  )}
+                  <small>
+                    采纳率
+                    {ready && adoption!.total ? ` · ${adoption!.adopted}/${adoption!.total}` : ''}
+                  </small>
+                  {ready && !adoption!.total && <small>暂无生成用例</small>}
                 </span>
+              </div>
+              <div className="owl-summary-actions">
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={!chosen.length || loading}
+                  onClick={() => void applicationPreview()}
+                >
+                  <Icon name="check" />
+                  批量审核入库
+                </button>
+                <div className="cg-workspace-toolbar">
+                  <button
+                    type="button"
+                    aria-expanded={historyOpen}
+                    aria-controls="generation-records"
+                    onClick={() => setHistoryOpen((v) => !v)}
+                  >
+                    生成记录 · {recordChoices.length}
+                  </button>
+                  <button
+                    ref={scopeToggle}
+                    type="button"
+                    aria-expanded={scopeKey !== null}
+                    aria-controls="generation-scope-panel"
+                    onClick={(e) => {
+                      scopeTrigger.current = e.currentTarget;
+                      setScopeKey((v) => (v === null ? '' : null));
+                    }}
+                  >
+                    固定依据 · {record?.materials.length || 0}
+                  </button>
+                </div>
               </div>
             </section>
           )}
@@ -1578,34 +1660,6 @@ export function GenerationWorkspace({
               recordId={Number(record.id)}
               onSessionEnd={onSessionEnd}
             />
-          )}
-          {!chat && (
-            <div className="cg-workspace-toolbar">
-              <div className="row">
-                <button
-                  type="button"
-                  aria-expanded={historyOpen}
-                  aria-controls="generation-records"
-                  onClick={() => setHistoryOpen((v) => !v)}
-                >
-                  <Icon name="list" />
-                  生成记录 · {recordChoices.length}
-                </button>
-              </div>
-              <button
-                ref={scopeToggle}
-                type="button"
-                aria-expanded={scopeKey !== null}
-                aria-controls="generation-scope-panel"
-                onClick={(e) => {
-                  scopeTrigger.current = e.currentTarget;
-                  setScopeKey((v) => (v === null ? '' : null));
-                }}
-              >
-                <Icon name="file" />
-                固定依据与范围 · {record?.materials.length || 0}
-              </button>
-            </div>
           )}
           <div
             className={`generation-layout ${chat ? 'code-chat-layout' : `generation-workbench${historyOpen ? ' has-history' : ''}`}`}
@@ -1796,6 +1850,7 @@ export function GenerationWorkspace({
                         value={handling}
                         options={[
                           { value: '', label: '全部状态' },
+                          { value: 'applied', label: '已应用 / 已复用' },
                           ...['待审阅', '已忽略', '需人工确认', '已应用', '已复用'].map((v) => ({
                             value: v,
                             label: v,
@@ -1913,7 +1968,8 @@ export function GenerationWorkspace({
                         <PageJump page={currentPage} onChange={setPage} pages={pages} />
                       </div>
                     </nav>
-                    <div className="generation-apply-bar between">
+                    <div className="generation-apply-bar between owl-sticky-bar">
+                      <Owl size={40} state={chosen.length ? 'idle' : 'sleep'} follow />
                       <span className="hint">已选{chosen.length}条（跨页/筛选）</span>
                       <div className="row">
                         <button className="ghost small" onClick={() => setChosen([])}>
@@ -2117,19 +2173,15 @@ export function GenerationWorkspace({
                       </button>
                       <button
                         className="small"
-                        disabled={!record!.inputText}
-                        onClick={() =>
-                          downloadGeneration(`${record!.id}_input.json`, record!.inputText!, true)
-                        }
+                        disabled={loading}
+                        onClick={() => void exportRaw('input')}
                       >
                         input.json
                       </button>
                       <button
                         className="small"
-                        disabled={!record!.reportText}
-                        onClick={() =>
-                          downloadGeneration(`${record!.id}_report.json`, record!.reportText!, true)
-                        }
+                        disabled={loading}
+                        onClick={() => void exportRaw('report')}
                       >
                         report.json
                       </button>
@@ -2492,7 +2544,9 @@ export function GenerationWorkspace({
       )}
       {record && failuresOpen && (
         <CaseDialog
+          iconName="alert"
           title="需人工确认清单"
+          size="lg"
           busy={false}
           onClose={() => setFailuresOpen(false)}
           wide
@@ -2555,7 +2609,9 @@ export function GenerationWorkspace({
       )}
       {exportOpen && (
         <CaseDialog
+          iconName="external"
           title="导出完整记录与组合报告"
+          size="md"
           busy={loading}
           onClose={() => setExportOpen(false)}
           className="code-analysis-dialog change-analysis-dialog generation-dialog"
