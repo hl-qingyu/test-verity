@@ -1034,8 +1034,14 @@
   width: 195px;
 }
 
-.cases-page .case-table tr[data-selected='true'] td {
+.case-table tbody tr[data-selected='true'] > td {
   background: #f4efff;
+}
+
+@media (any-hover: hover) {
+  .case-table tbody tr[data-selected='false']:hover > td {
+    background: var(--table-head);
+  }
 }
 
 .cases-page .case-row-actions .hint {
