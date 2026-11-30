@@ -1913,6 +1913,7 @@ export function GenerationWorkspace({
                         onSelectRows={(rows) =>
                           setChosen((keys) => generationSelection(record!, rows, keys))
                         }
+                        onClear={() => setChosen([])}
                         onBatchReview={() => void applicationPreview()}
                         key={record!.id}
                         record={record!}
@@ -1968,22 +1969,6 @@ export function GenerationWorkspace({
                         <PageJump page={currentPage} onChange={setPage} pages={pages} />
                       </div>
                     </nav>
-                    <div className="generation-apply-bar between owl-sticky-bar">
-                      <Owl size={40} state={chosen.length ? 'idle' : 'sleep'} follow />
-                      <span className="hint">已选{chosen.length}条（跨页/筛选）</span>
-                      <div className="row">
-                        <button className="ghost small" onClick={() => setChosen([])}>
-                          清空
-                        </button>
-                        <button
-                          className="primary small"
-                          disabled={!chosen.length || loading}
-                          onClick={() => void applicationPreview()}
-                        >
-                          {loading ? '读取用例版本…' : '批量审核入库'}
-                        </button>
-                      </div>
-                    </div>
                   </>
                 ) : tab === 'questions' ? (
                   <div

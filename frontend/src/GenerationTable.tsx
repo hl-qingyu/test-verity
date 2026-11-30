@@ -41,6 +41,7 @@ export function GenerationTable({
   onApplied,
   onResolve,
   duplicates,
+  onClear,
   onBatchReview,
   onSelectRows,
 }: {
@@ -58,6 +59,7 @@ export function GenerationTable({
   onAsk: (key: string, feature: string) => void;
   onApplied: (key: string) => void;
   onResolve: (key: string) => void;
+  onClear: () => void;
   onBatchReview: () => void;
   onSelectRows: (rows: GenerationSuggestion[]) => void;
 }) {
@@ -118,14 +120,14 @@ export function GenerationTable({
             展开 / 收起本页全文
           </button>
         </div>
-        <span className="hint">
-          当前筛选可批量选择
-          {filtered.filter((s) => s.kind !== 'RETIRE' && generationReady(record, s)).length}
-          条；未解决冲突、停用及已处理项排除
-        </span>
-        <button className="primary small" disabled={busy || !chosen.length} onClick={onBatchReview}>
-          审核所选（{chosen.length}）
-        </button>
+        <div className="row">
+          <button className="ghost small" disabled={busy || !chosen.length} onClick={onClear}>
+            清空
+          </button>
+          <button className="primary small" disabled={busy || !chosen.length} onClick={onBatchReview}>
+            审核所选（{chosen.length}）
+          </button>
+        </div>
       </div>
       <div className="cg-mobile-table-note">
         可横向滚动查看前置条件、步骤和预期；展开全文后在当前行连续阅读。
