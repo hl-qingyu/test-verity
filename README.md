@@ -3,6 +3,7 @@
 面向测试、产品和开发人员的内部软件质量分析平台。将需求、原型、代码和测试用例放到同一项目中，完成五类分析，再由人工核对和处理结果。
 
 前端使用 React、TypeScript 和 Vite，后端使用 Python、FastAPI 和 SQLAlchemy，数据库为 PostgreSQL。AI任务由独立后台进程执行，上传文件和原始结果保存在后端私有目录。
+<img width="1905" height="911" alt="image" src="https://github.com/user-attachments/assets/f56deaf5-ff1b-4105-bcc3-a7449ddfb949" />
 
 ## 当前功能
 
