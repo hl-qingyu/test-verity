@@ -536,8 +536,7 @@ select[data-themed-source],input[data-theme-file]{display:none!important}
 .proto-git-detail{padding:22px}
 .proto-update-status{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--soft);margin-bottom:22px}
 .proto-update-status.attention{background:#fff8e9;border-color:#e9d8b4}
-.proto-update-status>[role=status]{display:flex;gap:10px;align-items:flex-start;min-width:0}
-.proto-update-status .icon{flex-shrink:0;margin-top:3px}
+.proto-update-status>[role=status]{display:flex;gap:10px;align-items:center;min-width:0}
 .proto-update-status strong{font-size:13px;line-height:1.8}
 .proto-update-status p{margin:5px 0 0}
 .proto-update-status>button{flex-shrink:0}
@@ -4174,7 +4173,8 @@ async function checkPrototypeGit(id,scenario='check'){
 }
 function prototypeGitPreview(d){
  const state=prototypeGitStatus(d),checking=state.status==='checking',current=prototypeCurrent(d),canCheck=!d.archived&&!d.evidenceOnly&&d.refType!=='提交';
- return `<div class="panel-pad proto-git-detail"><section class="proto-update-status ${['updated','failed'].includes(state.status)?'attention':''}" aria-live="polite"><div role="status">${icon(state.status==='failed'?'alert':state.status==='updated'?'branch':'info')}<div><strong>${esc(state.message)}</strong><p class="hint">${state.checkedAt?'上次检查：'+esc(state.checkedAt):'进入资料时检查所选分支更新'}</p></div></div>${canCheck?`<button class="small" data-action="proto-git-check" data-id="${esc(d.id)}" ${checking?'disabled':''}>${checking?'检查中…':'重新检查'}</button>`:''}</section><dl class="proto-source-info"><div class="span2"><dt>来源仓库</dt><dd>${esc(d.repo)}</dd></div><div><dt>${esc(d.refType)}</dt><dd>${esc(d.ref)}</dd></div><div><dt>当前提交</dt><dd class="mono">${esc((current.sha||'').slice(0,7))||'尚未检查'}</dd></div><div><dt>原型范围</dt><dd>${esc(d.path||'整个仓库')}</dd></div><div><dt>文件数量</dt><dd>${d.files?.length||0} 个文件</dd></div></dl>${state.status==='updated'?'<p class="hint">提交变化不代表原型目录一定变化；历史分析与验收依据保留各自的快照。</p>':''}${canCheck?`<details class="proto-demo-tools"><summary>更新提醒演示</summary><div class="row mt">${['updated','current','failed'].map((value,i)=>btn(['有更新','无更新','检查失败'][i],'proto-git-'+value,d.id,'small')).join('')}</div></details>`:''}<p class="hint proto-preview-note">当前为交互演示，未实际读取 GitHub。本页不展示具体代码。</p></div>`;
+ const owlState={checking:'think',updated:'alert',current:'happy',failed:'ask'}[state.status]||'idle';
+ return `<div class="panel-pad proto-git-detail"><section class="proto-update-status ${['updated','failed'].includes(state.status)?'attention':''}" aria-live="polite"><div role="status"><span class="owl-host" data-owl-size="48" data-owl-state="${owlState}" aria-hidden="true"></span><div><strong>${esc(state.message)}</strong><p class="hint">${state.checkedAt?'上次检查：'+esc(state.checkedAt):'进入资料时检查所选分支更新'}</p></div></div>${canCheck?`<button class="small" data-action="proto-git-check" data-id="${esc(d.id)}" ${checking?'disabled':''}>${checking?'检查中…':'重新检查'}</button>`:''}</section><dl class="proto-source-info"><div class="span2"><dt>来源仓库</dt><dd>${esc(d.repo)}</dd></div><div><dt>${esc(d.refType)}</dt><dd>${esc(d.ref)}</dd></div><div><dt>当前提交</dt><dd class="mono">${esc((current.sha||'').slice(0,7))||'尚未检查'}</dd></div><div><dt>原型范围</dt><dd>${esc(d.path||'整个仓库')}</dd></div><div><dt>文件数量</dt><dd>${d.files?.length||0} 个文件</dd></div></dl>${state.status==='updated'?'<p class="hint">提交变化不代表原型目录一定变化；历史分析与验收依据保留各自的快照。</p>':''}${canCheck?`<details class="proto-demo-tools"><summary>更新提醒演示</summary><div class="row mt">${['updated','current','failed'].map((value,i)=>btn(['有更新','无更新','检查失败'][i],'proto-git-'+value,d.id,'small')).join('')}</div></details>`:''}<p class="hint proto-preview-note">当前为交互演示，未实际读取 GitHub。本页不展示具体代码。</p></div>`;
 }
 
 function prototypePreview(d){return (d.deletedAt?note('资料已删除 · 当前查看保留的历史依据'):'')+prototypePreviewContent(d);}

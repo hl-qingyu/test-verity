@@ -10,6 +10,7 @@ import { CaseDialog } from './CaseDialog';
 import { Form } from './Form';
 import { FormSelect } from './FormSelect';
 import { Icon } from './Icon';
+import { Owl } from './Owl';
 import { MaterialIcon } from './MaterialIcon';
 import { OriginalPreview } from './Documents';
 import { parseVersion } from './documentApi';
@@ -581,7 +582,20 @@ export function Prototypes({
                       aria-live="polite"
                     >
                       <div role="status">
-                        <Icon name={checkError ? 'alert' : check?.changed ? 'branch' : 'info'} />
+                        <Owl
+                          size={48}
+                          state={
+                            checking
+                              ? 'think'
+                              : checkError
+                                ? 'ask'
+                                : check?.changed
+                                  ? 'alert'
+                                  : check
+                                    ? 'happy'
+                                    : 'idle'
+                          }
+                        />
                         <div>
                           <strong>
                             {checking

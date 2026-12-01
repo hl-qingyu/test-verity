@@ -3874,12 +3874,8 @@ a {
 .prototype-update-status > [role='status'] {
   display: flex;
   gap: 10px;
-  align-items: flex-start;
+  align-items: center;
   min-width: 0;
-}
-.prototype-update-status .icon {
-  flex-shrink: 0;
-  margin-top: 3px;
 }
 .prototype-update-status strong {
   font-size: 13px;

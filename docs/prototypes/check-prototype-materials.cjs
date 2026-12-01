@@ -125,12 +125,15 @@ ${hashEntry}
  await prototypeAction('proto-view',newer.id,{});
  assert.equal(prototypeGitStatus(newer).status,'updated');assert.equal(JSON.stringify(p),beforeCheck);
  assert.match(prototypePreview(newer),/发现新的提交/);assert.ok(!prototypePreview(newer).includes('更新资料版本'));assert.equal(prototypeCurrent(newer).sha,prototypeGitStatus(newer).latestSha);
+ assert.match(prototypePreview(newer),/data-owl-size="48" data-owl-state="alert"/);
  previewed.length=0;requirementSourceModal('r1');assert.equal(previewed.find(d=>d.type==='GITHUB').sha,snapshot.sha);assert.equal(previewed.find(d=>d.type==='GITHUB').name,'订单原型');
  const latestEvidence=requirementSourceSnapshot(newer);assert.equal(latestEvidence.sha,prototypeGitStatus(newer).latestSha);assert.equal(rule.sources[1].sha,snapshot.sha);
  const detectedSha=prototypeGitStatus(newer).latestSha;assert.match(detectedSha,/^[a-f0-9]{40}$/);
  await checkPrototypeGit(newer.id,'current');assert.equal(prototypeGitStatus(newer).status,'current');
+ assert.match(prototypePreview(newer),/data-owl-state="happy"/);
  await checkPrototypeGit(newer.id,'failed');assert.equal(prototypeGitStatus(newer).status,'failed');
  assert.match(prototypePreview(newer),/不能判断是否有更新/);assert.ok(!prototypePreview(newer).includes('更新资料版本'));
+ assert.match(prototypePreview(newer),/data-owl-state="ask"/);
  const pending=checkPrototypeGit(newer.id,'updated'),latest=checkPrototypeGit(newer.id,'current');
  await Promise.all([pending,latest]);assert.equal(prototypeGitStatus(newer).status,'current');
  role='other';connections[1].selected=[];await checkPrototypeGit(newer.id);assert.equal(prototypeGitStatus(newer).status,'failed');
