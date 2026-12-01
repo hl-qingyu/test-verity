@@ -679,7 +679,7 @@ export function Documents({
                                 )
                               }
                             >
-                              <Icon name="chevronUp" />
+                              <span aria-hidden="true">↑</span>
                             </button>
                             <button
                               aria-label={`下移 ${doc.current.filename}`}
@@ -692,7 +692,7 @@ export function Documents({
                                 )
                               }
                             >
-                              <Icon name="chevronDown" />
+                              <span aria-hidden="true">↓</span>
                             </button>
                           </div>
                         </div>

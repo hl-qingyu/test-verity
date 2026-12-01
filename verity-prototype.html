@@ -3,6 +3,16 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>质序 Verity · AI 质量工作台</title>
+<style>
+@media (hover: hover) {
+  .material-row:not(.selected, .dragging):hover {
+    background: var(--surface-hover);
+  }
+  .material-row :is(.material-open, button[data-action$="-up"], button[data-action$="-down"]):hover {
+    background: transparent;
+  }
+}
+</style>
 <link rel="icon" type="image/png" href="./frontend/public/verity-owl.png">
 <style>
 :root{font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--paper);font-size:14px}

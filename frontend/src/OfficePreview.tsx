@@ -70,11 +70,10 @@ export function OfficePreview({
           </span>
         )}
       </div>
-      <p className="doc-note">公式使用已保存值，不重新计算；图表和复杂格式请查看原件。</p>
       {sheet ? <SheetTable sheet={sheet} /> : <p className="panel-pad muted">未找到工作表。</p>}
       {(preview.truncated || sheet?.truncated) && (
         <p className="doc-note">
-          仅展示部分内容：最多20个工作表，每表200行、50列，超长内容截取。原件完整保留。
+          仅展示部分内容：最多20个工作表，每表200行、50列，超长内容截取。
         </p>
       )}
     </section>

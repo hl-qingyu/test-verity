@@ -695,6 +695,16 @@ button.lime {
   color: var(--ink-secondary);
 }
 
+@media (hover: hover) {
+  .document-row:not(.selected, .dragging):hover {
+    background: var(--surface-hover);
+  }
+
+  .document-row :is(.document-open, .doc-order button):hover {
+    background: transparent;
+  }
+}
+
 .git-version-option.selected,
 .document-row.selected,
 .prototypes-page .document-row.selected,

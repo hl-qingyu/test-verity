@@ -437,7 +437,7 @@ export function Prototypes({
                               void mutate('reorder', { document_id: s.id, direction: -1 })
                             }
                           >
-                            <Icon name="chevronUp" />
+                            <span aria-hidden="true">↑</span>
                           </button>
                           <button
                             className="ghost small"
@@ -447,7 +447,7 @@ export function Prototypes({
                               void mutate('reorder', { document_id: s.id, direction: 1 })
                             }
                           >
-                            <Icon name="chevronDown" />
+                            <span aria-hidden="true">↓</span>
                           </button>
                         </div>
                       </div>
