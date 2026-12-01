@@ -101,13 +101,6 @@
   margin-top: 12px;
   font-size: 12px;
 }
-.review-bottom {
-  padding: 16px 18px;
-  border-top: 1px solid var(--line);
-  background: var(--surface-hover);
-  gap: 12px;
-  flex-wrap: wrap;
-}
 .review-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

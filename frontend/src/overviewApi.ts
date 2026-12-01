@@ -171,12 +171,14 @@ export async function readAttention(
   part: AttentionPart,
   page: number,
   signal: AbortSignal,
+  pageSize = 20,
 ): Promise<AttentionPage> {
   const query = new URLSearchParams({
     module,
     group: part.group,
     state: part.state,
     page: String(page),
+    page_size: String(pageSize),
   });
   const r = obj(
     await apiRequest(`/api/projects/${project}/overview/attention?${query}`, { signal }),
@@ -188,7 +190,7 @@ export async function readAttention(
     r.state !== part.state ||
     r.page !== page ||
     !Array.isArray(r.items) ||
-    r.items.length > 20
+    r.items.length > pageSize
   )
     throw Error('overview_response_invalid');
   count(r.total);

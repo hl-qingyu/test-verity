@@ -37,8 +37,8 @@ import {
   GenerationImport,
 } from './CaseGenerationDialogs';
 import {
-  currentHandling,
   GENERATION_PAGE_SIZE,
+  currentHandling,
   generationGroups,
   generationRoundRecord,
   generationAdoption,
@@ -818,6 +818,7 @@ export function GenerationWorkspace({
     [resolveKey, setResolveKey] = useState('');
   const [nativeRound, setNativeRound] = useState('');
   const [candidateIssue, setCandidateIssue] = useState<GenerationCandidateIssue | null>(null);
+  const [pageSize, setPageSize] = useState(GENERATION_PAGE_SIZE);
   const scopeTrigger = useRef<HTMLElement | null>(null),
     scopeToggle = useRef<HTMLButtonElement>(null),
     previewTrigger = useRef<HTMLElement | null>(null),
@@ -1181,13 +1182,13 @@ export function GenerationWorkspace({
   function previousDetail() {
     if (!previousDetailKey || loading) return;
     setError('');
-    setPage(Math.floor(detailKeys.indexOf(previousDetailKey) / GENERATION_PAGE_SIZE) + 1);
+    setPage(Math.floor(detailKeys.indexOf(previousDetailKey) / pageSize) + 1);
     setDetail(previousDetailKey);
   }
   function nextDetail() {
     if (!nextDetailKey || loading) return;
     setError('');
-    setPage(Math.floor(detailKeys.indexOf(nextDetailKey) / GENERATION_PAGE_SIZE) + 1);
+    setPage(Math.floor(detailKeys.indexOf(nextDetailKey) / pageSize) + 1);
     setDetail(nextDetailKey);
   }
   const matching = (roundRecord?.suggestions || []).filter((s) => {
@@ -1209,12 +1210,9 @@ export function GenerationWorkspace({
       );
     }),
     filtered = [...generationGroups(matching).values()].flat(),
-    pages = Math.max(1, Math.ceil(filtered.length / GENERATION_PAGE_SIZE)),
+    pages = Math.max(1, Math.ceil(filtered.length / pageSize)),
     currentPage = Math.min(page, pages),
-    visible = filtered.slice(
-      (currentPage - 1) * GENERATION_PAGE_SIZE,
-      currentPage * GENERATION_PAGE_SIZE,
-    );
+    visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const nativeChat = !!record?.batches.some((batch) => batch.terminalAvailable);
   const newTrigger = useRef<HTMLButtonElement>(null);
   const historyTrigger = useRef<HTMLButtonElement>(null);
@@ -1948,8 +1946,7 @@ export function GenerationWorkspace({
                     </div>
                     <nav className="code-analysis-pagination between" aria-label="生成建议分页">
                       <span className="hint">
-                        {filtered.length}条 · 每页{GENERATION_PAGE_SIZE}条 · 第{currentPage}/{pages}
-                        页
+                        {filtered.length}条 · 每页{pageSize}条 · 第{currentPage}/{pages}页
                       </span>
                       <div className="row">
                         <button
@@ -1966,7 +1963,16 @@ export function GenerationWorkspace({
                         >
                           下一页
                         </button>
-                        <PageJump page={currentPage} onChange={setPage} pages={pages} />
+                        <PageJump
+                          size={pageSize}
+                          onSizeChange={(size) => {
+                            setPageSize(size);
+                            setPage(1);
+                          }}
+                          page={currentPage}
+                          onChange={setPage}
+                          pages={pages}
+                        />
                       </div>
                     </nav>
                   </>

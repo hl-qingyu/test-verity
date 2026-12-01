@@ -180,8 +180,13 @@ def detail(project_id, report_id, actor, db, *, duplicate=False):
     }
 
 
-def listing(project_id, actor, db, page):
+def listing(project_id, actor, db, page, page_size=20):
     documents.access(project_id, actor, db)
+    filters = (
+        RequirementRiskReport.project_id == project_id,
+        RequirementRiskReport.deleted_at.is_(None),
+    )
+    total = db.scalar(select(func.count()).select_from(RequirementRiskReport).where(*filters)) or 0
     rows = db.execute(
         select(
             RequirementRiskReport.id,
@@ -193,19 +198,18 @@ def listing(project_id, actor, db, page):
             UserAccount.display_name.label("created_by"),
         )
         .join(UserAccount, UserAccount.id == RequirementRiskReport.created_by)
-        .where(
-            RequirementRiskReport.project_id == project_id,
-            RequirementRiskReport.deleted_at.is_(None),
-        )
+        .where(*filters)
         .order_by(RequirementRiskReport.id.desc())
-        .limit(21)
-        .offset((page - 1) * 20)
+        .limit(page_size + 1)
+        .offset((page - 1) * page_size)
     ).all()
     return {
         "items": [
-            {**dict(row._mapping), "created_at": row.created_at.isoformat()} for row in rows[:20]
+            {**dict(row._mapping), "created_at": row.created_at.isoformat()}
+            for row in rows[:page_size]
         ],
-        "has_more": len(rows) > 20,
+        "has_more": len(rows) > page_size,
+        "total": total,
     }
 
 

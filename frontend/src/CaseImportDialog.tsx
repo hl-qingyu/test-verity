@@ -30,7 +30,8 @@ export function CaseImportDialog({
     [busy, setBusy] = useState(false);
   const [decisions, setDecisions] = useState<Record<string, 'skip' | 'include'>>({}),
     [matchIndex, setMatchIndex] = useState<Record<string, number>>({}),
-    [page, setPage] = useState(1);
+    [page, setPage] = useState(1),
+    [pageSize, setPageSize] = useState(10);
   const requestId = useRef(crypto.randomUUID()),
     pending = useRef(false),
     alive = useRef(true);
@@ -220,7 +221,7 @@ export function CaseImportDialog({
                 <section className="case-duplicate-comparisons">
                   <h3>重复用例对比</h3>
                   <p className="hint">逐条选择“跳过”或“仍然新增”，不会覆盖系统已有用例。</p>
-                  {duplicates.slice((page - 1) * 5, page * 5).map((item, index) => {
+                  {duplicates.slice((page - 1) * pageSize, page * pageSize).map((item, index) => {
                     const old = item.matches[matchIndex[item.key] || 0];
                     return (
                       <details className="evidence" key={item.key} open={index === 0}>
@@ -294,24 +295,29 @@ export function CaseImportDialog({
                       </details>
                     );
                   })}
-                  {duplicates.length > 5 && (
+                  {duplicates.length > 0 && (
                     <div className="row">
                       <button disabled={page === 1} onClick={() => setPage((n) => n - 1)}>
                         上一页
                       </button>
                       <span>
-                        {page}/{Math.ceil(duplicates.length / 5)}
+                        {page}/{Math.ceil(duplicates.length / pageSize)}
                       </span>
                       <button
-                        disabled={page * 5 >= duplicates.length}
+                        disabled={page * pageSize >= duplicates.length}
                         onClick={() => setPage((n) => n + 1)}
                       >
                         下一页
                       </button>
                       <PageJump
+                        size={pageSize}
+                        onSizeChange={(size) => {
+                          setPageSize(size);
+                          setPage(1);
+                        }}
                         page={page}
                         onChange={setPage}
-                        pages={Math.ceil(duplicates.length / 5)}
+                        pages={Math.ceil(duplicates.length / pageSize)}
                         disabled={busy}
                       />
                     </div>

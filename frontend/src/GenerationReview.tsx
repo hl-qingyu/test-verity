@@ -154,6 +154,7 @@ export function GenerationReview({
       () => new Set(items.filter((i) => !reviewProblem(i)).map((i) => i.key)),
     ),
     [current, setCurrent] = useState(items[0]?.key || ''),
+    [pageSize, setPageSize] = useState(10),
     [page, setPage] = useState(1),
     [settings, setSettings] = useState<Record<string, Category>>({}),
     [decisions, setDecisions] = useState<Record<string, Decision>>({}),
@@ -187,7 +188,7 @@ export function GenerationReview({
     allSelected = available.length > 0 && available.every((i) => selected.has(i.key)),
     classified = chosen.filter((i) => canClassify(i, decision(i))),
     active = items.find((i) => i.key === current) || items[0],
-    pages = Math.max(1, Math.ceil(items.length / 10)),
+    pages = Math.max(1, Math.ceil(items.length / pageSize)),
     shownPage = Math.min(page, pages),
     categoryName = (id: number | null | undefined) =>
       categories.find((c) => c.id === id)?.name || (id ? `分类ID ${id}（需核对）` : '未分类');
@@ -392,7 +393,7 @@ export function GenerationReview({
             全选可入库用例（跨页）
           </label>
           <div className="generation-review-list-scroll">
-            {items.slice((shownPage - 1) * 10, shownPage * 10).map((i) => (
+            {items.slice((shownPage - 1) * pageSize, shownPage * pageSize).map((i) => (
               <div
                 className={`generation-review-row${i.key === active.key ? ' active' : ''}`}
                 key={i.key}
@@ -438,7 +439,17 @@ export function GenerationReview({
               <button disabled={busy || shownPage === pages} onClick={() => setPage(shownPage + 1)}>
                 下一页
               </button>
-              <PageJump page={shownPage} onChange={setPage} pages={pages} disabled={busy} />
+              <PageJump
+                size={pageSize}
+                onSizeChange={(size) => {
+                  setPageSize(size);
+                  setPage(1);
+                }}
+                page={shownPage}
+                onChange={setPage}
+                pages={pages}
+                disabled={busy}
+              />
             </div>
           </nav>
         </aside>
@@ -594,12 +605,13 @@ export function GenerationApplicationResult({
   onClose: () => void;
   onFailures: () => void;
 }) {
-  const [page, setPage] = useState(1),
+  const [pageSize, setPageSize] = useState(10),
+    [page, setPage] = useState(1),
     count = (status: string) => application.items.filter((i) => i.status === status).length,
     ignored = application.items.filter(
       (i) => i.status === 'COMPLETED' && i.action === 'ignore',
     ).length,
-    pages = Math.max(1, Math.ceil(application.items.length / 10)),
+    pages = Math.max(1, Math.ceil(application.items.length / pageSize)),
     current = Math.min(page, pages),
     status =
       (
@@ -641,7 +653,7 @@ export function GenerationApplicationResult({
           {application.error}
         </p>
       )}
-      {application.items.slice((current - 1) * 10, current * 10).map((i, n) => (
+      {application.items.slice((current - 1) * pageSize, current * pageSize).map((i, n) => (
         <section className="evidence" key={n}>
           <strong>
             {String(i.key)} ·{' '}
@@ -677,7 +689,16 @@ export function GenerationApplicationResult({
           <button disabled={current === pages} onClick={() => setPage(current + 1)}>
             下一页
           </button>
-          <PageJump page={current} onChange={setPage} pages={pages} />
+          <PageJump
+            size={pageSize}
+            onSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+            page={current}
+            onChange={setPage}
+            pages={pages}
+          />
         </div>
       </nav>
     </CaseDialog>

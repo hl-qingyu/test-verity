@@ -728,6 +728,7 @@ export async function riskListing(url: string, signal: AbortSignal) {
   const o = obj(await apiRequest<unknown>(url, { signal }));
   return {
     has_more: boolean(o.has_more),
+    total: o.total === undefined ? undefined : number(o.total, 0),
     items: array(o.items).map((v) => {
       const r = obj(v);
       return {

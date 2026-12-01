@@ -380,6 +380,11 @@ class OverviewDatabaseTests(unittest.TestCase):
         self.assertFalse(
             {r["record_id"] for r in first["items"]} & {r["record_id"] for r in second["items"]}
         )
+        params = {"module": "code", "group": "findings", "state": "PENDING", "page": 2}
+        resized = self.client.get(url, params={**params, "page_size": 10}).json()
+        self.assertEqual(resized["total"], 24)
+        self.assertEqual(resized["items"], first["items"][10:])
+        self.assertEqual(self.client.get(url, params={**params, "page_size": 30}).status_code, 422)
         page = self.client.get(
             url, params={"module": "requirements", "group": "risks", "state": "PENDING"}
         ).json()

@@ -260,21 +260,6 @@ export function CaseTableEditor({
             {Math.max(1, Math.ceil(snapshot.items.length / size))}页 · 已改{patches.length}条
           </span>
           <div className="row">
-            <Select
-              aria-label="每页条数"
-              disabled={busy}
-              value={size}
-              onChange={(e) => {
-                setSize(Number(e));
-                setPage(1);
-              }}
-            >
-              {[10, 20, 50, 100].map((n) => (
-                <option key={n} value={n}>
-                  {n}条/页
-                </option>
-              ))}
-            </Select>
             <button disabled={busy || page === 1} onClick={() => setPage((p) => p - 1)}>
               上一页
             </button>
@@ -285,6 +270,11 @@ export function CaseTableEditor({
               下一页
             </button>
             <PageJump
+              size={size}
+              onSizeChange={(value) => {
+                setSize(value);
+                setPage(1);
+              }}
               page={page}
               onChange={setPage}
               pages={Math.max(1, Math.ceil(snapshot.items.length / size))}

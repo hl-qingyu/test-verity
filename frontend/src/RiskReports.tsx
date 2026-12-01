@@ -186,7 +186,9 @@ function RiskWorkspace({
   const historyButton = useHistoryButton(cliOpen);
   const [items, setItems] = useState<ReportItem[]>([]),
     [page, setPage] = useCachedView(pageCache, 'page', 1),
+    [pageSize, setPageSize] = useCachedView(pageCache, 'pageSize', 20),
     [more, setMore] = useState(false),
+    [reportTotal, setReportTotal] = useState<number>(),
     [selected, setSelected] = useCachedView<number | null>(
       pageCache,
       'selected',
@@ -219,6 +221,7 @@ function RiskWorkspace({
     [state, setState] = useCachedView(pageCache, 'state', '');
   const [catalog, setCatalog] = useState<RiskCatalog | null>(null),
     [catalogPage, setCatalogPage] = useCachedView(pageCache, 'catalogPage', 1),
+    [catalogSize, setCatalogSize] = useCachedView(pageCache, 'catalogSize', 10),
     [catalogSource, setCatalogSource] = useCachedView(
       pageCache,
       'catalogSource',
@@ -252,11 +255,16 @@ function RiskWorkspace({
     const c = new AbortController();
     setLoading(true);
     setError('');
-    riskListing(`${base}?page=${page}`, c.signal)
+    riskListing(`${base}?page=${page}&page_size=${pageSize}`, c.signal)
       .then((v) => {
         if (!c.signal.aborted) {
           setItems(v.items);
           setMore(v.has_more);
+          setReportTotal(v.total);
+          if (v.total !== undefined) {
+            const pages = Math.max(1, Math.ceil(v.total / pageSize));
+            if (page > pages) setPage(pages);
+          }
         }
       })
       .catch((e) => {
@@ -266,7 +274,7 @@ function RiskWorkspace({
         if (!c.signal.aborted) setLoading(false);
       });
     return () => c.abort();
-  }, [base, project, page, reload, onSessionEnd]);
+  }, [base, project, page, pageSize, reload, onSessionEnd, setPage]);
   useEffect(() => {
     if (!selected || !project) return;
     const c = new AbortController();
@@ -287,7 +295,10 @@ function RiskWorkspace({
   useEffect(() => {
     if (!project) return;
     const c = new AbortController();
-    const query = new URLSearchParams({ page: String(catalogPage) });
+    const query = new URLSearchParams({
+      page: String(catalogPage),
+      page_size: String(catalogSize),
+    });
     setCatalogLoading(true);
     if (catalogSource) query.set('source', catalogSource);
     if (catalogFunction) query.set('function', catalogFunction);
@@ -320,6 +331,7 @@ function RiskWorkspace({
   }, [
     project,
     catalogPage,
+    catalogSize,
     catalogSource,
     catalogFunction,
     catalogLevel,
@@ -1036,7 +1048,8 @@ function RiskWorkspace({
               {!!catalog.total && (
                 <nav className="panel-pad between" aria-label="风险清单分页">
                   <span className="hint">
-                    共 {catalog.total} 条 · 每页 10 条 · 第 {catalog.page} / {catalog.pages} 页
+                    共 {catalog.total} 条 · 每页 {catalogSize} 条 · 第 {catalog.page} /{' '}
+                    {catalog.pages} 页
                   </span>
                   <div className="row">
                     <button
@@ -1054,6 +1067,11 @@ function RiskWorkspace({
                       下一页
                     </button>
                     <PageJump
+                      size={catalogSize}
+                      onSizeChange={(size) => {
+                        setCatalogSize(size);
+                        setCatalogPage(1);
+                      }}
                       page={catalog.page}
                       onChange={setCatalogPage}
                       pages={catalog.pages}
@@ -1419,7 +1437,22 @@ function RiskWorkspace({
             <button disabled={loading || !more} onClick={() => setPage((p) => p + 1)}>
               下一页
             </button>
-            <PageJump page={page} onChange={setPage} disabled={loading} />
+            <PageJump
+              hasNext={more}
+              pages={
+                reportTotal === undefined
+                  ? undefined
+                  : Math.max(1, Math.ceil(reportTotal / pageSize))
+              }
+              size={pageSize}
+              onSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
+              page={page}
+              onChange={setPage}
+              disabled={loading}
+            />
           </div>
         </CaseDialog>
       )}

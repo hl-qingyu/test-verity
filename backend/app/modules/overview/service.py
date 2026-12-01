@@ -193,7 +193,7 @@ def attention(project_id, actor, db, payload: schemas.AttentionQuery):
     matched = sorted_records(
         [r for r in rows if r["counts"].get(f"{payload.group}:{payload.state}", 0)]
     )
-    start = (payload.page - 1) * 20
+    start = (payload.page - 1) * payload.page_size
     return {
         "project_id": project_id,
         "module": payload.module,
@@ -201,5 +201,5 @@ def attention(project_id, actor, db, payload: schemas.AttentionQuery):
         "state": payload.state,
         "page": payload.page,
         "total": len(matched),
-        "items": [public_record(r) for r in matched[start : start + 20]],
+        "items": [public_record(r) for r in matched[start : start + payload.page_size]],
     }

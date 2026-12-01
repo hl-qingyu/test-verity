@@ -742,24 +742,6 @@ export function Cases({
             共 {data?.total ?? 0} 条 · 第 {data?.page ?? 1} / {pages} 页
           </span>
           <div className="row">
-            <label className="case-inline-label">
-              每页
-              <Select
-                value={search.page_size}
-                onChange={(e) =>
-                  setSearch((q) => ({
-                    ...q,
-                    page: 1,
-                    page_size: Number(e) as CaseSearch['page_size'],
-                  }))
-                }
-              >
-                {[10, 20, 50, 100].map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </Select>
-              条
-            </label>
             <button
               className="small"
               disabled={loading || (data?.page ?? 1) <= 1}
@@ -775,6 +757,8 @@ export function Cases({
               下一页
             </button>
             <PageJump
+              size={search.page_size}
+              onSizeChange={(page_size) => setSearch((q) => ({ ...q, page: 1, page_size }))}
               page={data?.page ?? 1}
               pages={pages}
               disabled={loading}

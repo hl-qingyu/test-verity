@@ -86,6 +86,7 @@ function ReviewWorkspace({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [tab, setTab] = useCachedView(pageCache, 'tab', 'findings'),
+    [pageSize, setPageSize] = useCachedView(pageCache, 'pageSize', 10),
     [page, setPage] = useCachedView(pageCache, 'page', 1),
     [listPage, setListPage] = useState(1),
     [more, setMore] = useState(false),
@@ -738,7 +739,7 @@ function ReviewWorkspace({
           ) : tab === 'checks' ? (
             <>
               <div className="review-results">
-                {cases.slice((page - 1) * 10, page * 10).map((c) => {
+                {cases.slice((page - 1) * pageSize, page * pageSize).map((c) => {
                   const issue = findings.filter((f) => f.case_ids.includes(c.id)),
                     checked = record.report.checked_case_ids?.includes(c.id);
                   return (
@@ -777,7 +778,13 @@ function ReviewWorkspace({
                 })}
                 {!cases.length && <p>本次0条用例，仅识别缺失场景。</p>}
               </div>
-              <Pagination page={page} count={cases.length} onChange={setPage} />
+              <Pagination
+                size={pageSize}
+                onSizeChange={setPageSize}
+                page={page}
+                count={cases.length}
+                onChange={setPage}
+              />
             </>
           ) : (
             <>
@@ -817,7 +824,7 @@ function ReviewWorkspace({
                 {record.outcome === 'PARTIAL' && (
                   <p className="evidence">部分完成，未检查的用例不能视为符合需求。</p>
                 )}
-                {filtered.slice((page - 1) * 10, page * 10).map((f) => (
+                {filtered.slice((page - 1) * pageSize, page * pageSize).map((f) => (
                   <article className="rule-card" key={f.key}>
                     <div className="between">
                       <h3>{reviewText(f.title)}</h3>
@@ -858,20 +865,13 @@ function ReviewWorkspace({
                 ))}
                 {!filtered.length && <p className="hint">当前筛选未发现问题。</p>}
               </div>
-              <Pagination page={page} count={filtered.length} onChange={setPage} />
-              <div className="review-bottom between owl-sticky-bar">
-                <Owl size={40} follow />
-                <span className="hint">问题处理与用例审核分别保留</span>
-                <button
-                  className="primary"
-                  disabled={
-                    busy || !Object.values(record.handling).some((h) => h.draft && !h.applied)
-                  }
-                  onClick={() => void openReview()}
-                >
-                  审核用例草案
-                </button>
-              </div>
+              <Pagination
+                size={pageSize}
+                onSizeChange={setPageSize}
+                page={page}
+                count={filtered.length}
+                onChange={setPage}
+              />
             </>
           )}
         </section>
@@ -958,7 +958,7 @@ function ReviewWorkspace({
           onSave={(v) => action(`/${record.id}/handling`, v)}
           onNavigate={(k) => {
             setDetail(k);
-            setPage(Math.floor(filtered.findIndex((f) => f.key === k) / 10) + 1);
+            setPage(Math.floor(filtered.findIndex((f) => f.key === k) / pageSize) + 1);
           }}
           onDraft={() => {
             setDraft(detail);
@@ -1038,25 +1038,38 @@ function ReviewDialog({ footer, className = '', ...props }: ComponentProps<typeo
 function Pagination({
   page,
   count,
+  size,
+  onSizeChange,
   onChange,
 }: {
   page: number;
   count: number;
+  size: number;
+  onSizeChange: (size: number) => void;
   onChange: (v: number) => void;
 }) {
   return (
     <nav className="code-analysis-pagination between">
       <span>
-        {count}条 · 第{page}/{Math.max(1, Math.ceil(count / 10))}页
+        {count}条 · 第{page}/{Math.max(1, Math.ceil(count / size))}页
       </span>
       <div className="row">
         <button disabled={page === 1} onClick={() => onChange(page - 1)}>
           上一页
         </button>
-        <button disabled={page * 10 >= count} onClick={() => onChange(page + 1)}>
+        <button disabled={page * size >= count} onClick={() => onChange(page + 1)}>
           下一页
         </button>
-        <PageJump page={page} onChange={onChange} pages={Math.max(1, Math.ceil(count / 10))} />
+        <PageJump
+          page={page}
+          size={size}
+          onSizeChange={(size) => {
+            onSizeChange(size);
+            onChange(1);
+          }}
+          onChange={onChange}
+          pages={Math.max(1, Math.ceil(count / size))}
+        />
       </div>
     </nav>
   );
@@ -1447,6 +1460,7 @@ function ReviewAudit({
 }) {
   const [selected, setSelected] = useState(items.map((i) => i.key)),
     [active, setActive] = useState(items[0]?.key || ''),
+    [pageSize, setPageSize] = useState(10),
     [page, setPage] = useState(1),
     [cats, setCats] = useState<Record<string, number | null>>({}),
     [choices, setChoices] = useState<
@@ -1543,7 +1557,7 @@ function ReviewAudit({
             全选（跨页）
           </label>
           <div className="review-audit-list">
-            {items.slice((page - 1) * 10, page * 10).map((i) => (
+            {items.slice((page - 1) * pageSize, page * pageSize).map((i) => (
               <div className="review-audit-row" key={i.key}>
                 <input
                   type="checkbox"
@@ -1565,7 +1579,13 @@ function ReviewAudit({
               </div>
             ))}
           </div>
-          <Pagination page={page} count={items.length} onChange={setPage} />
+          <Pagination
+            size={pageSize}
+            onSizeChange={setPageSize}
+            page={page}
+            count={items.length}
+            onChange={setPage}
+          />
         </aside>
         <section>
           {item && (

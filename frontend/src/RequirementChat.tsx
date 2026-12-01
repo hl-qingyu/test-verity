@@ -90,7 +90,9 @@ function Chat({
     [turns, setTurns] = useState<ChatTurn[]>([]);
   const [records, setRecords] = useState<ReportItem[]>([]),
     [recordPage, setRecordPage] = useCachedView(pageCache, 'recordPage', 1),
+    [pageSize, setPageSize] = useCachedView(pageCache, 'recordPageSize', 20),
     [recordMore, setRecordMore] = useState(false),
+    [recordTotal, setRecordTotal] = useState<number>(),
     [recordLoading, setRecordLoading] = useState(true);
   const [hasMore, setHasMore] = useState(false),
     [loading, setLoading] = useState(true),
@@ -180,11 +182,16 @@ function Chat({
   useEffect(() => {
     const c = new AbortController();
     setRecordLoading(true);
-    riskListing(`${base}?page=${recordPage}`, c.signal)
+    riskListing(`${base}?page=${recordPage}&page_size=${pageSize}`, c.signal)
       .then((v) => {
         if (!c.signal.aborted) {
           setRecords(v.items);
           setRecordMore(v.has_more);
+          setRecordTotal(v.total);
+          if (v.total !== undefined) {
+            const pages = Math.max(1, Math.ceil(v.total / pageSize));
+            if (recordPage > pages) setRecordPage(pages);
+          }
         }
       })
       .catch((reason) => {
@@ -194,7 +201,7 @@ function Chat({
         if (!c.signal.aborted) setRecordLoading(false);
       });
     return () => c.abort();
-  }, [base, recordPage, onSessionEnd]);
+  }, [base, recordPage, pageSize, onSessionEnd, setRecordPage]);
 
   async function send() {
     if (pending.current) return;
@@ -374,7 +381,22 @@ function Chat({
               >
                 下一页
               </button>
-              <PageJump page={recordPage} onChange={setRecordPage} disabled={recordLoading} />
+              <PageJump
+                hasNext={recordMore}
+                pages={
+                  recordTotal === undefined
+                    ? undefined
+                    : Math.max(1, Math.ceil(recordTotal / pageSize))
+                }
+                size={pageSize}
+                onSizeChange={(size) => {
+                  setPageSize(size);
+                  setRecordPage(1);
+                }}
+                page={recordPage}
+                onChange={setRecordPage}
+                disabled={recordLoading}
+              />
             </div>
             <Link className="action primary small full" to="/requirements">
               新建分析会话

@@ -156,6 +156,7 @@ function CodeWorkspace({
     [findingKey, setFindingKey] = useState(''),
     [chatFinding, setChatFinding] = useState(''),
     [target, setTarget] = useCachedView<CodeTarget | 'ALL'>(pageCache, 'target', 'ALL'),
+    [pageSize, setPageSize] = useCachedView(pageCache, 'pageSize', 10),
     [page, setPage] = useCachedView(pageCache, 'page', 1),
     [recordPage, setRecordPage] = useState(1),
     [hasMore, setHasMore] = useState(false),
@@ -384,9 +385,9 @@ function CodeWorkspace({
           record?.id !== overviewTarget.id ||
           (record.handling[f.key]?.status || 'PENDING') === overviewTarget.state),
     ),
-    pages = Math.max(1, Math.ceil(filtered.length / 10)),
+    pages = Math.max(1, Math.ceil(filtered.length / pageSize)),
     currentPage = Math.min(page, pages),
-    visible = filtered.slice((currentPage - 1) * 10, currentPage * 10),
+    visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize),
     finding = findings.find((f) => f.key === findingKey);
   const records = (
     <aside className="panel code-analysis-records">
@@ -813,7 +814,16 @@ function CodeWorkspace({
                     >
                       下一页
                     </button>
-                    <PageJump page={currentPage} onChange={setPage} pages={pages} />
+                    <PageJump
+                      size={pageSize}
+                      onSizeChange={(size) => {
+                        setPageSize(size);
+                        setPage(1);
+                      }}
+                      page={currentPage}
+                      onChange={setPage}
+                      pages={pages}
+                    />
                   </div>
                 </nav>
               )}

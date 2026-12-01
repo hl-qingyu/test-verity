@@ -5,7 +5,10 @@
   font-size: 12px;
   color: var(--muted);
 }
-.requirement-ui input:not([type='checkbox']):not([type='file']):not([type='hidden']),
+.requirement-ui
+  input:not([type='checkbox']):not([type='file']):not([type='hidden']):not(
+    :where(.page-jump-controls > input)
+  ),
 .requirement-ui textarea {
   min-width: 0;
   width: 100%;

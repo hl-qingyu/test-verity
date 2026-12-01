@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import FileResponse, Response
 
 from app.api.dependencies import DB, Actor, check_origin
+from app.core.pagination import PageSize
 from app.modules.candidate_results.schemas import CandidateReviewInput
 from app.modules.projects import record_deletion
 from app.modules.requirements import (
@@ -93,8 +94,14 @@ def risk_options(project_id: int, actor: Actor, db: DB):
 
 
 @router.get("/risk-reports")
-def risk_reports(project_id: int, actor: Actor, db: DB, page: int = Query(default=1, ge=1)):
-    return risk_service.listing(project_id, actor, db, page)
+def risk_reports(
+    project_id: int,
+    actor: Actor,
+    db: DB,
+    page: int = Query(default=1, ge=1),
+    page_size: PageSize = 20,
+):
+    return risk_service.listing(project_id, actor, db, page, page_size)
 
 
 @router.get("/risk-reports-catalog")
@@ -103,12 +110,15 @@ def risk_catalog(
     actor: Actor,
     db: DB,
     page: int = Query(default=1, ge=1),
+    page_size: PageSize = 10,
     source: int = Query(default=0, ge=0),
     function: str = Query(default="", max_length=500),
     severity: str = Query(default="", pattern="^(|HIGH|MEDIUM|LOW)$"),
     state: str = Query(default="", pattern="^(|PENDING|NEEDS_INFO|RESOLVED|NOT_APPLICABLE)$"),
 ):
-    return risk_service.catalog(project_id, actor, db, page, source, function, severity, state)
+    return risk_service.catalog(
+        project_id, actor, db, page, source, function, severity, state, page_size
+    )
 
 
 @router.get("/risk-reports-export")
@@ -116,6 +126,7 @@ def export_risk_catalog(
     project_id: int,
     actor: Actor,
     db: DB,
+    page_size: PageSize = 10,
     source: int = Query(default=0, ge=0),
     function: str = Query(default="", max_length=500),
     severity: str = Query(default="", pattern="^(|HIGH|MEDIUM|LOW)$"),

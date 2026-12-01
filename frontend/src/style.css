@@ -2913,12 +2913,23 @@ a {
   border: 1px solid var(--line);
   border-radius: 6px;
 }
-.page-jump {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.row:has(> .page-jump) {
   min-width: 0;
   max-width: 100%;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  white-space: nowrap;
+  padding: 4px;
+}
+.row:has(> .page-jump) > * {
+  flex-shrink: 0;
+}
+.page-jump {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  align-items: center;
+  gap: 4px 8px;
 }
 .page-jump > .page-jump-controls {
   display: flex;
@@ -2927,17 +2938,35 @@ a {
   gap: 6px;
   white-space: nowrap;
 }
+.page-jump-options,
+.page-jump-numbers {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.page-jump-options .req-select {
+  min-width: 0;
+  width: auto;
+}
+.page-jump-numbers > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.page-jump-numbers button {
+  min-inline-size: 32px;
+}
 .page-jump .page-jump-controls input {
   box-sizing: border-box;
-  width: 66px;
-  min-width: 0;
-  padding: 8px;
+  width: 56px;
+  flex: none;
+  padding: 6px 8px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--white);
   color: inherit;
 }
 .page-jump .form-error {
+  grid-column: 1 / -1;
   margin: 0;
   white-space: normal;
   overflow-wrap: anywhere;

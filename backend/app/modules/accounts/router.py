@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Query, Request
 
 from app.api.dependencies import DB, Admin, check_origin
 from app.api.encryption import EncryptedRequest, decrypt_payload
+from app.core.pagination import PageSize
 from app.modules.accounts import service
 from app.modules.accounts.schemas import (
     AccountPage,
@@ -22,8 +23,9 @@ def list_accounts(
     db: DB,
     page: Annotated[int, Query(ge=1, le=100000)] = 1,
     search: Annotated[str, Query(max_length=80)] = "",
+    page_size: PageSize = 20,
 ) -> AccountPage:
-    return service.list_accounts(admin, db, page, search)
+    return service.list_accounts(admin, db, page, search, page_size)
 
 
 @router.post("", response_model=AccountView, status_code=201, dependencies=[Depends(check_origin)])

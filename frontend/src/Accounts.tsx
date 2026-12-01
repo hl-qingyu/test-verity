@@ -42,6 +42,7 @@ export function Accounts({
   const [items, setItems] = useState<Account[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [search, setSearch] = useState('');
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -55,7 +56,11 @@ export function Accounts({
     setError('');
     async function load() {
       try {
-        const params = new URLSearchParams({ page: String(page), search });
+        const params = new URLSearchParams({
+          page: String(page),
+          page_size: String(pageSize),
+          search,
+        });
         const response = await fetch(`/api/users?${params}`, {
           cache: 'no-store',
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
@@ -83,7 +88,7 @@ export function Accounts({
     }
     void load();
     return () => controller.abort();
-  }, [page, search, revision, onSessionEnd]);
+  }, [page, pageSize, search, revision, onSessionEnd]);
 
   function start(next: Action) {
     setNotice('');
@@ -202,15 +207,20 @@ export function Accounts({
                 </button>
                 <button
                   className="small"
-                  disabled={page * 20 >= total}
+                  disabled={page * pageSize >= total}
                   onClick={() => setPage(page + 1)}
                 >
                   下一页
                 </button>
                 <PageJump
+                  size={pageSize}
+                  onSizeChange={(size) => {
+                    setPageSize(size);
+                    setPage(1);
+                  }}
                   page={page}
                   onChange={setPage}
-                  pages={Math.max(1, Math.ceil(total / 20))}
+                  pages={Math.max(1, Math.ceil(total / pageSize))}
                   disabled={loading}
                 />
               </div>

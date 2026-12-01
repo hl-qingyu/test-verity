@@ -40,6 +40,7 @@ export function CaseAnalysisNew({
     [category, setCategory] = useState('*'),
     [query, setQuery] = useState(''),
     [ids, setIds] = useState<number[]>([]),
+    [pageSize, setPageSize] = useState(10),
     [page, setPage] = useState(1),
     [materials, setMaterials] = useState<GenerationMaterial[]>([]),
     [focus, setFocus] = useState(''),
@@ -301,7 +302,7 @@ export function CaseAnalysisNew({
                   清空
                 </button>
               </div>
-              {candidates.slice((page - 1) * 10, page * 10).map((c) => (
+              {candidates.slice((page - 1) * pageSize, page * pageSize).map((c) => (
                 <label className="check-label" key={c.id}>
                   <input
                     type="checkbox"
@@ -320,19 +321,24 @@ export function CaseAnalysisNew({
                   上一页
                 </button>
                 <span>
-                  {page}/{Math.max(1, Math.ceil(candidates.length / 10))}
+                  {page}/{Math.max(1, Math.ceil(candidates.length / pageSize))}
                 </span>
                 <button
                   type="button"
-                  disabled={page * 10 >= candidates.length}
+                  disabled={page * pageSize >= candidates.length}
                   onClick={() => setPage((p) => p + 1)}
                 >
                   下一页
                 </button>
                 <PageJump
+                  size={pageSize}
+                  onSizeChange={(size) => {
+                    setPageSize(size);
+                    setPage(1);
+                  }}
                   page={page}
                   onChange={setPage}
-                  pages={Math.max(1, Math.ceil(candidates.length / 10))}
+                  pages={Math.max(1, Math.ceil(candidates.length / pageSize))}
                   disabled={busy}
                 />
               </div>

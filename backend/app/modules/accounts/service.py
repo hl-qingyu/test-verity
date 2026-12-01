@@ -65,7 +65,9 @@ def ensure_other_admin(db: Session, user_id: int) -> None:
         raise AppError(409, "last_admin_required")
 
 
-def list_accounts(admin: UserAccount, db: Session, page: int = 1, search: str = "") -> AccountPage:
+def list_accounts(
+    admin: UserAccount, db: Session, page: int = 1, search: str = "", page_size: int = 20
+) -> AccountPage:
     filters = [UserAccount.status != "DELETED"]
     if search.strip():
         filters.append(
@@ -77,8 +79,8 @@ def list_accounts(admin: UserAccount, db: Session, page: int = 1, search: str = 
         select(UserAccount)
         .where(*filters)
         .order_by(UserAccount.id)
-        .offset((page - 1) * 20)
-        .limit(20)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
     )
     return AccountPage(items=[AccountView.model_validate(item) for item in accounts], total=total)
 

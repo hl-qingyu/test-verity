@@ -485,6 +485,24 @@ button.lime {
   background: var(--line-subtle);
 }
 
+.page-jump .page-jump-options .req-select-trigger {
+  min-width: 0;
+  min-height: 32px;
+  padding: 6px 25px 6px 8px;
+  font-size: var(--button-small-label-size);
+  line-height: 1.4;
+}
+
+.page-jump .page-jump-options .req-select-trigger::after {
+  right: 10px;
+}
+
+@media (max-width: 620px) {
+  .page-jump .page-jump-options .req-select-trigger {
+    min-height: 36px;
+  }
+}
+
 .req-select-options {
   border-color: var(--control-border);
   border-radius: var(--radius-control);

@@ -71,7 +71,8 @@ function CandidateWorkspace({
     [busy, setBusy] = useState(true),
     [error, setError] = useState(''),
     [discard, setDiscard] = useState(false),
-    [page, setPage] = useState(0);
+    [page, setPage] = useState(0),
+    [pageSize, setPageSize] = useState(20);
   const request = useRef<{ body: string; reason: string; id: string } | null>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -166,7 +167,7 @@ function CandidateWorkspace({
                   ))}
                 </details>
               )}
-              {data.items.slice(page * 20, (page + 1) * 20).map((item, index) => (
+              {data.items.slice(page * pageSize, (page + 1) * pageSize).map((item, index) => (
                 <article className="code-finding" key={index}>
                   <span className={`badge ${data.published ? 'green' : 'orange'}`}>
                     {data.published ? '已校验候选' : '待校验候选'}
@@ -180,23 +181,28 @@ function CandidateWorkspace({
                   </details>
                 </article>
               ))}
-              {data.items.length > 20 && (
+              {data.items.length > 0 && (
                 <div className="row mt">
                   <button disabled={page === 0} onClick={() => setPage(page - 1)}>
                     上一页
                   </button>
                   <span>
-                    {page + 1} / {Math.ceil(data.items.length / 20)}
+                    {page + 1} / {Math.ceil(data.items.length / pageSize)}
                   </span>
                   <button
-                    disabled={(page + 1) * 20 >= data.items.length}
+                    disabled={(page + 1) * pageSize >= data.items.length}
                     onClick={() => setPage(page + 1)}
                   >
                     下一页
                   </button>
                   <PageJump
+                    size={pageSize}
+                    onSizeChange={(size) => {
+                      setPageSize(size);
+                      setPage(0);
+                    }}
                     page={page + 1}
-                    pages={Math.ceil(data.items.length / 20)}
+                    pages={Math.ceil(data.items.length / pageSize)}
                     disabled={busy}
                     onChange={(value) => setPage(value - 1)}
                   />

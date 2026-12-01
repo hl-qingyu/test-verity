@@ -170,6 +170,7 @@ export function CaseGenerationNew({
     [category, setCategory] = useState(''),
     [caseIds, setIds] = useState<number[]>([]),
     [caseQuery, setCaseQuery] = useState(''),
+    [pageSize, setPageSize] = useState(20),
     [casePage, setCasePage] = useState(1),
     [reference, setReference] = useState(false),
     [focus, setFocus] = useState(''),
@@ -257,7 +258,7 @@ export function CaseGenerationNew({
   const caseRows = snapshot.items.filter((c) =>
       (c.number + c.title + c.module).toLowerCase().includes(caseQuery.toLowerCase()),
     ),
-    pages = Math.max(1, Math.ceil(caseRows.length / 20)),
+    pages = Math.max(1, Math.ceil(caseRows.length / pageSize)),
     page = Math.min(casePage, pages);
   function changeMaterial(documentId: number, patch: Partial<GenerationMaterial>) {
     setPicked((old) => old.map((m) => (m.documentId === documentId ? { ...m, ...patch } : m)));
@@ -766,7 +767,7 @@ export function CaseGenerationNew({
                   }}
                 />
               </label>
-              {caseRows.slice((page - 1) * 20, page * 20).map((c) => (
+              {caseRows.slice((page - 1) * pageSize, page * pageSize).map((c) => (
                 <label className="check-label mt" key={c.id}>
                   <input
                     type="checkbox"
@@ -801,7 +802,17 @@ export function CaseGenerationNew({
                   >
                     下一页
                   </button>
-                  <PageJump page={page} onChange={setCasePage} pages={pages} disabled={busy} />
+                  <PageJump
+                    size={pageSize}
+                    onSizeChange={(size) => {
+                      setPageSize(size);
+                      setCasePage(1);
+                    }}
+                    page={page}
+                    onChange={setCasePage}
+                    pages={pages}
+                    disabled={busy}
+                  />
                 </div>
               </div>
             </section>

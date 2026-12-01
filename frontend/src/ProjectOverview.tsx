@@ -64,6 +64,7 @@ export function ProjectOverview({
       part: AttentionPart;
     } | null>(null),
     [choicePage, setChoicePage] = useState(1),
+    [choiceSize, setChoiceSize] = useState(20),
     [choices, setChoices] = useState<AttentionPage | null>(null),
     [choiceLoading, setChoiceLoading] = useState(false),
     [choiceError, setChoiceError] = useState('');
@@ -132,11 +133,18 @@ export function ProjectOverview({
     setChoiceLoading(true);
     setChoiceError('');
     setChoices(null);
-    void readAttention(project.id, selection.module, selection.part, choicePage, c.signal)
+    void readAttention(
+      project.id,
+      selection.module,
+      selection.part,
+      choicePage,
+      c.signal,
+      choiceSize,
+    )
       .then((value) => {
         if (c.signal.aborted) return;
-        if (value.total > 0 && choicePage > Math.ceil(value.total / 20)) {
-          setChoicePage(Math.ceil(value.total / 20));
+        if (value.total > 0 && choicePage > Math.ceil(value.total / choiceSize)) {
+          setChoicePage(Math.ceil(value.total / choiceSize));
           return;
         }
         if (choicePage === 1 && value.total === 1 && value.items[0]) {
@@ -156,7 +164,7 @@ export function ProjectOverview({
         if (!c.signal.aborted) setChoiceLoading(false);
       });
     return () => c.abort();
-  }, [project, selection, choicePage, navigate, onSessionEnd]);
+  }, [project, selection, choicePage, choiceSize, navigate, onSessionEnd]);
   function chooseFilter(value: OverviewFilter) {
     recordList.current?.scrollTo({ top: 0 });
     setSearch({ view: value });
@@ -567,7 +575,7 @@ export function ProjectOverview({
           className="ov-choice-dialog"
           footer={
             <footer className="ov-choice-footer">
-              {choices && choices.total > 20 && (
+              {choices && choices.total > 0 && (
                 <div className="between ov-choice-pagination">
                   <span>共{choices.total}条</span>
                   <div className="row">
@@ -578,14 +586,19 @@ export function ProjectOverview({
                       上一页
                     </button>
                     <button
-                      disabled={choiceLoading || choicePage * 20 >= choices.total}
+                      disabled={choiceLoading || choicePage * choiceSize >= choices.total}
                       onClick={() => setChoicePage((v) => v + 1)}
                     >
                       下一页
                     </button>
                     <PageJump
+                      size={choiceSize}
+                      onSizeChange={(size) => {
+                        setChoiceSize(size);
+                        setChoicePage(1);
+                      }}
                       page={choicePage}
-                      pages={Math.ceil(choices.total / 20)}
+                      pages={Math.ceil(choices.total / choiceSize)}
                       disabled={choiceLoading}
                       onChange={setChoicePage}
                     />

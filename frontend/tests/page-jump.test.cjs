@@ -34,7 +34,9 @@ function harness(props = {}) {
               ];
             },
           }
-        : require(name),
+        : name === './FormSelect'
+          ? { FormSelect: 'page-size-select' }
+          : require(name),
     exports,
   );
   const options = { page: 1, pages: 9, onChange: (page) => changes.push(page), ...props };
@@ -135,5 +137,44 @@ test('every previous/next pagination surface also exposes the shared jump contro
       (source.match(/下一页/g) || []).length,
       name,
     );
+    for (const jump of source.matchAll(/<PageJump\b([\s\S]*?)\/>/g)) {
+      assert.match(jump[1], /\bsize=/, name);
+      assert.match(jump[1], /\bonSizeChange=/, name);
+    }
   }
+});
+
+test('numbered pages, supported sizes and unknown last pages use the caller pagination state', () => {
+  const sizes = [];
+  const h = harness({ page: 5, pages: 20, size: 10, onSizeChange: (size) => sizes.push(size) });
+  const select = h.render().find((node) => node.type === 'page-size-select');
+  assert.deepEqual(
+    Array.from(select.props.options, (option) => option.value),
+    ['10', '20', '50', '100'],
+  );
+  select.props.onChange('50');
+  select.props.onChange('30');
+  assert.deepEqual(sizes, [50]);
+  const buttons = () =>
+    h.render().filter((node) => node.type === 'button' && node.props['aria-label']);
+  assert.deepEqual(
+    buttons().map((node) => node.props.children),
+    [1, 4, 5, 6, 20],
+  );
+  assert.equal(buttons()[2].props['aria-current'], 'page');
+  buttons()[2].props.onClick();
+  buttons().at(-1).props.onClick();
+  assert.deepEqual(h.changes, [20]);
+
+  h.options.pages = undefined;
+  h.options.page = 8;
+  assert.deepEqual(
+    buttons().map((node) => node.props.children),
+    [1, 7, 8],
+  );
+  h.options.hasNext = true;
+  assert.deepEqual(
+    buttons().map((node) => node.props.children),
+    [1, 7, 8, 9],
+  );
 });

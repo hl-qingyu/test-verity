@@ -214,6 +214,7 @@ function ChangeWorkspace({
           ? 'impacts'
           : 'changes',
     ),
+    [pageSize, setPageSize] = useCachedView(pageCache, 'pageSize', 10),
     [page, setPage] = useCachedView(pageCache, 'page', 1),
     [query, setQuery] = useCachedView(pageCache, 'query', ''),
     [functionFilter, setFunctionFilter] = useCachedView(pageCache, 'functionFilter', ''),
@@ -479,9 +480,9 @@ function ChangeWorkspace({
           (record?.handling[x.key]?.at(-1)?.status ||
             (tab === 'regressions' ? '待审阅' : '待处理')) === handlingFilter),
     ),
-    pages = Math.max(1, Math.ceil(filtered.length / 10)),
+    pages = Math.max(1, Math.ceil(filtered.length / pageSize)),
     currentPage = Math.min(page, pages),
-    visible = filtered.slice((currentPage - 1) * 10, currentPage * 10),
+    visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize),
     item =
       record && detail ? changeItems(record, detail.tab).find((x) => x.key === detail.key) : null;
   const nav = (
@@ -1066,7 +1067,7 @@ function ChangeWorkspace({
                 {!!filtered.length && (
                   <nav className="code-analysis-pagination between" aria-label="变更结果分页">
                     <span className="hint">
-                      {filtered.length}条 · 每页10条 · 第{currentPage}/{pages}页
+                      {filtered.length}条 · 每页{pageSize}条 · 第{currentPage}/{pages}页
                     </span>
                     <div className="row">
                       <button
@@ -1083,7 +1084,16 @@ function ChangeWorkspace({
                       >
                         下一页
                       </button>
-                      <PageJump page={currentPage} onChange={setPage} pages={pages} />
+                      <PageJump
+                        size={pageSize}
+                        onSizeChange={(size) => {
+                          setPageSize(size);
+                          setPage(1);
+                        }}
+                        page={currentPage}
+                        onChange={setPage}
+                        pages={pages}
+                      />
                     </div>
                   </nav>
                 )}
