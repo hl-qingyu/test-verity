@@ -62,7 +62,7 @@ crRecords().unshift(prepared);crSelected=prepared.id;crStart(prepared.id);assert
 crSelected=r.id;values={text:'请说明这条用例的修改建议'};crReference='F01';crAction('cr-chat-send','');assert.equal(r.chat.length,2);assert.equal(r.chat[1].reference,'F01');assert.match(crChatView(r),/添加为待确认事项/);const beforeIssues=crItems(r).length;assert.equal(crExportData(r,'report'),raw);
 crChatIssueOpen(1);values={title:'需要明确观察入口',kind:'QUESTION',severity:'中',description:'人工从回复提取待确认问题',suggestion:'业务确认后补齐准备',caseId:'',quote:''};crChatIssueSave();assert.equal(crItems(r).length,beforeIssues+1);assert.equal(r.notes.at(-1).state,'待确认');assert.equal(r.notes.at(-1).origin.message,1);assert.equal(crExportData(r,'report'),raw);
 crRecheck();assert.equal(crNew.parent,r.id);assert.equal(crNew.range,'selected');assert.equal(crPrepareData(crNew).originalInput.parent,r.id);assert.equal(r.findings[0].state,'待确认');
-current=1;assert.equal(crRecords().length,0);assert.equal(crSelected,'');assert.equal(crReview,null);assert.match(crView(),/暂无用例分析/);assert.equal(P().cases.length,0);
+current=1;assert.equal(crRecords().length,0);assert.equal(crSelected,'');assert.equal(crReview,null);assert.match(crView(),/开始第一次用例分析/);assert.equal(P().cases.length,0);
 `,
   ctx,
 );

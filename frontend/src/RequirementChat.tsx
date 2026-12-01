@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
 import { Owl } from './Owl';
 import { usePolling } from './usePolling';
@@ -447,7 +448,9 @@ function Chat({
               </button>
             )}
             {loading && <p role="status">正在读取聊天历史…</p>}
-            {!loading && !turns.length && <p className="hint">暂无对话，可直接提问。</p>}
+            {!loading && !turns.length && (
+              <EmptyState compact title="暂无对话" description="在下方输入想核对的需求问题。" />
+            )}
             {turns.map((row) => (
               <div className="chat-turn" key={row.id}>
                 <article className="chat-message mine">

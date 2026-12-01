@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
 import { AnalysisCandidateReview } from './AnalysisCandidateReview';
 import { useCachedView } from './pageViewCache';
@@ -326,7 +327,10 @@ function ReviewWorkspace({
       setError(reviewError(e, onSessionEnd));
     }
   }
-  if (!project) return <section className="panel panel-pad">请选择项目。</section>;
+  if (!project)
+    return (
+      <EmptyState className="panel" title="请选择项目" description="选择项目后查看用例分析。" />
+    );
   const findings = record ? allReviewFindings(record) : [],
     filtered = findings.filter(
       (f) =>
@@ -590,7 +594,7 @@ function ReviewWorkspace({
               )}
             </div>
           ))}
-          {loaded && !rows.length && <p className="hint panel-pad">暂无分析记录</p>}
+          {loaded && !rows.length && !error && <EmptyState compact title="暂无分析记录" />}
           {more && (
             <button className="ghost small" onClick={() => setListPage((p) => p + 1)}>
               更多记录
@@ -632,9 +636,26 @@ function ReviewWorkspace({
             />
           )}
           {!record ? (
-            <div className="panel-pad">
-              {selected ? '正在读取固定记录…' : '新建分析后展示结果。'}
-            </div>
+            selected || !loaded ? (
+              <p className="panel-pad" role="status">
+                正在读取分析记录…
+              </p>
+            ) : error ? null : (
+              <EmptyState
+                owl="idle"
+                title="开始第一次用例分析"
+                description="选择现有用例，检查设计质量或对照需求。"
+              >
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => void newAnalysis()}
+                >
+                  新建用例分析
+                </button>
+              </EmptyState>
+            )
           ) : tab === 'chat' && record.terminal_available ? null : tab === 'chat' ? (
             <ReviewChat
               record={record}
@@ -863,7 +884,7 @@ function ReviewWorkspace({
                     </div>
                   </article>
                 ))}
-                {!filtered.length && <p className="hint">当前筛选未发现问题。</p>}
+                {!filtered.length && <EmptyState compact title="当前筛选未发现问题" />}
               </div>
               <Pagination
                 size={pageSize}

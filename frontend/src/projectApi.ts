@@ -9,7 +9,7 @@ const projectErrors: Record<string, string> = {
   project_manager_required: '仅项目负责人或平台管理员可以修改项目配置。',
   project_account_unavailable: '所选账号不存在或已停用。',
   project_changed: '项目配置已被修改，请刷新后再操作。',
-  project_duplicate: '项目标识或当前项目的仓库关联已存在，请检查后重试。',
+  project_duplicate: '项目或仓库关联已存在，请刷新后重试。',
   project_owner_required: '不能移除项目负责人，请由管理员先变更负责人。',
   project_repository_not_found: '当前项目中没有这个仓库关联。',
   project_repository_in_use:

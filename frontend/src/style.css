@@ -1226,6 +1226,17 @@ a {
 .account-table td .badge {
   margin-left: 6px;
 }
+.project-members-table {
+  min-width: 320px;
+}
+.project-members-table td:first-child {
+  min-width: 88px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.project-members-table td .badge {
+  margin-left: 0;
+}
 .account-actions {
   flex-wrap: nowrap;
 }
@@ -4354,21 +4365,4 @@ a {
   > :is(button, .button-link) {
   margin-block: 0;
   min-height: 40px;
-}
-.project-delete-section {
-  margin-top: 28px;
-  padding: 20px 0 0;
-  border-top: 1px solid var(--line);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-.project-delete-section h3 {
-  margin: 0 0 6px;
-  font-size: 14px;
-}
-.project-delete-section p {
-  margin: 0;
 }

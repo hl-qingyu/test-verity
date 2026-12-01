@@ -8,6 +8,7 @@ const start = html.indexOf('// Requirement risk report prototype:');
 const end = html.indexOf('// End requirement risk report prototype.', start);
 assert.ok(start > 0 && end > start);
 const code = html.slice(start, end);
+const empty = html.slice(html.indexOf('function empty(title,'), html.indexOf('function toolbar('));
 const roleHelper = html.match(/function requirementAnalysisRole\(d\)\{[^\n]+/)[0];
 vm.runInNewContext(roleHelper + `
 assert.equal(requirementAnalysisRole({type:'PNG',materialKind:'prototype'}),'原型图');
@@ -31,6 +32,7 @@ const requirementSelect=(title,name,options,value)=>'<div>'+title+':'+esc(value)
 const currentDocs=()=>p.docs||[],requirementAnalysisSnapshot=d=>clone(d),crypto={randomUUID:()=>String(++sequence).padStart(8,'0')};
 const document={getElementById:()=>({classList:{add(){}},querySelectorAll:()=>[]})};
 const setTimeout=f=>timers.push(f),download=(name,text)=>downloaded=text;
+${empty}
 ${code}
 const original=JSON.stringify({rules:p.rules,tasks:p.tasks});
 const report=riskSelected();assert.equal(report.demo,true);assert.equal(report.risks.length,6);
@@ -106,7 +108,7 @@ riskNew(retry);formResult={title:'离页演示',focus:''};riskStart();const back
 page='documents';timers.shift()();assert.equal(background.state,'失败');assert.equal(background.risks.length,0);
 const interrupted={...clone(background),id:'interrupted',state:'分析中'};riskReports().push(interrupted);riskReports();assert.equal(interrupted.state,'失败');
 assert.equal(JSON.stringify({rules:p.rules,tasks:p.tasks}),original);
-const oldProject=p;p={id:'p2',rules:[],tasks:[]};assert.equal(riskSelected(),undefined);assert.match(riskReportPage(),/先找到问题/);
+const oldProject=p;p={id:'p2',rules:[],tasks:[]};assert.equal(riskSelected(),undefined);assert.match(riskReportPage(),/开始第一次需求分析/);
 assert.ok(riskSaveHandling(ctx,{status:'已解决',note:'跨项目'}));assert.equal(riskReports().length,0);
 riskNew();formResult={title:'无资料',focus:''};riskStart();assert.match(lastError,/至少选择/);assert.equal(riskReports().length,0);
 p=oldProject;assert.equal(report.handling['RK-01'].status,'已解决');

@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { callModeName, readSelectedAI } from './aiConfiguration';
 import { useCachedView } from './pageViewCache';
 import type { PageViewCache } from './pageViewCache';
@@ -1000,11 +1001,11 @@ export function SkillEditor({
                   {!chatLoaded ? (
                     <p role="status">正在读取对话…</p>
                   ) : !history.length ? (
-                    <div className="sk-chat-empty">
-                      描述你想如何调整分析方法。
-                      <br />
-                      例如：让说明更简洁，保留证据与权限边界。
-                    </div>
+                    <EmptyState
+                      compact
+                      title="开始讨论分析规则"
+                      description="在下方描述想调整的分析方法和需要保留的约束。"
+                    />
                   ) : (
                     history.map((t) => (
                       <section className="sk-chat-turn" key={t.id}>

@@ -1,9 +1,9 @@
+import { EmptyState } from './EmptyState';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiErrorMessage } from './api/http';
 import { CaseDialog } from './CaseDialog';
 import { Icon } from './Icon';
-import { Owl } from './Owl';
 import { usePolling } from './usePolling';
 import { markNotificationRead, notificationStates, readNotifications } from './notificationApi';
 import { overviewHref, overviewModules } from './overviewApi';
@@ -146,10 +146,12 @@ export function Notifications({
           )}
           {!page && !error && <p role="status">正在读取通知…</p>}
           {page && !page.items.length && (
-            <div className="empty">
-              <Owl size={84} state="sleep" />
-              <h3>暂无通知</h3>
-            </div>
+            <EmptyState
+              compact
+              owl="sleep"
+              title="暂无通知"
+              description="分析任务完成后，通知会出现在这里。"
+            />
           )}
           <ul className="notification-list">
             {page?.items.map((item) => (

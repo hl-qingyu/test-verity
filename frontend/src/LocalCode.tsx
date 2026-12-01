@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { useEffect, useRef, useState } from 'react';
 import type { User } from './Auth';
 import type { Project } from './Projects';
@@ -236,10 +237,22 @@ export function LocalCode({ project, user, onSessionEnd }: Props) {
             </div>
           ))}
           {!sources.length && !error && (
-            <div className="empty">
-              <h3>尚未关联本地代码</h3>
-              <p>添加自己电脑上的目录，选择需要读取的文件。</p>
-            </div>
+            <EmptyState
+              owl="idle"
+              title="尚未关联本地代码"
+              description="添加本机上的代码目录，选择需要读取的文件。"
+            >
+              {project.can_manage && (
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy !== null || !directorySupported()}
+                  onClick={() => setEditor('new')}
+                >
+                  添加本地目录
+                </button>
+              )}
+            </EmptyState>
           )}
         </div>
       )}
@@ -664,10 +677,11 @@ function LocalHistory({
           </div>
         </div>
       ) : (
-        <div className="empty">
-          <h3>此浏览器暂无读取记录</h3>
-          <p>授权并读取后建立本地基准，其他电脑或浏览器的历史不会自动同步。</p>
-        </div>
+        <EmptyState
+          compact
+          title="此浏览器暂无读取记录"
+          description="授权读取后，此浏览器会保存读取记录。"
+        />
       )}
       {detail && (
         <section className="mt">

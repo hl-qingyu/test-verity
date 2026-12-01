@@ -458,6 +458,152 @@ button.lime {
   box-shadow: var(--button-shadow);
 }
 
+.empty-state {
+  display: grid;
+  place-items: center;
+  min-height: 184px;
+  padding: 28px 20px;
+  text-align: center;
+}
+
+.empty-state-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  max-width: 100%;
+}
+
+.empty-state-owl {
+  display: grid;
+  flex: none;
+  place-items: center;
+  padding: 8px;
+  border-radius: 50%;
+  background: var(--pastel-gradient);
+}
+
+.empty-state-illustrated .empty-state-copy {
+  text-align: start;
+}
+
+.empty-state-copy {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.empty-state-copy h3 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.empty-state-copy p {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.empty-state-illustrated .empty-state-actions {
+  justify-content: flex-start;
+}
+
+.empty-state-compact {
+  min-height: 0;
+  padding: 18px 12px;
+}
+
+.empty-state-compact .empty-state-copy h3 {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.project-settings-heading h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.project-settings-heading > button {
+  margin-inline-start: auto;
+}
+
+.project-delete-section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-top: 24px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--table-head);
+}
+
+.project-delete-section h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.project-delete-section p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.project-delete-section > button {
+  margin-inline-start: auto;
+}
+
+.case-list-viewport {
+  position: relative;
+}
+
+.case-list-viewport[data-empty] > .case-table-scroll {
+  height: clamp(320px, 55svh, 540px);
+}
+
+.case-list-empty {
+  position: absolute;
+  inset: 48px 12px 16px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.case-list-empty .empty-state-actions {
+  pointer-events: auto;
+}
+
+@media (max-width: 480px) {
+  .empty-state:not(.empty-state-compact) .empty-state-content {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .empty-state:not(.empty-state-compact) .empty-state-copy {
+    text-align: center;
+  }
+
+  .empty-state:not(.empty-state-compact) .empty-state-actions {
+    justify-content: center;
+  }
+}
+
 .ov-tabs button:focus-visible,
 .ov-record-list:focus-visible {
   outline-color: var(--accent);

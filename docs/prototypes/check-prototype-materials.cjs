@@ -180,7 +180,7 @@ ${hashEntry}
  p.prototypeGroups=[...(p.prototypeGroups||[]),'拖动目标组'];const savedSources=JSON.stringify(rule.sources);assert.equal(movePrototypeGroup(original.id,'拖动目标组'),true);assert.equal(original.group,'拖动目标组');assert.equal(movePrototypeGroup(original.id,'拖动目标组'),false);assert.equal(movePrototypeGroup(original.id,'不存在'),false);assert.equal(JSON.stringify(rule.sources),savedSources);
  p={id:'p2',docs:[],rules:[],repos:[],tasks:[]};assert.equal(prototypeDocs().length,0);assert.equal(prototypeRepoOptions('mine').length,0);
  assert.match(viewPrototypes(),/添加第一份/);
- assert.match(viewPrototypes(),/上传网页/);
+ assert.match(viewPrototypes(),/上传HTML/);
  prototypeModal('HTML');assert.match(lastModal,/HTML 文件/);assert.match(lastModal,/[.]html,[.]htm/);
  const localHtml=appendPrototype({name:'本地页面',type:'HTML',body:'<script>alert(1)</'+'script>',group:''});
  const localPreview=prototypePreview(localHtml);assert.ok(!localPreview.includes('<script>'));assert.ok(localPreview.includes('&lt;script&gt;'));

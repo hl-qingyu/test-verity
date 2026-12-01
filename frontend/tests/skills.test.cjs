@@ -25,7 +25,7 @@ function load(file, overrides = {}) {
               path.relative(
                 path.resolve(__dirname, '../src'),
                 path.resolve(path.dirname(name), dep),
-              ) + '.ts',
+              ) + (['./EmptyState', './Owl'].includes(dep) ? '.tsx' : '.ts'),
               overrides,
             )
           : require(dep)),

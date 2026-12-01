@@ -11,6 +11,7 @@ const start = html.indexOf("// Project overview prototype:"),
   end = html.indexOf("// End project overview prototype.", start);
 assert.ok(start > 0 && end > start);
 const block = html.slice(start, end);
+const empty = html.slice(html.indexOf('function empty(title,'), html.indexOf('function toolbar('));
 const adoption = html.slice(
   html.indexOf("function cgAdoption("),
   html.indexOf("function viewGenerate("),
@@ -47,6 +48,7 @@ let crSelected='',crTab='',crPage=1,crFilters={};const crActive=()=>p.caseReview
 let codeSelectedRecord='',codeTargetFilter='',codePage=1,codeChatOpen=false;const codeSelectedTask=()=>p.tasks.find(r=>r.id===codeSelectedRecord);
 let changeSelected='',changeTab='',changePage=1,changeChatOpen=false,changeRecordQuery='',changeFilters={};const changeActive=()=>p.changeAnalyses?.find(r=>r.id===changeSelected);
 ${adoption}
+${empty}
 ${block}
 // Empty real-browser project: no demo seeding, zero is genuine, no coverage or old workflow.
 let data=ovData();assert.equal(seeded,0);assert.equal(data.records.length,0);assert.equal(data.cases,0);

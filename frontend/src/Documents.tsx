@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { MaterialDeleteDialog } from './MaterialDeleteDialog';
 import { Link } from 'react-router-dom';
 import { Owl } from './Owl';
@@ -457,9 +458,7 @@ export function Documents({
   }
   if (!project)
     return (
-      <section className="panel panel-pad">
-        <h2>请选择项目</h2>
-      </section>
+      <EmptyState className="panel" title="请选择项目" description="选择项目后查看需求资料。" />
     );
   return (
     <section
@@ -762,14 +761,21 @@ export function Documents({
                 />
               </>
             ) : (
-              <div className="empty">
-                <Icon name="file" />
-                <h2>上传第一份需求资料</h2>
-
-                <button disabled={busy || loading || !library} onClick={() => openUpload(null)}>
+              <EmptyState
+                owl="idle"
+                title="上传第一份需求资料"
+                description="添加需求文件后，即可在项目中整理资料和发起分析。"
+              >
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy || loading || !library}
+                  onClick={() => openUpload(null)}
+                >
+                  <Icon name="upload" />
                   选择文件
                 </button>
-              </div>
+              </EmptyState>
             )}
           </section>
         </div>

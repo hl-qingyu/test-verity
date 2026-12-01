@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useCachedView } from './pageViewCache';
@@ -171,10 +172,12 @@ export function ProjectOverview({
   }
   if (!project)
     return (
-      <section className="panel panel-pad">
-        <h1>项目概览</h1>
-        <p>请先选择项目。</p>
-      </section>
+      <EmptyState
+        className="panel"
+        owl="idle"
+        title="请选择项目"
+        description="从侧栏选择项目后查看概览。"
+      />
     );
   const summary = data?.project_id === project.id ? data : null;
   const unknown = summary?.counts.queued === null || summary?.counts.running === null;
@@ -269,7 +272,6 @@ export function ProjectOverview({
               </h2>
               <p className="ov-project-meta hint">
                 {displayName && <span>{project.name}</span>}
-                <span>{project.identifier}</span>
                 <span>
                   {summary
                     ? `更新于 ${time(summary.as_of)}`
@@ -362,15 +364,17 @@ export function ProjectOverview({
         </section>
       )}
       {emptyProject && (
-        <section className="panel ov-state">
-          <Owl size={84} state="sleep" />
-          <h3>这个项目还没有分析记录</h3>
-          <p>先上传需求资料，再从下面任选一类分析开始。</p>
+        <EmptyState
+          className="panel"
+          owl="sleep"
+          title="这个项目还没有分析记录"
+          description="先上传需求资料，再从下方选择要开始的分析。"
+        >
           <Link className="action primary" to="/documents">
             <Icon name="plus" />
             上传需求资料
           </Link>
-        </section>
+        </EmptyState>
       )}
       {!readFailed && !emptyProject && (
         <div className="ov-stats" aria-busy={loading}>
@@ -504,16 +508,16 @@ export function ProjectOverview({
                 ))
               )}
               {!loading && !records.length && !error && (
-                <div className="ov-recent-empty">
-                  <Owl size={84} state={filter === 'all' ? 'sleep' : 'ask'} />
-                  <h3>
-                    {summary?.unavailable.length
+                <EmptyState
+                  compact
+                  title={
+                    summary?.unavailable.length
                       ? '部分模块不可用，暂无可展示的记录'
                       : filter === 'all'
                         ? '还没有分析记录'
-                        : '当前筛选没有匹配记录'}
-                  </h3>
-                </div>
+                        : '当前筛选没有匹配记录'
+                  }
+                />
               )}
             </div>
             <div className="ov-recent-footnote" id="overview-recent-help">

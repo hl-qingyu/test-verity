@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { usePolling } from './usePolling';
 import { AnalysisCandidateReview } from './AnalysisCandidateReview';
 import { useCachedView } from './pageViewCache';
@@ -193,6 +194,7 @@ function ChangeWorkspace({
   pageCache,
 }: Props) {
   const [rows, setRows] = useState<PageChangeRecord[]>(initialRows),
+    [listLoaded, setListLoaded] = useState(initialRows.length > 0),
     [listPage, setListPage] = useState(1),
     [hasMore, setHasMore] = useState(false),
     [actionBusy, setActionBusy] = useState(false);
@@ -292,6 +294,7 @@ function ChangeWorkspace({
       try {
         const result = await changeListing(`${base}?page=1&page_view=true`, project!.id, signal);
         if (signal.aborted) return;
+        setListLoaded(true);
         setHasMore((old) => (listPage === 1 ? result.has_more : old));
         setRows((old) => {
           const map = new Map(old.map((r) => [r.id, r]));
@@ -548,7 +551,7 @@ function ChangeWorkspace({
           加载更多记录
         </button>
       )}
-      {!rows.length && <p className="hint panel-pad">暂无变更分析记录。</p>}
+      {listLoaded && !rows.length && <EmptyState compact title="暂无变更分析记录" />}
     </aside>
   );
   return (
@@ -606,9 +609,7 @@ function ChangeWorkspace({
         </p>
       )}
       {!project ? (
-        <section className="panel panel-pad">
-          <h2>请先选择项目</h2>
-        </section>
+        <EmptyState className="panel" title="请选择项目" description="选择项目后查看变更分析。" />
       ) : (
         <>
           {!chat && (
@@ -1045,24 +1046,33 @@ function ChangeWorkspace({
                       </div>
                     </article>
                   ))}
-                  {!visible.length && (
-                    <div className="empty">
-                      <h3>
-                        {!record
-                          ? '暂无变更记录'
-                          : !record.loaded
-                            ? '正在加载固定记录…'
-                            : record.status !== 'COMPLETED'
-                              ? '后台任务尚未完成'
-                              : '当前范围没有匹配结果'}
-                      </h3>
-                      <p className="hint">
-                        {record && record.status !== 'COMPLETED'
-                          ? '当前任务尚无结果。'
-                          : '可以新建分析或导入已有结果；没有条目不代表无影响。'}
+                  {!visible.length &&
+                    (!record && !error && listLoaded && !rows.length ? (
+                      <EmptyState
+                        owl="idle"
+                        title="开始第一次变更分析"
+                        description="选择新旧两个版本，查看变化和回归范围。"
+                      >
+                        <button
+                          type="button"
+                          className="primary"
+                          disabled={loading}
+                          onClick={() => void openNew()}
+                        >
+                          新建变更分析
+                        </button>
+                      </EmptyState>
+                    ) : record?.loaded && record.status === 'COMPLETED' ? (
+                      <EmptyState compact title="当前范围没有匹配结果" />
+                    ) : record ? (
+                      <p className="panel-pad hint" role="status">
+                        {record.loaded ? '后台任务尚未完成' : '正在加载固定记录…'}
                       </p>
-                    </div>
-                  )}
+                    ) : !listLoaded && !error ? (
+                      <p className="panel-pad" role="status">
+                        正在读取变更分析记录…
+                      </p>
+                    ) : null)}
                 </div>
                 {!!filtered.length && (
                   <nav className="code-analysis-pagination between" aria-label="变更结果分页">

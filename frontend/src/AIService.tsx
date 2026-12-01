@@ -51,14 +51,13 @@ export function AIService({
   onDirtyChange?: (value: boolean) => void;
 }) {
   const [settings, setSettings] = useState<AISettings | null>(null);
-  const [revision, setRevision] = useState(0);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState<CallMode>('RESPONSES_API');
   const [dirty, setDirty] = useState(false);
-  const [pendingMode, setPendingMode] = useState<CallMode | 'reload' | null>(null);
+  const [pendingMode, setPendingMode] = useState<CallMode | null>(null);
   const blocker = useBlocker(dirty);
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -100,7 +99,7 @@ export function AIService({
     }
     void load();
     return () => controller.abort();
-  }, [revision, onSessionEnd]);
+  }, [onSessionEnd]);
 
   return (
     <section className="panel panel-pad">
@@ -173,7 +172,7 @@ export function AIService({
               </p>
             )}
             <ConnectionForm
-              key={`${revision}-${mode}`}
+              key={mode}
               mode={mode}
               preferenceVersion={settings.preference_version}
               cliAvailable={settings.cli_runtime.available}
@@ -198,19 +197,6 @@ export function AIService({
         <p className="form-error mt" role="alert">
           {error}
         </p>
-      )}
-      {!loading && (
-        <button
-          className="small mt"
-          disabled={busy}
-          onClick={() => {
-            setNotice('');
-            if (dirty) setPendingMode('reload');
-            else setRevision((value) => value + 1);
-          }}
-        >
-          重新加载配置
-        </button>
       )}
       {(pendingMode !== null || blocker.state === 'blocked') && (
         <CaseDialog
@@ -238,7 +224,6 @@ export function AIService({
                 setError('');
                 setNotice('');
                 if (blocker.state === 'blocked') blocker.proceed();
-                else if (pendingMode === 'reload') setRevision((v) => v + 1);
                 else if (pendingMode) setMode(pendingMode);
                 setPendingMode(null);
               }}

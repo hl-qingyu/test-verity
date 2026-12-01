@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { Owl } from './Owl';
 import { usePolling } from './usePolling';
 import { callModeName } from './aiConfiguration';
@@ -157,7 +158,9 @@ export function AnalysisChat({
           </button>
         )}
         {loading && <p role="status">正在加载对话…</p>}
-        {!loading && !turns.length && <p className="hint">暂无历史对话，可直接提问。</p>}
+        {!loading && !turns.length && (
+          <EmptyState compact title="暂无历史对话" description="可以围绕这次分析继续提问。" />
+        )}
         {turns.map((turn) => (
           <div className="code-chat-turn" key={turn.id}>
             <article className="code-chat-message mine">

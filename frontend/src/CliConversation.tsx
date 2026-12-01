@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { apiRequest } from './api/http';
@@ -423,9 +424,16 @@ export function CliConversation({
             正在读取对话…
           </p>
         )}
-        {!loading && !messages.length && !waitingQuestion && (
-          <p className="hint">{active ? '等待第一条消息…' : '暂无可显示的对话消息。'}</p>
-        )}
+        {!loading &&
+          !messages.length &&
+          !waitingQuestion &&
+          (active ? (
+            <p className="hint" role="status">
+              等待第一条消息…
+            </p>
+          ) : (
+            <EmptyState compact title="暂无可显示的对话消息" />
+          ))}
         {messages.map((item) => (
           <article
             className={`code-chat-message${item.role === 'user' ? ' mine' : ''}`}

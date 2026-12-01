@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { PageJump } from './PageJump';
 import { Form } from './Form';
 import { Select } from './FormSelect';
@@ -193,9 +194,11 @@ export function Accounts({
               </table>
             </div>
             {items.length === 0 && (
-              <div className="empty">
-                <h3>没有符合条件的账号</h3>
-              </div>
+              <EmptyState
+                compact
+                title="没有符合条件的账号"
+                description="可以修改搜索关键词后重试。"
+              />
             )}
             <div className="between mt smalltext">
               <span className="muted">

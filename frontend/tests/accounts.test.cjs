@@ -53,6 +53,7 @@ test('account role choices preserve legacy accounts and submit the selected role
         if (id === './Form') return { Form };
         if (id === './FormSelect') return { Select };
         if (id === './PageJump') return { PageJump: () => null };
+        if (id === './EmptyState') return { EmptyState: () => null };
         if (id === './passwordTransport')
           return {
             postEncrypted: async (url, payload) => {

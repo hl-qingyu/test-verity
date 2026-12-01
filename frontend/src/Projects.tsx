@@ -1,10 +1,11 @@
+import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
 import { CaseDialog } from './CaseDialog';
 import { useCachedView } from './pageViewCache';
 import type { PageViewCache } from './pageViewCache';
 import { Form } from './Form';
 import { Select } from './FormSelect';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { User } from './Auth';
 import { apiRequest } from './api/http';
 import { requestError } from './projectApi';
@@ -102,12 +103,14 @@ function PersonPicker({
   onChange,
   disabled,
   currentName,
+  label = '负责人账号',
   onSessionEnd,
 }: {
   value: number;
   onChange: (id: number) => void;
   disabled: boolean;
   currentName?: string;
+  label?: string;
   onSessionEnd: () => void;
 }) {
   const [search, setSearch] = useState('');
@@ -135,7 +138,7 @@ function PersonPicker({
   return (
     <div className="stack">
       <label className="form-field">
-        负责人账号
+        {label}
         <Select
           required
           search={search}
@@ -186,7 +189,7 @@ function ProjectForm({
   const readonly = project ? !project.can_manage : false;
   return (
     <Form
-      className="stack"
+      className={project ? 'stack project-settings-form' : 'stack'}
       validationMessage="请填写项目名称并选择项目负责人，项目名称最多80个字符。"
       onInput={() => setError('')}
       onSubmit={async (e) => {
@@ -217,6 +220,16 @@ function ProjectForm({
         }
       }}
     >
+      {project && (
+        <div className="between project-settings-heading">
+          <h2>基本信息</h2>
+          {!readonly && (
+            <button type="submit" className="primary" disabled={busy || !owner}>
+              {busy ? '正在保存…' : '保存项目'}
+            </button>
+          )}
+        </div>
+      )}
       <label className="form-field">
         项目名称（必填）
         <input
@@ -227,12 +240,6 @@ function ProjectForm({
           onChange={(e) => setName(e.target.value)}
         />
       </label>
-      {project && (
-        <label className="form-field">
-          项目标识（系统生成）
-          <input readOnly value={project.identifier} />
-        </label>
-      )}
       <div className="form-field">项目负责人（必填）</div>
       {user.platform_role === 'ADMIN' ? (
         <PersonPicker
@@ -258,9 +265,9 @@ function ProjectForm({
           onChange={(e) => setDescription(e.target.value)}
         />
       </label>
-      {!readonly && (
-        <button className="primary" disabled={busy || !owner}>
-          {busy ? '正在保存…' : project ? '保存项目' : '创建项目'}
+      {!project && (
+        <button type="submit" className="primary" disabled={busy || !owner}>
+          {busy ? '正在保存…' : '创建项目'}
         </button>
       )}
       {error && (
@@ -357,7 +364,7 @@ export function ProjectSettings({
   onSessionEnd: () => void;
 }) {
   const [tab, setTab] = useCachedView(pageCache, 'tab', 'general');
-  const [deleting, setDeleting] = useState(false),
+  const [deletingProjectId, setDeletingProjectId] = useState<number | null>(null),
     [deleteBusy, setDeleteBusy] = useState(false),
     [deleteError, setDeleteError] = useState('');
   const deleteLock = useRef(false);
@@ -375,10 +382,12 @@ export function ProjectSettings({
         </div>
       </div>
       {!project ? (
-        <section className="panel empty">
-          <h2>尚未选择项目</h2>
-          <p>点击左侧“＋”创建项目。</p>
-        </section>
+        <EmptyState
+          className="panel"
+          owl="idle"
+          title="尚未选择项目"
+          description="从侧栏选择已有项目，或点击「＋」创建新项目。"
+        />
       ) : (
         <div className="settings-layout">
           <nav className="settings-nav" aria-label="项目设置分类">
@@ -408,26 +417,36 @@ export function ProjectSettings({
                   onSessionEnd={onSessionEnd}
                 />
                 {project.can_manage && (
-                  <div className="project-delete-section">
+                  <section
+                    className="project-delete-section"
+                    aria-labelledby="project-delete-heading"
+                  >
                     <div>
-                      <h3>删除项目</h3>
+                      <h3 id="project-delete-heading">删除项目</h3>
+                      <p>删除后项目将从列表中隐藏，关联资料和历史记录会保留。</p>
                     </div>
                     <button
+                      type="button"
                       className="danger"
                       onClick={() => {
                         setDeleteError('');
-                        setDeleting(true);
+                        setDeletingProjectId(project.id);
                       }}
                     >
                       删除项目
                     </button>
-                  </div>
+                  </section>
                 )}
               </>
             ) : tab === 'repos' ? (
               <ProjectRepositories project={project} onSessionEnd={onSessionEnd} />
             ) : tab === 'members' ? (
-              <ProjectMembers project={project} onChanged={onChanged} onSessionEnd={onSessionEnd} />
+              <ProjectMembers
+                key={project.id}
+                project={project}
+                onChanged={onChanged}
+                onSessionEnd={onSessionEnd}
+              />
             ) : tab === 'local-code' ? (
               <LocalCode
                 key={`${user.id}-${project.id}`}
@@ -439,16 +458,16 @@ export function ProjectSettings({
           </section>
         </div>
       )}
-      {project && deleting && (
+      {project?.can_manage && deletingProjectId === project.id && (
         <CaseDialog
           key={project.id}
           title="删除项目"
           confirmation="alert"
           busy={deleteBusy}
-          onClose={() => setDeleting(false)}
+          onClose={() => setDeletingProjectId(null)}
           footer={
             <footer className="change-dialog-footer">
-              <button disabled={deleteBusy} onClick={() => setDeleting(false)}>
+              <button disabled={deleteBusy} onClick={() => setDeletingProjectId(null)}>
                 取消
               </button>
               <button
@@ -464,7 +483,7 @@ export function ProjectSettings({
                       method: 'DELETE',
                       body: JSON.stringify({ version: project.version, confirmed: true }),
                     });
-                    setDeleting(false);
+                    setDeletingProjectId(null);
                     onChanged();
                   } catch (e) {
                     setDeleteError(requestError(e, onSessionEnd));
@@ -511,6 +530,15 @@ function ProjectMembers({
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState('');
+  const formId = useId();
+  const addButton = useRef<HTMLButtonElement>(null);
+  const dialogWasOpen = useRef(false);
+  useEffect(() => {
+    if (!adding && dialogWasOpen.current) addButton.current?.focus();
+    dialogWasOpen.current = adding;
+  }, [adding]);
   useEffect(() => {
     const controller = new AbortController();
     apiRequest<typeof data>(`/api/projects/${project.id}/members`, { signal: controller.signal })
@@ -521,9 +549,10 @@ function ProjectMembers({
     return () => controller.abort();
   }, [project.id, revision, onSessionEnd]);
   async function update(remove?: number) {
-    if (!data || busy) return;
+    if (!data || busy || (!remove && !selected)) return;
     setBusy(true);
-    setError('');
+    const reportError = remove ? setError : setAddError;
+    reportError('');
     try {
       await apiRequest(
         remove
@@ -537,47 +566,124 @@ function ProjectMembers({
       setRevision((v) => v + 1);
       onChanged();
       setSelected(0);
+      if (!remove) setAdding(false);
     } catch (e) {
-      setError(requestError(e, onSessionEnd));
+      reportError(requestError(e, onSessionEnd));
     } finally {
       setBusy(false);
     }
   }
   return (
     <>
-      <h2>项目成员</h2>
-      {data?.items.map((m) => (
-        <div className="row between mt" key={m.id}>
-          <span>
-            {m.name} · {m.role}
-            {m.status !== 'ACTIVE' ? '（账号不可用）' : ''}
-          </span>
-          {project.can_manage && m.role !== '负责人' && (
-            <button disabled={busy} onClick={() => void update(m.id)}>
-              移除成员
-            </button>
-          )}
-        </div>
-      ))}
-      {project.can_manage && (
-        <Form
-          className="stack mt"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void update();
-          }}
-        >
-          <h3>添加成员</h3>
-          <PersonPicker
-            value={selected}
-            onChange={setSelected}
-            disabled={busy}
-            onSessionEnd={onSessionEnd}
-          />
-          <button disabled={busy || !selected || !data} className="primary">
+      <div className="between mb">
+        <h2>项目成员</h2>
+        {project.can_manage && (
+          <button
+            ref={addButton}
+            type="button"
+            className="small"
+            disabled={busy || !data}
+            aria-haspopup="dialog"
+            onClick={() => {
+              setSelected(0);
+              setAddError('');
+              setAdding(true);
+            }}
+          >
             添加成员
           </button>
-        </Form>
+        )}
+      </div>
+      {data?.items.length ? (
+        <div className="account-table-wrap" tabIndex={0} aria-label="项目成员列表">
+          <table className="account-table project-members-table">
+            <thead>
+              <tr>
+                <th scope="col">成员</th>
+                <th scope="col">项目角色</th>
+                <th scope="col">账号状态</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.items.map((member) => (
+                <tr key={member.id}>
+                  <td>{member.name}</td>
+                  <td>
+                    <span className="badge">{member.role}</span>
+                  </td>
+                  <td>{member.status === 'ACTIVE' ? '正常' : '账号不可用'}</td>
+                  <td>
+                    {project.can_manage && member.role !== '负责人' ? (
+                      <button
+                        type="button"
+                        className="link danger"
+                        disabled={busy}
+                        onClick={() => void update(member.id)}
+                      >
+                        移除成员
+                      </button>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : data ? (
+        <EmptyState compact title="暂无项目成员" />
+      ) : !error ? (
+        <p className="hint" role="status">
+          正在读取项目成员…
+        </p>
+      ) : null}
+      {adding && project.can_manage && (
+        <CaseDialog
+          title="添加项目成员"
+          size="sm"
+          iconName="users"
+          busy={busy}
+          onClose={() => setAdding(false)}
+          footer={
+            <footer className="change-dialog-footer">
+              <button type="button" disabled={busy} onClick={() => setAdding(false)}>
+                取消
+              </button>
+              <button
+                type="submit"
+                className="primary"
+                form={formId}
+                disabled={busy || !selected || !data}
+              >
+                {busy ? '正在添加…' : '添加成员'}
+              </button>
+            </footer>
+          }
+        >
+          <Form
+            id={formId}
+            className="stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void update();
+            }}
+          >
+            <PersonPicker
+              label="成员账号"
+              value={selected}
+              onChange={setSelected}
+              disabled={busy}
+              onSessionEnd={onSessionEnd}
+            />
+            {addError && (
+              <p className="form-error" role="alert">
+                {addError}
+              </p>
+            )}
+          </Form>
+        </CaseDialog>
       )}
       {error && (
         <p className="form-error mt" role="alert">
@@ -673,15 +779,15 @@ function ProjectRepositories({
             <p className="hint">
               {kinds.find(([v]) => v === r.kind)?.[1]} · {r.default_branch}
             </p>
-            <p className="hint">
-              {r.has_personal_authorization
-                ? '本人已有仓库授权配置（未实时核验）'
-                : '本人尚未配置此仓库的读取授权'}
-            </p>
+            {!r.has_personal_authorization && <p className="hint">本人尚未配置此仓库的读取授权</p>}
           </div>
         ))
       ) : (
-        <p className="muted mt">尚未关联仓库。</p>
+        <EmptyState
+          compact
+          title="尚未关联 GitHub 仓库"
+          description="关联仓库后，即可在分析时选用固定版本。"
+        />
       )}
       <p className="hint mt">项目成员读取仓库时使用各自连接。</p>
       {error && (

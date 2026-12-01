@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { MaterialDeleteDialog } from './MaterialDeleteDialog';
 import { useCachedView } from './pageViewCache';
 import type { PageViewCache } from './pageViewCache';
@@ -262,9 +263,7 @@ export function Prototypes({
   }
   if (!project)
     return (
-      <section className="panel empty">
-        <h2>请先选择项目</h2>
-      </section>
+      <EmptyState className="panel" title="请选择项目" description="选择项目后查看原型资料。" />
     );
   const groups = [...(library?.groups || []), { id: null, name: '未分组' }];
   const image = historical?.document_id === current?.id ? historical : current?.current;
@@ -292,6 +291,17 @@ export function Prototypes({
           <p>GitHub 与链接跟随实时来源，图片与网页文件保留版本。</p>
         </div>
         <div className="head-actions">
+          <button
+            type="button"
+            disabled={!library || busy}
+            onClick={(e) => {
+              editorTrigger.current = e.currentTarget;
+              setEditor({ kind: 'DIRECTORY' });
+            }}
+          >
+            <Icon name="folder" />
+            上传目录
+          </button>
           <button disabled={!library || busy} onClick={() => setEditor({ kind: 'GITHUB' })}>
             <Icon name="git" />从 GitHub 添加
           </button>
@@ -304,7 +314,7 @@ export function Prototypes({
             onClick={() => setEditor({ kind: 'FILE', html: true })}
           >
             <Icon name="upload" />
-            上传网页
+            上传HTML
           </button>
           <button
             disabled={!library || busy}
@@ -339,17 +349,6 @@ export function Prototypes({
                 原型清单 <span className="badge">{library.sources.length}</span>
               </h2>
               <div className="row">
-                <button
-                  className="ghost small"
-                  disabled={busy}
-                  onClick={(e) => {
-                    editorTrigger.current = e.currentTarget;
-                    setEditor({ kind: 'DIRECTORY' });
-                  }}
-                >
-                  <Icon name="upload" />
-                  上传目录
-                </button>
                 <button
                   className="ghost small"
                   disabled={busy}
@@ -669,10 +668,23 @@ export function Prototypes({
                 )}
               </>
             ) : (
-              <div className="empty">
-                <h3>添加第一份原型资料</h3>
-                <p>从 GitHub 选择原型范围，或添加链接、图片和本地 HTML。</p>
-              </div>
+              <EmptyState
+                owl="idle"
+                title="添加第一份原型资料"
+                description="从 GitHub 选择原型范围，也可以添加链接、图片或本地 HTML。"
+              >
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => setEditor({ kind: 'GITHUB' })}
+                >
+                  <Icon name="git" />从 GitHub 添加
+                </button>
+                <button type="button" disabled={busy} onClick={() => setEditor({ kind: 'LINK' })}>
+                  添加链接
+                </button>
+              </EmptyState>
             )}
           </section>
         </div>

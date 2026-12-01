@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { usePolling } from './usePolling';
 import { AnalysisCandidateReview } from './AnalysisCandidateReview';
 import { useCachedView } from './pageViewCache';
@@ -487,9 +488,7 @@ function RiskWorkspace({
   }
   if (!project)
     return (
-      <section className="panel empty">
-        <h2>请先选择项目</h2>
-      </section>
+      <EmptyState className="panel" title="请选择项目" description="选择项目后查看需求分析。" />
     );
   const records = catalog
     ? [
@@ -1085,14 +1084,16 @@ function RiskWorkspace({
         </>
       )}
       {!loading && catalog && !catalog.reports.length && !tasks.length && (
-        <section className="panel risk-empty">
-          <span className="risk-eyebrow">需求完善度审查</span>
-          <h2>先找到问题，再形成共同理解</h2>
-          <p>分析完成后将在此显示。</p>
-          <button className="primary" onClick={() => setStarting(true)}>
+        <EmptyState
+          className="panel"
+          owl="idle"
+          title="开始第一次需求分析"
+          description="选定需求和原型资料后发起分析，结果将在这里显示。"
+        >
+          <button type="button" className="primary" onClick={() => setStarting(true)}>
             新建分析会话
           </button>
-        </section>
+        </EmptyState>
       )}
       {showLegacyReport && detail && report && (
         <>

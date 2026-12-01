@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { Owl } from './Owl';
 import { PageJump } from './PageJump';
 import { useCachedView } from './pageViewCache';
@@ -273,11 +274,7 @@ export function Cases({
       />
     );
   if (!project)
-    return (
-      <section className="panel panel-pad">
-        <h2>请选择项目</h2>
-      </section>
-    );
+    return <EmptyState className="panel" title="请选择项目" description="选择项目后管理用例。" />;
   return (
     <section className="cases-page">
       <header className="page-head">
@@ -573,169 +570,196 @@ export function Cases({
             </div>
           </div>
         )}
-        <div
-          className="case-table-scroll"
-          tabIndex={0}
-          aria-label="用例表格，可横向滚动查看14列"
-          aria-busy={loading}
-        >
-          <table className="case-table">
-            <thead>
-              <tr>
-                {CASE_COLUMNS.map(([key, name]) => (
-                  <th key={key} scope="col">
-                    {key === 'serial' ? (
-                      <label className="case-check">
-                        <input
-                          type="checkbox"
-                          aria-label="选择本页用例"
-                          disabled={loading || busy || !data?.items.length}
-                          checked={
-                            !!data?.items.length && data.items.every((c) => selected.includes(c.id))
-                          }
-                          onChange={(e) => {
-                            const ids = data?.items.map((c) => c.id) || [];
-                            setSelected((old) =>
-                              e.target.checked
-                                ? [...new Set([...old, ...ids])]
-                                : old.filter((id) => !ids.includes(id)),
-                            );
-                          }}
-                        />
-                        {name}
-                      </label>
-                    ) : (
-                      name
-                    )}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {data?.items.map((row) => (
-                <tr key={row.id} data-selected={selected.includes(row.id)}>
-                  {CASE_COLUMNS.map(([key]) => (
-                    <td key={key}>
+        <div className="case-list-viewport" data-empty={!data?.items.length || undefined}>
+          <div
+            className="case-table-scroll"
+            tabIndex={0}
+            aria-label="用例表格，可横向滚动查看14列"
+            aria-busy={loading}
+          >
+            <table className="case-table">
+              <thead>
+                <tr>
+                  {CASE_COLUMNS.map(([key, name]) => (
+                    <th key={key} scope="col">
                       {key === 'serial' ? (
                         <label className="case-check">
                           <input
                             type="checkbox"
-                            disabled={busy || loading}
-                            checked={selected.includes(row.id)}
-                            aria-label={`选择用例 ${row.number}`}
-                            onChange={(e) =>
-                              setSelected((ids) =>
-                                e.target.checked
-                                  ? [...ids, row.id]
-                                  : ids.filter((id) => id !== row.id),
-                              )
+                            aria-label="选择本页用例"
+                            disabled={loading || busy || !data?.items.length}
+                            checked={
+                              !!data?.items.length &&
+                              data.items.every((c) => selected.includes(c.id))
                             }
-                          />
-                          <span className="case-serial">{row.serial}</span>
-                        </label>
-                      ) : key === 'number' ? (
-                        <>
-                          <button
-                            className="case-number"
-                            disabled={loading}
-                            onClick={() => {
-                              setCaseId(row.id);
-                              setModal('case');
+                            onChange={(e) => {
+                              const ids = data?.items.map((c) => c.id) || [];
+                              setSelected((old) =>
+                                e.target.checked
+                                  ? [...new Set([...old, ...ids])]
+                                  : old.filter((id) => !ids.includes(id)),
+                              );
                             }}
-                          >
-                            {row.number}
-                          </button>
-                          <div className="row case-row-actions">
-                            <span className="hint">
-                              {categoryName(row.category_id)}
-                              {row.lifecycle === 'RETIRED' ? ' · 停用' : ''}
-                            </span>
-                            <button
-                              className="ghost small"
+                          />
+                          {name}
+                        </label>
+                      ) : (
+                        name
+                      )}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {data?.items.map((row) => (
+                  <tr key={row.id} data-selected={selected.includes(row.id)}>
+                    {CASE_COLUMNS.map(([key]) => (
+                      <td key={key}>
+                        {key === 'serial' ? (
+                          <label className="case-check">
+                            <input
+                              type="checkbox"
                               disabled={busy || loading}
-                              aria-label={`编辑用例 ${row.number}`}
-                              title="编辑用例"
+                              checked={selected.includes(row.id)}
+                              aria-label={`选择用例 ${row.number}`}
+                              onChange={(e) =>
+                                setSelected((ids) =>
+                                  e.target.checked
+                                    ? [...ids, row.id]
+                                    : ids.filter((id) => id !== row.id),
+                                )
+                              }
+                            />
+                            <span className="case-serial">{row.serial}</span>
+                          </label>
+                        ) : key === 'number' ? (
+                          <>
+                            <button
+                              className="case-number"
+                              disabled={loading}
                               onClick={() => {
                                 setCaseId(row.id);
                                 setModal('case');
                               }}
                             >
-                              <Icon name="file" />
+                              {row.number}
                             </button>
-                            <button
-                              className="ghost small danger"
-                              disabled={busy || loading}
-                              aria-label={`删除用例 ${row.number}`}
-                              title="删除用例"
-                              onClick={() => {
-                                setDeleting(row);
-                                setModalError('');
-                                setModal('delete-case');
-                              }}
-                            >
-                              <Icon name="close" />
-                            </button>
-                          </div>
-                        </>
-                      ) : key === 'case_type' ? (
-                        row.case_type && <span className="badge">{row.case_type}</span>
-                      ) : key === 'priority' ? (
-                        row.priority && (
-                          <span className={`badge ${row.priority === 'P0' ? 'red' : ''}`}>
-                            {row.priority}
-                          </span>
-                        )
-                      ) : key === 'result' ? (
-                        <>
-                          {row.result && (
-                            <span
-                              className={`badge case-result ${row.result === '通过' ? 'green' : row.result === '失败' ? 'red' : row.result === '阻塞' ? 'orange' : ''}`}
-                            >
-                              {row.result}
+                            <div className="row case-row-actions">
+                              <span className="hint">
+                                {categoryName(row.category_id)}
+                                {row.lifecycle === 'RETIRED' ? ' · 停用' : ''}
+                              </span>
+                              <button
+                                className="ghost small"
+                                disabled={busy || loading}
+                                aria-label={`编辑用例 ${row.number}`}
+                                title="编辑用例"
+                                onClick={() => {
+                                  setCaseId(row.id);
+                                  setModal('case');
+                                }}
+                              >
+                                <Icon name="file" />
+                              </button>
+                              <button
+                                className="ghost small danger"
+                                disabled={busy || loading}
+                                aria-label={`删除用例 ${row.number}`}
+                                title="删除用例"
+                                onClick={() => {
+                                  setDeleting(row);
+                                  setModalError('');
+                                  setModal('delete-case');
+                                }}
+                              >
+                                <Icon name="close" />
+                              </button>
+                            </div>
+                          </>
+                        ) : key === 'case_type' ? (
+                          row.case_type && <span className="badge">{row.case_type}</span>
+                        ) : key === 'priority' ? (
+                          row.priority && (
+                            <span className={`badge ${row.priority === 'P0' ? 'red' : ''}`}>
+                              {row.priority}
                             </span>
-                          )}
-                          <div className="hint">
-                            {row.result_origin === 'IMPORT'
-                              ? '导入记录'
-                              : row.result_origin === 'MANUAL'
-                                ? '人工记录'
-                                : ''}
+                          )
+                        ) : key === 'result' ? (
+                          <>
+                            {row.result && (
+                              <span
+                                className={`badge case-result ${row.result === '通过' ? 'green' : row.result === '失败' ? 'red' : row.result === '阻塞' ? 'orange' : ''}`}
+                              >
+                                {row.result}
+                              </span>
+                            )}
+                            <div className="hint">
+                              {row.result_origin === 'IMPORT'
+                                ? '导入记录'
+                                : row.result_origin === 'MANUAL'
+                                  ? '人工记录'
+                                  : ''}
+                            </div>
+                          </>
+                        ) : (
+                          <div className={`case-cell${key === 'title' ? ' case-cell-title' : ''}`}>
+                            {row[key]}
                           </div>
-                        </>
-                      ) : (
-                        <div className={`case-cell${key === 'title' ? ' case-cell-title' : ''}`}>
-                          {row[key]}
-                        </div>
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-              {!data?.items.length && (
-                <tr>
-                  <td colSpan={14}>
-                    <div className="empty">
-                      {loading ? (
-                        <p role="status">正在加载用例…</p>
-                      ) : search.lifecycle === 'RETIRED' &&
-                        !search.conditions.length &&
-                        !search.keyword &&
-                        search.category_id === null &&
-                        data?.total === 0 ? (
-                        <>
-                          <Owl size={84} state="sleep" />
-                          <h3>没有已停用的用例</h3>
-                          <p>停用后的用例会出现在这里，可以随时恢复。</p>
-                        </>
-                      ) : (
-                        '暂无匹配用例，可新建或导入。'
-                      )}
-                    </div>
-                  </td>
-                </tr>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!data?.items.length && (
+            <div className="case-list-empty">
+              {loading ? (
+                <p className="panel-pad" role="status">
+                  正在加载用例…
+                </p>
+              ) : !data && error ? null : !search.conditions.length &&
+                !search.keyword &&
+                search.category_id === null &&
+                data?.total === 0 ? (
+                search.lifecycle === 'RETIRED' ? (
+                  <EmptyState
+                    owl="sleep"
+                    title="没有已停用的用例"
+                    description="停用后的用例会出现在这里，可以随时恢复。"
+                  />
+                ) : (
+                  <EmptyState
+                    owl="idle"
+                    title="添加第一条用例"
+                    description="可以手动新建，也可以批量导入已有用例。"
+                  >
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={busy}
+                      onClick={() => {
+                        setCaseId(null);
+                        setModal('case');
+                      }}
+                    >
+                      新建用例
+                    </button>
+                    <button type="button" disabled={busy} onClick={() => setModal('import')}>
+                      导入用例
+                    </button>
+                  </EmptyState>
+                )
+              ) : (
+                <EmptyState
+                  compact
+                  title="没有符合条件的用例"
+                  description="可以调整分类或搜索条件。"
+                />
               )}
-            </tbody>
-          </table>
+            </div>
+          )}
         </div>
         <div className="case-pagination">
           <span>

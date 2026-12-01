@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
 import { usePolling } from './usePolling';
 import { Owl } from './Owl';
@@ -430,7 +431,7 @@ function CodeWorkspace({
           )}
         </div>
       ))}
-      {!rows.length && <p className="hint panel-pad">暂无代码分析记录。</p>}
+      {!loading && !error && !rows.length && <EmptyState compact title="暂无代码分析记录" />}
       {hasMore && (
         <button className="ghost small" disabled={busy} onClick={() => void more()}>
           更多记录
@@ -481,7 +482,9 @@ function CodeWorkspace({
           )}
         </div>
       </header>
-      {!project && <p className="notice">请先选择项目。</p>}
+      {!project && (
+        <EmptyState className="panel" title="请选择项目" description="选择项目后查看代码分析。" />
+      )}
       {notice && (
         <p className="notice" role="status">
           {notice}
@@ -793,11 +796,29 @@ function CodeWorkspace({
                   </div>
                 </article>
               ))}
-              {!visible.length && !detailLoading && (
-                <div className="empty">
-                  <h3>{record?.report ? '当前目标没有代码发现' : '尚未取得分析结果'}</h3>
-                </div>
-              )}
+              {!visible.length &&
+                !detailLoading &&
+                (project && !record && !rows.length && !loading && !error ? (
+                  <EmptyState
+                    owl="idle"
+                    title="开始第一次代码分析"
+                    description="选择代码来源和固定提交，核对业务实现。"
+                  >
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={!project || !options}
+                      onClick={() => setStarting(true)}
+                    >
+                      新建代码分析
+                    </button>
+                  </EmptyState>
+                ) : record || (project && !loading && !error) ? (
+                  <EmptyState
+                    compact
+                    title={record?.report ? '当前目标没有代码发现' : '尚未取得分析结果'}
+                  />
+                ) : null)}
               {!!filtered.length && (
                 <nav className="code-analysis-pagination" aria-label="代码发现分页">
                   <span>

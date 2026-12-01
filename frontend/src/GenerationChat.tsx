@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { Owl } from './Owl';
 import { usePolling } from './usePolling';
 import { useEffect, useRef, useState } from 'react';
@@ -185,7 +186,13 @@ export function GenerationChat({
             加载更早对话
           </button>
         )}
-        {!turns.length && <div className="empty">本记录/功能暂无对话。</div>}
+        {!turns.length && (
+          <EmptyState
+            compact
+            title="当前范围暂无对话"
+            description={canAsk ? '从下方输入框开始提问。' : undefined}
+          />
+        )}
         {turns.map((t) => (
           <article className="evidence" key={t.id}>
             <strong>提问</strong>

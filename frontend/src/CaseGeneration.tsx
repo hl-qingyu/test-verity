@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { usePolling } from './usePolling';
 import { apiDownload } from './api/http';
 import { CandidateIssueDialog, GenerationCandidateIssues } from './GenerationCandidateIssues';
@@ -1367,7 +1368,7 @@ export function GenerationWorkspace({
             )}
           </div>
         ))}
-      {!recordChoices.length && <p className="hint panel-pad">暂无生成记录。</p>}
+      {!recordChoices.length && <EmptyState compact title="暂无生成记录" />}
       {chat && record && (
         <>
           <div className="divider" />
@@ -1519,9 +1520,7 @@ export function GenerationWorkspace({
         </p>
       )}
       {!project ? (
-        <div className="panel empty">
-          <h2>请先选择项目</h2>
-        </div>
+        <EmptyState className="panel" title="请选择项目" description="选择项目后查看用例生成。" />
       ) : (
         <>
           {!chat && !!record?.candidateIssues?.some((issue) => issue.status === 'PENDING') && (
@@ -1767,7 +1766,26 @@ export function GenerationWorkspace({
                     ),
                   )}
                 </div>
-                {!ready ? (
+                {!record && !loading && !error ? (
+                  <div
+                    id="generation-result-panel"
+                    role="tabpanel"
+                    aria-labelledby={`generation-tab-${tab}`}
+                  >
+                    <EmptyState
+                      owl="idle"
+                      title="暂无用例生成记录"
+                      description="选定需求资料和用例范围，生成后可在本页审核候选。"
+                    >
+                      <button type="button" className="primary" onClick={() => void newRecord()}>
+                        新建用例生成
+                      </button>
+                      <button type="button" onClick={() => setImportOpen(true)}>
+                        导入生成结果
+                      </button>
+                    </EmptyState>
+                  </div>
+                ) : !ready ? (
                   <div
                     className="generation-scroll empty"
                     id="generation-result-panel"
@@ -2040,7 +2058,7 @@ export function GenerationWorkspace({
                       !roundRecord!.suggestions.some((s) => s.blocked) &&
                       !generationGaps(roundRecord!).length &&
                       !roundRecord!.candidateIssues?.length && (
-                        <div className="empty">暂无冲突与待澄清项。</div>
+                        <EmptyState compact title="暂无冲突与待澄清项" />
                       )}
                     <div className="panel-pad">
                       <button className="small" onClick={() => setFailuresOpen(true)}>
@@ -2595,7 +2613,7 @@ export function GenerationWorkspace({
               </button>
             </section>
           ))}
-          {!failed.length && <div className="empty">没有需人工核对项。</div>}
+          {!failed.length && <EmptyState compact title="没有需人工核对项" />}
         </CaseDialog>
       )}
       {exportOpen && (

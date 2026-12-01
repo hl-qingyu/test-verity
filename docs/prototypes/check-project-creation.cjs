@@ -15,11 +15,13 @@ const openModal=(title,body)=>{markup=body},formData=()=>data,newProject=name=>(
 function act(action){switch(action){${actions}}}
 for(const role of ['测试','开发','产品','经理','项目成员']){
   S.role=role;act('new-project');assert.ok(markup.includes('readonly'));assert.ok(!markup.includes('选负责人'));
-  data={name:'本人项目',identifier:'own_'+role,owner:'篡改负责人',description:''};act('create-project');
+  assert.doesNotMatch(markup,/项目标识|name="identifier"/);
+  data={name:'本人项目',owner:'篡改负责人',description:''};act('create-project');
   assert.equal(P().details.owner,role);assert.ok(manage());
   S.role='其他成员';assert.ok(!manage());
 }
 S.role='平台管理员';act('new-project');assert.ok(markup.includes('选负责人'));
-data={name:'管理员创建',identifier:'admin_own',owner:'周宁',description:''};act('create-project');assert.equal(P().details.owner,'周宁');
+assert.doesNotMatch(markup,/项目标识|name="identifier"/);
+data={name:'管理员创建',owner:'周宁',description:''};act('create-project');assert.equal(P().details.owner,'周宁');
 `,{assert});
 console.log("PASS project creation: all ordinary roles, self owner, tampered owner ignored and administrator selection:",file);

@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { Fragment, useId, useState } from 'react';
 import { DESIGN_FIELDS } from './caseApi';
 import type { Design } from './caseApi';
@@ -124,7 +125,11 @@ export function GenerationTable({
           <button className="ghost small" disabled={busy || !chosen.length} onClick={onClear}>
             清空
           </button>
-          <button className="primary small" disabled={busy || !chosen.length} onClick={onBatchReview}>
+          <button
+            className="primary small"
+            disabled={busy || !chosen.length}
+            onClick={onBatchReview}
+          >
             审核所选（{chosen.length}）
           </button>
         </div>
@@ -354,7 +359,7 @@ export function GenerationTable({
             {!rows.length && (
               <tr>
                 <td colSpan={6}>
-                  <div className="empty">没有匹配建议，可调整筛选或搜索条件。</div>
+                  <EmptyState compact title="没有匹配建议" description="可以调整筛选或搜索条件。" />
                 </td>
               </tr>
             )}

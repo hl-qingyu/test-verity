@@ -108,6 +108,17 @@ test('project delete is restricted to managers and basic info, and cancel never 
   );
   assert.equal(h.requests.length, 0);
 });
+test('project delete confirmation requires permission and the originally selected project', () => {
+  const h = harness();
+  h.button('删除项目').props.onClick();
+  assert.ok(h.button('确认删除'));
+  h.props.project = { ...h.props.project, id: 8 };
+  assert.equal(h.button('确认删除'), undefined);
+  h.props.project = { ...h.props.project, id: 7, can_manage: false };
+  assert.equal(h.button('删除项目'), undefined);
+  assert.equal(h.button('确认删除'), undefined);
+  assert.equal(h.requests.length, 0);
+});
 test('confirmation sends project version once, keeps failures visible, and refreshes projects after success', async () => {
   const h = harness();
   h.button('基本信息').props.onClick();

@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { CaseDialog } from './CaseDialog';
 import { Form } from './Form';
 import { Select } from './FormSelect';
@@ -104,7 +105,13 @@ export function GitHubConnections({ onSessionEnd }: { onSessionEnd: () => void }
               </div>
             ))
           ) : (
-            <p className="muted mt">暂无连接。</p>
+            !error && (
+              <EmptyState
+                compact
+                title="还没有 GitHub 连接"
+                description="在下方表单添加本人连接，选择要授权的仓库。"
+              />
+            )
           )}
         </div>
       </section>
@@ -178,17 +185,6 @@ export function GitHubConnections({ onSessionEnd }: { onSessionEnd: () => void }
           {savedNotice}
         </p>
       )}
-      <button
-        className="small mt"
-        disabled={busy || loading}
-        onClick={() => {
-          setEditing(null);
-          setError('');
-          setRevision((v) => v + 1);
-        }}
-      >
-        重新加载连接
-      </button>
     </section>
   );
 }

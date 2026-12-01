@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -622,6 +623,7 @@ export function AcceptanceSummary({
   }, [projectId, reload, onSessionEnd]);
   const available = groups?.filter((g) => g.available && g.metrics) || [];
   const sum = (key: keyof AcceptanceMetrics) => available.reduce((n, g) => n + g.metrics![key], 0);
+  const noResults = !!groups?.length && available.length === groups.length && sum('records') === 0;
   const processed = sum('valid') + sum('invalid') + sum('dismissed');
   const refreshButton = (
     <button disabled={loading} onClick={() => setReload((v) => v + 1)}>
@@ -651,7 +653,15 @@ export function AcceptanceSummary({
           {error}
         </p>
       )}
-      {groups && (
+      {noResults && (
+        <EmptyState
+          className="panel"
+          owl="sleep"
+          title="暂无可验收的分析结果"
+          description="分析生成报告后，可以在这里查看人工验收和处理进度。"
+        />
+      )}
+      {groups && !noResults && (
         <>
           {available.length < groups.length && (
             <p className="notice" role="status">
@@ -686,7 +696,8 @@ export function AcceptanceSummary({
           正在汇总验收指标…
         </p>
       ) : (
-        groups && (
+        groups &&
+        !noResults && (
           <section className="aa-modules">
             <h2>分模块明细</h2>
             <div className="aa-module-grid">
@@ -719,7 +730,7 @@ export function AcceptanceSummary({
                   {g.available && g.metrics ? (
                     <>
                       {g.metrics.records === 0 && (
-                        <p className="hint aa-empty">暂无有结果的分析记录。</p>
+                        <EmptyState compact title="暂无有结果的分析记录" />
                       )}
                       <AcceptanceModuleMetrics metrics={g.metrics} module={g.module} />
                     </>

@@ -530,7 +530,6 @@ function Workspace({ user, onLogout }: { user: User; onLogout: (user: User | nul
             </div>
           </div>
           <div className="topbar-right">
-            <span className="demo-label">GitHub 只读接入</span>
             <button className="ghost small" aria-haspopup="dialog" onClick={() => setHelp(true)}>
               <Icon name="file" />
               业务说明
