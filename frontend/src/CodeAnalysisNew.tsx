@@ -2,7 +2,7 @@ import { callModeName } from './aiConfiguration';
 import { PrototypeDirectoryFiles } from './PrototypeDirectoryFiles';
 import { CodeFileTree } from './CodeFileTree';
 export { CodeFileTree } from './CodeFileTree';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from './Auth';
 import { CaseDialog } from './CaseDialog';
 import { Form } from './Form';
@@ -26,6 +26,8 @@ import {
   parseCodeDetail,
   parseCodePreview,
   parseCodeScope,
+  repositoryKinds,
+  singleCodeType,
 } from './codeAnalysisApi';
 import type {
   CodeDetail,
@@ -33,6 +35,7 @@ import type {
   CodeOptions,
   CodeTarget,
   MaterialSelection,
+  RepositoryKind,
   SourceSelection,
 } from './codeAnalysisApi';
 
@@ -40,17 +43,20 @@ export type ReadySource = {
   selection: SourceSelection;
   name: string;
   repositoryKind: CodeKind;
+  fileKinds?: ReadonlyMap<string, CodeKind | null>;
   tree?: DirectoryTree;
 };
 type Repo = {
   id: number;
-  kind: CodeKind;
+  kind: RepositoryKind;
   version: number;
   name: string;
   directory_name?: string;
   client_id?: string;
   default_branch?: string;
 };
+
+const codeTypeLabels = { ...codeKinds, WEB: '网页前端', FLUTTER: '移动端／小程序' };
 
 export function SourcePicker({
   repo,
@@ -62,6 +68,7 @@ export function SourcePicker({
   onChange,
   disabled,
   onSessionEnd,
+  displayCodeTypes = false,
 }: {
   repo: Repo;
   mode: 'GITHUB' | 'LOCAL';
@@ -72,12 +79,15 @@ export function SourcePicker({
   onChange: (value: ReadySource | null) => void;
   disabled: boolean;
   onSessionEnd: () => void;
+  displayCodeTypes?: boolean;
 }) {
   const [enabled, setEnabled] = useState(false),
     [connection, setConnection] = useState(connections[0]?.id || 0),
     [ref, setRef] = useState(repo.default_branch || 'main'),
     [commit, setCommit] = useState(''),
     [paths, setPaths] = useState<string[]>([]),
+    [fileKinds, setFileKinds] = useState<ReadonlyMap<string, CodeKind | null>>(),
+    [missingDirectories, setMissingDirectories] = useState<string[]>([]),
     [selected, setSelected] = useState<string[]>([]),
     [preview, setPreview] = useState<{ path: string; content: string } | null>(null),
     [busy, setBusy] = useState(false),
@@ -85,6 +95,17 @@ export function SourcePicker({
   const tree = useRef<DirectoryTree | undefined>(undefined),
     controller = useRef(new AbortController()),
     generation = useRef(0);
+  const pathTypes = useMemo(
+    () =>
+      fileKinds &&
+      new Map(
+        [...fileKinds].map(([path, kind]) => [
+          path,
+          kind === null ? '未配置' : codeTypeLabels[kind],
+        ]),
+      ),
+    [fileKinds],
+  );
   useEffect(() => {
     const current = new AbortController();
     controller.current = current;
@@ -96,7 +117,8 @@ export function SourcePicker({
       next.length
         ? {
             name: repo.name,
-            repositoryKind: repo.kind,
+            repositoryKind: singleCodeType(repo.kind),
+            fileKinds,
             tree: nextTree,
             selection: {
               kind: mode,
@@ -113,6 +135,8 @@ export function SourcePicker({
   function clear() {
     generation.current++;
     setPaths([]);
+    setFileKinds(undefined);
+    setMissingDirectories([]);
     setCommit('');
     setPreview(null);
     tree.current = undefined;
@@ -120,10 +144,10 @@ export function SourcePicker({
   }
   async function load() {
     if (busy || disabled) return;
-    const current = ++generation.current;
+    clear();
+    const current = generation.current;
     setBusy(true);
     setError('');
-    emit([]);
     try {
       if (mode === 'GITHUB') {
         const query = new URLSearchParams({
@@ -138,6 +162,10 @@ export function SourcePicker({
         if (scope.source_version !== repo.version || scope.repository_kind !== repo.kind)
           throw new Error('code_source_changed');
         setPaths(scope.files.map((file) => file.path));
+        if (displayCodeTypes && repo.kind === 'FULLSTACK') {
+          setFileKinds(new Map(scope.files.map((file) => [file.path, file.code_kind ?? null])));
+          setMissingDirectories(scope.unmatched_code_directories);
+        }
         setCommit(scope.commit);
       } else {
         if (!repo.client_id) throw new Error('code_source_unavailable');
@@ -207,7 +235,8 @@ export function SourcePicker({
         />
         <strong>{repo.name}</strong>
         <span className="hint">
-          {codeKinds[repo.kind]} · {mode === 'LOCAL' ? '本地' : 'GitHub'} · 已选{selected.length}
+          {repositoryKinds[repo.kind]} · {mode === 'LOCAL' ? '本地' : 'GitHub'} · 已选
+          {selected.length}
           个文件
         </span>
       </label>
@@ -256,11 +285,17 @@ export function SourcePicker({
             {busy ? '读取中…' : mode === 'LOCAL' ? '读取本地代码树' : '读取代码树'}
           </button>
           {commit && <p className="hint mono">固定版本：{commit}</p>}
+          {!!missingDirectories.length && (
+            <p className="hint code-directory-notice">
+              当前版本未找到已配置目录中的可选文件 · {missingDirectories.join('、')}
+            </p>
+          )}
           {!!paths.length && (
             <div className="code-selection-layout">
               <CodeFileTree
                 paths={paths}
                 selected={selected}
+                pathTypes={pathTypes}
                 disabled={disabled || busy}
                 onChange={emit}
                 onPreview={(path) => void showPreview(path)}
@@ -339,9 +374,19 @@ export function NewCodeAnalysis({
             material.paths.length > 0)) ||
         (material.paths.length > 0 && (material.commit !== '' || material.snapshot !== '')),
     );
+  const codeCounts = new Map<CodeKind, number>();
+  const unmatchedPaths: string[] = [];
+  for (const { selection, fileKinds, repositoryKind, name } of chosen) {
+    for (const file of selection.files) {
+      const matched = fileKinds?.get(file.path);
+      if (matched === null) unmatchedPaths.push(`${name} / ${file.path}`);
+      const kind = matched === null ? 'OTHER' : (matched ?? repositoryKind);
+      codeCounts.set(kind, (codeCounts.get(kind) ?? 0) + 1);
+    }
+  }
   const preflight = codePreflight(
     targets,
-    chosen.map((source) => ({ kind: source.repositoryKind, count: source.selection.files.length })),
+    [...codeCounts].map(([kind, count]) => ({ kind, count })),
     readyMaterials.length,
   );
   const setMaterial = (id: number, patch: Partial<MaterialSelection>) =>
@@ -496,6 +541,7 @@ export function NewCodeAnalysis({
           )}
         </section>
         <section className="code-material-picker">
+                displayCodeTypes
           <h3>需求与原型依据</h3>
           <p className="hint">
             {targets.includes('REQUIREMENT_DEVIATION')
@@ -647,6 +693,24 @@ export function NewCodeAnalysis({
           补充关注点
           <textarea
             value={focus}
+          {!!codeCounts.size && (
+            <p className="hint">
+              已选代码类型 ·{' '}
+              {[...codeCounts]
+                .map(([kind, count]) => `${codeTypeLabels[kind]} ${count} 个文件`)
+                .join(' · ')}
+            </p>
+          )}
+          {!!unmatchedPaths.length && (
+            <details className="code-directory-notice">
+              <summary>未匹配代码类型的文件（{unmatchedPaths.length}）</summary>
+              <ul>
+                {unmatchedPaths.map((path) => (
+                  <li key={path}>{path}</li>
+                ))}
+              </ul>
+            </details>
+          )}
             onChange={(event) => setFocus(event.target.value)}
             maxLength={10000}
             disabled={busy}

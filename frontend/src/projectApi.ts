@@ -12,6 +12,8 @@ const projectErrors: Record<string, string> = {
   project_duplicate: '项目或仓库关联已存在，请刷新后重试。',
   project_owner_required: '不能移除项目负责人，请由管理员先变更负责人。',
   project_repository_not_found: '当前项目中没有这个仓库关联。',
+  project_repository_code_types_invalid: '只有前后端仓库可分目录配置代码类型。',
+  code_ref_invalid: '请填写有效的分支或完整提交 SHA。',
   project_repository_in_use:
     '该仓库关联仍被原型资料或历史来源引用，不能删除。请先处理相关资料引用。',
 };

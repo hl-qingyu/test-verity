@@ -547,6 +547,48 @@ class GitHubProjectDatabaseTests(unittest.TestCase):
         result = self.client.post(path, json=binding, headers=ORIGIN)
         self.assertEqual(result.status_code, 200, result.text)
         self.assertEqual(self.client.post(path, json=binding, headers=ORIGIN).status_code, 409)
+        directories_path = f"{path}/code-directories"
+        directory_query = {"connection_id": own["id"], "github_id": 101, "ref": "main"}
+        with patch(
+            "app.integrations.github.code_scope",
+            return_value={"files": [{"path": "servers/api/main.py"}, {"path": "README.md"}]},
+        ) as read_scope:
+            self.assertEqual(
+                self.client.get(directories_path, params=directory_query).json(),
+                {"directories": ["servers", "servers/api"]},
+            )
+            denied = self.client.get(directories_path, params={**directory_query, "github_id": 999})
+            self.assertEqual(denied.status_code, 403)
+            read_scope.assert_called_once()
+        update = {
+            **binding,
+            "association_id": result.json()["id"],
+            "version": result.json()["version"],
+            "kind": "FULLSTACK",
+            "directory_code_types": {"servers": "BACKEND", "apps/mini": "FLUTTER"},
+        }
+        invalid = self.client.post(
+            path,
+            json={**update, "directory_code_types": {"../elsewhere": "BACKEND"}},
+            headers=ORIGIN,
+        )
+        self.assertEqual(invalid.status_code, 422)
+        updated = self.client.post(path, json=update, headers=ORIGIN)
+        self.assertEqual(updated.status_code, 200, updated.text)
+        self.assertEqual(
+            self.client.get(path).json()[0]["directory_code_types"],
+            update["directory_code_types"],
+        )
+        ordinary = {**update, "kind": "BACKEND", "version": updated.json()["version"]}
+        rejected = self.client.post(path, json=ordinary, headers=ORIGIN)
+        self.assertEqual(rejected.status_code, 422)
+        self.assertEqual(rejected.json()["detail"], "project_repository_code_types_invalid")
+        ordinary.pop("directory_code_types")
+        changed = self.client.post(path, json=ordinary, headers=ORIGIN)
+        self.assertEqual(changed.status_code, 200, changed.text)
+        self.assertEqual(
+            self.client.get(path).json()[0]["directory_code_types"], update["directory_code_types"]
+        )
         self.assertEqual(
             self.client.post(
                 f"/api/projects/{first['id']}/members",
@@ -558,10 +600,11 @@ class GitHubProjectDatabaseTests(unittest.TestCase):
         self.login(outsider_name)
         repos = self.client.get(path).json()
         self.assertEqual(len(repos), 1)
-        self.assertEqual(repos[0]["kind"], "PROTOTYPE")
+        self.assertEqual(repos[0]["kind"], "BACKEND")
         self.assertFalse(repos[0]["has_personal_authorization"])
         self.assertNotIn("connection_id", repos[0])
         self.assertEqual(self.client.post(path, json=binding, headers=ORIGIN).status_code, 403)
+        self.assertEqual(self.client.get(directories_path, params=directory_query).status_code, 403)
         self.login(self.member_name)
         version = self.client.get(f"/api/projects/{first['id']}/members").json()["version"]
         self.assertEqual(

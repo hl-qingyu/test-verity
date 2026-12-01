@@ -12,6 +12,15 @@
     background: transparent;
   }
 }
+
+.repo-picker-list{border:1px solid var(--line);border-radius:10px}
+.repo-picker-row{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:6px;padding-inline-end:10px}
+.repo-picker-row+.repo-picker-row{border-top:1px solid var(--line)}
+.repo-picker-row:hover,.repo-picker-row:has(input:checked){background:var(--soft)}
+.repo-picker-row .repo-picker-toggle{width:28px;height:28px;padding:0}
+.repo-picker-row .repo-picker-option{display:grid;grid-template-columns:16px minmax(0,1fr);align-items:center;gap:10px;min-height:40px;min-width:0;padding-block:6px;overflow-wrap:anywhere;cursor:pointer}
+.repo-picker-option input[type="checkbox"]{width:16px;height:16px;margin:0}
+.repo-picker-name{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;min-width:0}
 </style>
 <link rel="icon" type="image/png" href="./frontend/public/verity-owl.png">
 <style>
@@ -3355,13 +3364,19 @@ const DEMO_FILES=[
 {path:'test/order_detail_test.dart',kind:'frontend',body:'// 示例测试文件\n// 检查响应字段映射'}];
 function initFilePicker(module){if(module==='code'){initCodePicker();return;}const sources=[...P().repos,...(P().localCode||[])];const repos=(sources.length?sources:[{name:'demo-commerce/server',kind:'后端',commit:'8f31b2a'},{name:'demo-commerce/app',kind:'移动端',commit:'4c90de1'}]).slice();if(!repos.some(r=>r.source==='local'))repos.push({name:'本地工作区 · demo-commerce',kind:'本地代码',source:'local',directory:'D:/workspace/demo-commerce',snapshot:'local-20260918'});filePicker={module,mode:'github',query:'',preview:null,repos:repos.map((r,i)=>({...r,key:String(i),enabled:true,refType:r.source==='local'?'本地快照':'分支',ref:r.source==='local'?r.snapshot:'feature/verification',sha:r.source==='local'?r.snapshot:i?'4c90de1':'8f31b2a'})),selected:new Set()};for(const f of pickerFiles())if(module==='changes'?f.changed:f.recommended)filePicker.selected.add(f.key);}
 
-function pickerFiles(){return filePicker.repos.filter(r=>r.enabled&&(!filePicker.mode||r.source!=='local'&&filePicker.mode==='github'||r.source==='local'&&filePicker.mode==='local')).flatMap(r=>DEMO_FILES.filter(f=>filePicker.module!=='code'||(codeRepositoryKind(r.kind)==='BACKEND'?f.kind==='backend':['WEB','FLUTTER'].includes(codeRepositoryKind(r.kind))?f.kind==='frontend':true)).map(f=>({...f,key:r.key+'|'+f.path,repo:r.name,repoKey:r.key,sha:r.sha,source:r.source||'github',repositoryKind:codeRepositoryKind(r.kind),directory:r.directory||''})));}
+function codeTypeForFile(repo,path){
+ const types=repo.directoryCodeTypes||{};
+ if(codeRepositoryKind(repo.kind)!=='FULLSTACK')return codeRepositoryKind(repo.kind);
+ const directory=Object.keys(types).sort((a,b)=>b.length-a.length).find(directory=>path.startsWith(directory+'/'));
+ return directory?types[directory]:'OTHER';
+}
+function pickerFiles(){return filePicker.repos.filter(r=>r.enabled&&(!filePicker.mode||r.source!=='local'&&filePicker.mode==='github'||r.source==='local'&&filePicker.mode==='local')).flatMap(r=>DEMO_FILES.filter(f=>filePicker.module!=='code'||codeRepositoryKind(r.kind)==='FULLSTACK'||(codeRepositoryKind(r.kind)==='BACKEND'?f.kind==='backend':['WEB','FLUTTER'].includes(codeRepositoryKind(r.kind))?f.kind==='frontend':true)).map(f=>({...f,key:r.key+'|'+f.path,repo:r.name,repoKey:r.key,sha:r.sha,source:r.source||'github',showCodeType:filePicker.module==='code'&&codeRepositoryKind(r.kind)==='FULLSTACK',repositoryKind:filePicker.module==='code'?codeTypeForFile(r,f.path):codeRepositoryKind(r.kind),directory:r.directory||''})));}
 function refOptions(type){return type==='PR'?['#42 新增手动核销入口','#38 订单详情调整']:type==='Tag'?['v1.2.0','v1.1.0']:type==='提交'?['8f31b2a','1a7c092']:['feature/verification','main'];}
 function codeMaterialList(kind){const prototype=kind==='prototype';return `<section class="code-material-tab-panel"><p class="hint">${prototype?'选择原型文件或读取链接页面；本原型仅演示选择交互。':'选择固定版本需求资料，帮助核对代码是否符合业务规则。'}</p>${currentDocs().filter(d=>(d.materialKind==='prototype')===prototype).map(d=>`<div class="analysis-source-card"><label class="check"><input type="checkbox" name="sourceDoc" value="${esc(d.id)}" ${!d.version&&d.type!=='LINK'?'disabled':''} onchange="updateCodePreflight()"><span>${esc(d.group||'未分组')} / ${esc(d.name)} <span class="hint">${esc(d.version||'实时资料')} · ${d.type==='LINK'?'选择页面后固定内容':d.type==='GITHUB'?'GitHub固定来源':d.sample?'虚构示例':'本地上传'}</span></span></label>${d.type==='GITHUB'?requirementAnalysisFilePicker(d):d.type==='LINK'?`<div onchange="updateCodePreflight()">${localSessionLinkPicker([])}</div>`:''}</div>`).join('')||'<p class="hint">暂无可选资料。</p>'}</section>`;}
 function codeMaterialTabs(){return `<section class="span2 code-material-picker"><div class="between mb"><div><h3>需求与原型依据</h3><p class="hint" id="codeMaterialHint">需求符合性需要固定版本依据；其他目标可选。</p></div><div class="tabs code-material-tabs"><button type="button" class="selected" data-code-material-tab="requirements">需求资料</button><button type="button" data-code-material-tab="prototype">原型资料</button></div></div><div id="codeMaterialRequirements">${codeMaterialList('requirements')}</div><div id="codeMaterialPrototype" hidden>${codeMaterialList('prototype')}</div></section>`;}
 function scopeHTML(){return `<div class="span2"><div class="between mb"><div><h3>代码来源与文件范围</h3><p class="hint">选择一种来源，再从树形文件中勾选本次分析范围。</p></div>${btn('AI 推荐范围（模拟）','recommend-scope','','small')}</div><label class="field-label">代码来源方式<select id="codeSourceMode" class="field"><option value="github">GitHub 仓库代码</option><option value="local">本地代码工作区</option></select></label>${note('GitHub使用固定提交；本地代码使用固定工作区快照。两种方式都只发送勾选文件，未选文件不会自动读取。')}<div id="scopeRepos" class="mt"></div><div class="scope-grid mt"><section><label class="field-label">搜索文件名或路径<input id="scopeSearch" placeholder="例如 Verification 或 lib/pages"></label><div class="scope-tree mt" id="scopeTree"></div></section><section class="scope-preview"><div class="between"><h3>代码预览</h3>${tag('只读 · 演示')}</div><div id="scopePreview" class="mt">${note('点击文件名查看内容，勾选框用于选择分析范围。')}</div></section></div><div class="between mt"><strong id="scopeCount"></strong><div class="row">${btn('选择当前可见文件','scope-all','','small')}${btn('清空选择','scope-clear','','small')}</div></div><div id="scopeSelected" class="scope-selected evidence"></div><p class="hint mt">默认排除依赖、构建产物及二进制；发现范围外调用时仅提出补充建议，不自动扩大范围。</p></div>`;}
 function renderPicker(){if(!filePicker||!document.getElementById('scopeRepos'))return;document.getElementById('scopeRepos').innerHTML=filePicker.repos.filter(r=>!filePicker.mode||(filePicker.mode==='local'&&r.source==='local')||(filePicker.mode==='github'&&r.source!=='local')).map(r=>`<div class="scope-repo"><label class="check mb"><input type="checkbox" data-scope-repo="${r.key}" ${r.enabled?'checked':''}><strong>${esc(r.name)}</strong><span class="hint">${esc(codeRepositoryLabel(r.kind))} · ${r.source==='local'?'本地':'GitHub'}</span><span class="hint" data-code-repo-count="${r.key}"></span></label><div class="form-grid">${r.source==='local'?label('本地目录','<input readonly value="'+esc(r.directory)+'">')+label('工作区快照','<input readonly value="'+esc(r.snapshot)+'（演示）">'):label('版本类型',`<select class="field" data-ref-type="${r.key}">${['分支','Tag','提交','PR'].map(x=>`<option ${x===r.refType?'selected':''}>${x}</option>`).join('')}</select>`)}${r.source==='local'?'':label('目标版本',`<select class="field" data-ref="${r.key}">${refOptions(r.refType).map(x=>`<option ${x===r.ref?'selected':''}>${x}</option>`).join('')}</select>`)}</div><p class="hint mt">${r.source==='local'?'固定本地快照（含未提交修改）':'固定提交'}：<span class="mono">${r.sha}</span> · 示例快照</p></div>`).join('');renderPickerTree();}
-function renderPickerTree(){const files=pickerFiles().filter(f=>f.path.toLowerCase().includes(filePicker.query.toLowerCase()));const tree=document.getElementById('scopeTree');tree.innerHTML=filePicker.repos.filter(r=>r.enabled&&files.some(f=>f.repoKey===r.key)).map(r=>{const list=files.filter(f=>f.repoKey===r.key);const dirs=[...new Set(list.map(f=>f.path.slice(0,f.path.lastIndexOf('/'))))];return `<h3 class="mt">${esc(r.name)}</h3>`+dirs.map(dir=>{const group=list.filter(f=>f.path.startsWith(dir+'/'));const n=group.filter(f=>filePicker.selected.has(f.key)).length;return `<details open><summary><label class="check" style="display:inline-flex"><input type="checkbox" data-scope-dir="${esc(r.key+'|'+dir)}" ${n===group.length?'checked':''} data-partial="${n>0&&n<group.length}">${esc(dir)}/</label></summary>${group.map(f=>`<div class="scope-leaf"><input type="checkbox" aria-label="选择 ${esc(f.path)}" data-scope-file="${esc(f.key)}" ${filePicker.selected.has(f.key)?'checked':''}>${btn(esc(f.path.split('/').pop()),'preview-file',f.key,'link')}${f.changed?tag('变更','orange'):''}</div>`).join('')}</details>`}).join('')}).join('')||'<p class="hint">请先启用仓库</p>';if(!files.length)tree.innerHTML+='<p class="hint mt">没有匹配文件</p>';tree.querySelectorAll('[data-partial="true"]').forEach(el=>el.indeterminate=true);const chosen=pickerFiles().filter(f=>filePicker.selected.has(f.key));document.getElementById('scopeCount').textContent='已选 '+chosen.length+' 个文件 / '+new Set(chosen.map(f=>f.repo)).size+' 个代码来源';document.getElementById('scopeSelected').innerHTML=chosen.map(f=>`<div>${esc(f.repo)} @ ${f.sha} / ${esc(f.path)}</div>`).join('')||'尚未选择文件';if(filePicker.module==='code'){document.querySelectorAll('[data-code-repo-count]').forEach(el=>el.textContent='已选 '+chosen.filter(f=>f.repoKey===el.dataset.codeRepoCount).length+' 个文件');updateCodePreflight();}}
+function renderPickerTree(){const files=pickerFiles().filter(f=>f.path.toLowerCase().includes(filePicker.query.toLowerCase()));const tree=document.getElementById('scopeTree');tree.innerHTML=filePicker.repos.filter(r=>r.enabled&&files.some(f=>f.repoKey===r.key)).map(r=>{const list=files.filter(f=>f.repoKey===r.key);const dirs=[...new Set(list.map(f=>f.path.slice(0,f.path.lastIndexOf('/'))))];return `<h3 class="mt">${esc(r.name)}</h3>`+dirs.map(dir=>{const group=list.filter(f=>f.path.startsWith(dir+'/'));const kinds=new Set(group.map(f=>f.repositoryKind));const type=group.some(f=>f.showCodeType)?tag(kinds.size>1?'多种类型':codeRepositoryLabel([...kinds][0])):'';const n=group.filter(f=>filePicker.selected.has(f.key)).length;return `<details open><summary><label class="check" style="display:inline-flex"><input type="checkbox" data-scope-dir="${esc(r.key+'|'+dir)}" ${n===group.length?'checked':''} data-partial="${n>0&&n<group.length}">${esc(dir)}/ ${type}</label></summary>${group.map(f=>`<div class="scope-leaf"><input type="checkbox" aria-label="选择 ${esc(f.path)}" data-scope-file="${esc(f.key)}" ${filePicker.selected.has(f.key)?'checked':''}>${btn(esc(f.path.split('/').pop()),'preview-file',f.key,'link')}${f.showCodeType?tag(codeRepositoryLabel(f.repositoryKind)):''}${f.changed?tag('变更','orange'):''}</div>`).join('')}</details>`}).join('')}).join('')||'<p class="hint">请先启用仓库</p>';if(!files.length)tree.innerHTML+='<p class="hint mt">没有匹配文件</p>';tree.querySelectorAll('[data-partial="true"]').forEach(el=>el.indeterminate=true);const chosen=pickerFiles().filter(f=>filePicker.selected.has(f.key));document.getElementById('scopeCount').textContent='已选 '+chosen.length+' 个文件 / '+new Set(chosen.map(f=>f.repo)).size+' 个代码来源';document.getElementById('scopeSelected').innerHTML=chosen.map(f=>`<div>${esc(f.repo)} @ ${f.sha} / ${esc(f.path)}</div>`).join('')||'尚未选择文件';if(filePicker.module==='code'){document.querySelectorAll('[data-code-repo-count]').forEach(el=>el.textContent='已选 '+chosen.filter(f=>f.repoKey===el.dataset.codeRepoCount).length+' 个文件');updateCodePreflight();}}
 function previewFile(key){const f=pickerFiles().find(f=>f.key===key);if(!f)return;filePicker.preview=key;document.getElementById('scopePreview').innerHTML=`<p class="hint">${esc(f.repo)} @ ${f.sha}<br>${esc(f.path)}</p><pre class="code mt">${esc(f.body)}</pre>`;}
 const DEFAULT_RULES=[
 {id:'R-001',title:'本门店待核销订单允许核销',role:'门店员工',pre:'订单属于当前门店，状态为 PENDING_VERIFY',action:'扫描订单二维码并确认核销',expected:'订单状态变为 COMPLETED，生成核销记录',source:'扫码核销需求说明.md · §2.1',origin:'原文明确',status:'已确认',coverage:'完整覆盖'},
@@ -8146,8 +8161,8 @@ document.addEventListener('change',event=>{const id=event.target.dataset.codeImp
 // Code analysis targets and input review (prototype only).
 const CODE_TARGETS={BUG:'代码 Bug',REQUIREMENT_DEVIATION:'需求符合性',FRONTEND_BACKEND_MISMATCH:'前后端一致性'};
 let codeTargetFilter='ALL';
-function codeRepositoryKind(kind){return ({后端:'BACKEND',前端:'WEB',移动端:'FLUTTER',原型:'PROTOTYPE',其他:'OTHER'})[kind]||kind||'OTHER';}
-function codeRepositoryLabel(kind){return ({BACKEND:'后端',WEB:'前端',FLUTTER:'移动端',PROTOTYPE:'原型',OTHER:'其他'})[codeRepositoryKind(kind)]||'未分类';}
+function codeRepositoryKind(kind){return ({后端:'BACKEND',前端:'WEB',移动端:'FLUTTER',前后端:'FULLSTACK',原型:'PROTOTYPE',其他:'OTHER'})[kind]||kind||'OTHER';}
+function codeRepositoryLabel(kind){return ({BACKEND:'后端',WEB:'前端',FLUTTER:'移动端',FULLSTACK:'前后端',PROTOTYPE:'原型',OTHER:'其他'})[codeRepositoryKind(kind)]||'未分类';}
 function initCodePicker(){
  const p=P(),repos=[...(p.repos||[]).map(r=>({...r,source:'github'})),...(p.localCode||[]).map(r=>({...r,source:'local'}))];
  if(p.sample&&!repos.some(r=>r.source==='local'))repos.push({name:'本地后端 · 示例',kind:'BACKEND',source:'local',directory:'D:/示例代码/server',snapshot:'local-server-demo'},{name:'本地移动端 · 示例',kind:'FLUTTER',source:'local',directory:'D:/示例代码/app',snapshot:'local-app-demo'});
@@ -9231,13 +9246,113 @@ function localHistory(index){
  openModal('读取变化记录',`${note('全部为内置演示变化，不读取真实磁盘。发现时间不是文件实际修改时间；记录仅反映两次读取的差异，不是完整编辑或Git提交历史。')}<h3 class="mt">${esc(row.name)}</h3>${(row.history||[]).slice().reverse().map(record=>`<section class="panel mt"><div class="panel-head"><h3>${esc(record.time)} · ${esc(record.snapshot)}</h3>${tag(record.changes.length+' 项变化')}</div><div class="panel-pad">${record.changes.length?record.changes.map(change=>`<details class="mt"><summary>${esc(change.kind)} · ${esc(change.path)}</summary><div class="grid2 mt"><div><h3>上次读取</h3><pre class="code">${esc(change.before??'文件不存在')}</pre></div><div><h3>本次读取</h3><pre class="code">${esc(change.after??'文件不存在')}</pre></div></div></details>`).join(''):note('与上次读取内容一致，未发现变化。')}</div></section>`).join('')||empty('暂无读取变化记录','点击“读取最新内容（模拟）”查看演示差异。')}`,btn('关闭','close'),true);
 }
 function repoOptions(connectionId,current=''){const c=ghConnections().find(c=>c.id===connectionId);return '<option value="">请选择已授权仓库</option>'+(c?.selected||[]).map(name=>`<option value="${esc(name)}" ${name===current?'selected':''}>${esc(name)}</option>`).join('');}
+const REPO_CODE_TYPES={BACKEND:'后端',WEB:'网页前端',FLUTTER:'移动端／小程序',OTHER:'其他'};
+function repoCodeTypeRows(configured){
+ return Object.entries(REPO_CODE_TYPES).map(([kind,label])=>{
+  const paths=Object.keys(configured).filter(path=>configured[path]===kind);
+  return `<div class="row between mt"><strong>${label}</strong><span class="hint" style="flex:1;overflow-wrap:anywhere">${paths.map(esc).join(' · ')||'未配置目录'}</span><button type="button" class="small" aria-label="编辑${label}目录" data-repo-edit-type="${kind}">编辑目录</button></div>`;
+ }).join('');
+}
+function repoCodeTypesHTML(repo){
+ return `<section id="repoCodeTypes" class="evidence mt" ${repo.kind==='前后端'?'':'hidden'}><h3>代码类型</h3><p class="hint">按目录配置代码类型。父子目录都配置时，采用更具体的目录。可选目录为演示数据。</p><div id="repoCodeTypeRows">${repoCodeTypeRows(repo.directoryCodeTypes||{})}</div></section>`;
+}
+function openRepoCodePicker(codeType,trigger){
+ const context=modalContext;
+ let draft={...context.directoryCodeTypes};
+ const paths=[...new Set([...Object.keys(draft),...DEMO_FILES.flatMap(file=>{
+  const parts=file.path.split('/');
+  return parts.slice(0,-1).map((_,i)=>parts.slice(0,i+1).join('/'));
+ })])].sort();
+ const title='编辑'+REPO_CODE_TYPES[codeType]+'目录';
+ const dialog=document.createElement('dialog');
+ dialog.className='modal';
+ dialog.setAttribute('aria-label',title);
+ dialog.innerHTML=`<div class="modal-head"><h2>${title}</h2></div><div class="modal-body"><label class="field-label">搜索目录路径<input type="search" data-repo-picker-search></label><div class="between mt"><span class="hint" role="status" data-repo-picker-count></span><div class="row"><button type="button" data-repo-picker="all">全选</button><button type="button" class="ghost" data-repo-picker="clear">清空本类型</button></div></div><p class="hint mt">全选适用于当前搜索范围内未分配的目录。</p><p class="hint" data-repo-picker-limit hidden>最多配置 200 个目录，请缩小搜索范围后再全选。</p><div class="repo-picker-list mt" data-repo-picker-list></div></div><div class="modal-foot"><button type="button" data-repo-picker="cancel">取消</button><button type="button" class="primary" data-repo-picker="apply">完成选择</button></div>`;
+ const search=dialog.querySelector('[data-repo-picker-search]');
+ const list=dialog.querySelector('[data-repo-picker-list]');
+ let unassigned=[];
+ const expanded=new Set(),known=new Set(paths),children=new Map();
+ for(const path of paths){
+  const prefix=path.slice(0,Math.max(0,path.lastIndexOf('/')));
+  const parent=known.has(prefix)?prefix:'';
+  const siblings=children.get(parent)||[];
+  siblings.push(path);
+  children.set(parent,siblings);
+ }
+ function draw(){
+  const query=search.value.trim().toLowerCase();
+  const matches=paths.filter(path=>path.toLowerCase().includes(query));
+  const rows=[];
+  function appendRows(parent,depth){
+   for(const path of children.get(parent)||[]){
+    rows.push({path,name:parent?path.slice(parent.length+1):path,depth,expandable:children.has(path)});
+    if(expanded.has(path))appendRows(path,depth+1);
+   }
+  }
+  if(query)for(const path of matches)rows.push({path,name:path,depth:0,expandable:false});
+  else appendRows('',0);
+  unassigned=matches.filter(path=>!Object.hasOwn(draft,path));
+  const selected=Object.values(draft).filter(type=>type===codeType).length;
+  const exceedsLimit=Object.keys(draft).length+unassigned.length>200;
+  dialog.querySelector('[data-repo-picker-count]').textContent='已选 '+selected+' 个目录';
+  dialog.querySelector('[data-repo-picker-limit]').hidden=!exceedsLimit;
+  const all=dialog.querySelector('[data-repo-picker="all"]');
+  all.disabled=!unassigned.length||exceedsLimit;
+  all.textContent=query?'全选搜索结果':'全选';
+  dialog.querySelector('[data-repo-picker="clear"]').disabled=!selected;
+  list.innerHTML=rows.map(({path,name,depth,expandable})=>{
+   const current=draft[path],isOpen=expanded.has(path);
+   const toggle=expandable?`<button type="button" class="ghost small repo-picker-toggle" data-repo-picker-folder="${esc(path)}" aria-label="${isOpen?'折叠':'展开'} ${esc(path)}" aria-expanded="${isOpen}"><span aria-hidden="true">${isOpen?'▾':'▸'}</span></button>`:'<span aria-hidden="true"></span>';
+   const assigned=current&&current!==codeType?`<span class="hint">当前${REPO_CODE_TYPES[current]} · 勾选后移动</span>`:'';
+   return `<div class="repo-picker-row" style="padding-inline-start:min(${8+depth*16}px,32%)">${toggle}<label class="repo-picker-option"><input type="checkbox" aria-label="${esc(path)}" data-repo-picker-directory="${esc(path)}" ${current===codeType?'checked':''} ${!current&&Object.keys(draft).length>=200?'disabled':''}><span class="repo-picker-name" title="${esc(path)}"><span>${esc(name)}</span>${assigned}</span></label></div>`;
+  }).join('')||'<p class="hint">没有匹配目录。</p>';
+ }
+ function close(){dialog.close();dialog.remove();trigger.focus();}
+ dialog.addEventListener('cancel',event=>{event.preventDefault();event.stopPropagation();close();});
+ dialog.addEventListener('click',event=>{
+  const path=event.target.closest('[data-repo-picker-folder]')?.dataset.repoPickerFolder;
+  if(path){
+   if(expanded.has(path))expanded.delete(path);else expanded.add(path);
+   draw();
+   [...list.querySelectorAll('[data-repo-picker-folder]')].find(button=>button.dataset.repoPickerFolder===path)?.focus();
+   return;
+  }
+  const action=event.target.closest('[data-repo-picker]')?.dataset.repoPicker;
+  if(action==='cancel')close();
+  if(action==='apply'){
+   context.directoryCodeTypes=draft;
+   document.getElementById('repoCodeTypeRows').innerHTML=repoCodeTypeRows(draft);
+   close();
+   document.querySelector('#repoCodeTypeRows [data-repo-edit-type="'+codeType+'"]')?.focus();
+  }
+  if(action==='all'){
+   draft={...draft,...Object.fromEntries(unassigned.map(path=>[path,codeType]))};
+   draw();
+  }
+  if(action==='clear'){
+   draft=Object.fromEntries(Object.entries(draft).filter(([,type])=>type!==codeType));
+   draw();
+  }
+ });
+ dialog.addEventListener('change',event=>{
+  const path=event.target.dataset.repoPickerDirectory;
+  if(!path)return;
+  if(event.target.checked)draft={...draft,[path]:codeType};
+  else delete draft[path];
+  draw();
+  [...list.querySelectorAll('[data-repo-picker-directory]')].find(input=>input.dataset.repoPickerDirectory===path)?.focus();
+ });
+ search.addEventListener('input',draw);
+ document.body.append(dialog);
+ draw();dialog.showModal();search.focus();
+}
 function repoModal(i=null){
- const r=i!==null?P().repos[i]:{name:'',kind:'后端',branch:'main',commit:''};const connections=ghConnections();const connectionId=connections.some(c=>c.id===r.connectionId)?r.connectionId:'';modalContext={type:'repo',index:i,projectId:P().id};
+ const r=i!==null?P().repos[i]:{name:'',kind:'后端',branch:'main',commit:''};const connections=ghConnections();const connectionId=connections.some(c=>c.id===r.connectionId)?r.connectionId:'';modalContext={type:'repo',index:i,projectId:P().id,directoryCodeTypes:{...r.directoryCodeTypes}};
  openModal(i===null?'关联 GitHub 仓库':'编辑仓库',`<p class="hint mb">当前项目：${esc(P().name)}。从自己的 GitHub 连接中选择，不手填任意仓库地址。</p>${!connections.length?note('尚无个人连接。请先在平台设置 → GitHub 连接中完成模拟测试、勾选仓库并保存。'):''}<form id="repoForm"><div class="form-grid">
  ${label('GitHub 连接',`<select name="connectionId" required onchange="document.getElementById('projectRepoSelect').innerHTML=repoOptions(this.value);document.getElementById('projectRepoUrl').value=''"><option value="">请选择自己的连接</option>${connections.map(c=>`<option value="${esc(c.id)}" ${connectionId===c.id?'selected':''}>${esc(c.name)} · ${esc(c.githubLogin||'demo-user')}</option>`).join('')}</select>`,'span2')}
  ${label('仓库',`<select id="projectRepoSelect" name="name" required onchange="document.getElementById('projectRepoUrl').value=this.value?'https://github.com/'+this.value:''">${repoOptions(connectionId,r.name)}</select>`,'span2')}
  ${label('仓库地址',`<input id="projectRepoUrl" readonly value="${esc(connectionId?'https://github.com/'+r.name:'')}" placeholder="选择仓库后自动显示地址">`,'span2')}
- ${label('仓库类型',select('kind',['后端','前端','移动端','原型','其他'],r.kind))}${label('默认分支',inp('branch',r.branch,'main','text',true))}</div><p class="hint mt">分支仅为演示登记，未读取真实分支。只保存当前项目的仓库关联，不把连接凭据授权给其他成员；不同项目独立配置，允许关联同一个仓库。</p></form>`,btn('取消','close')+btn('保存仓库','save-repo','','primary'));
+ ${label('仓库类型',select('kind',['后端','前端','移动端','前后端','原型','其他'],r.kind))}${label('默认分支',inp('branch',r.branch,'main','text',true))}</div>${repoCodeTypesHTML(r)}<p class="hint mt">分支仅为演示登记，未读取真实分支。只保存当前项目的仓库关联，不把连接凭据授权给其他成员；不同项目独立配置，允许关联同一个仓库。</p></form>`,btn('取消','close')+btn('保存仓库','save-repo','','primary'));
 }
 function memberModal(i=null){const m=i!==null?P().members[i]:{name:'',role:'项目成员',duty:'测试'};modalContext={type:'member',index:i};openModal(i===null?'添加项目成员':'调整成员权限',`<form id="memberForm"><div class="form-grid">${label('成员姓名',inp('name',m.name,'','text',true),'span2')}${label('项目角色',select('role',['项目负责人','项目成员'],m.role))}${label('岗位职责',select('duty',['产品','开发','测试'],m.duty))}</div><p class="hint mt">原型仅更新成员列表，不发送邀请或通知。</p></form>`,btn('取消','close')+btn('保存成员','save-member','','primary'));}
 function download(name,data,type='text/plain;charset=utf-8'){const u=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
@@ -9375,7 +9490,7 @@ case'save-issue':{const d=formData('issueForm');if(!d)return;const i=codeIssue(m
 case'remove-repo':{if(!manage())return;const r=P().repos[+id];if(!r)return;modalContext={type:'remove-repo',index:+id,projectId:P().id,name:r.name};openModal('删除项目仓库关联',`<p>确认从“${esc(P().name)}”移除仓库“${esc(r.name)}”？不会删除远端仓库、个人连接或其他项目关联。</p><p class="hint mt">被资料来源引用时会阻止删除。演示操作仅变更当前项目配置。</p>`,btn('取消','close')+btn('确认移除关联','remove-repo-confirm',id,'danger'));break;}
 case'remove-repo-confirm':{if(!manage()||modalContext?.type!=='remove-repo'||modalContext.projectId!==P().id||modalContext.index!==+id)return;const r=P().repos[+id];if(!r||r.name!==modalContext.name)return error('仓库关联已变化，请重新打开');if((P().docs||[]).some(d=>d.materialKind==='prototype'&&d.type==='GITHUB'&&d.repo===r.name))return error('该仓库仍被资料来源引用，不能删除');P().repos.splice(+id,1);save();closeModal();render();toast('项目仓库关联已移除，远端仓库未修改');break;}
 case'add-repo':if(manage())repoModal();break;case'edit-repo':if(manage())repoModal(+id);break;
-case'save-repo':{if(!manage())return;const d=formData('repoForm');if(!d)return;if(P().id!==modalContext.projectId)return error('当前项目已切换，请重新打开仓库配置');const c=ghConnections().find(c=>c.id===d.connectionId);if(!c||!c.selected.includes(d.name))return error('请选择本人连接中已授权的仓库');if(P().repos.some((r,i)=>r.name===d.name&&i!==modalContext.index))return error('当前项目已关联此仓库');const r={...d,url:'https://github.com/'+d.name,commit:'待同步'};if(modalContext.index===null)P().repos.push(r);else Object.assign(P().repos[modalContext.index],r);save();closeModal();render();toast('当前项目仓库关联已保存（演示），未访问 GitHub');break;}
+case'save-repo':{if(!manage())return;const d=formData('repoForm');if(!d)return;if(P().id!==modalContext.projectId)return error('当前项目已切换，请重新打开仓库配置');const c=ghConnections().find(c=>c.id===d.connectionId);if(!c||!c.selected.includes(d.name))return error('请选择本人连接中已授权的仓库');if(P().repos.some((r,i)=>r.name===d.name&&i!==modalContext.index))return error('当前项目已关联此仓库');const savedRepo=P().repos[modalContext.index];const directoryCodeTypes=d.kind==='前后端'?modalContext.directoryCodeTypes:savedRepo?.name===d.name?savedRepo.directoryCodeTypes||{}:{};const r={...d,directoryCodeTypes,url:'https://github.com/'+d.name,commit:'待同步'};if(modalContext.index===null)P().repos.push(r);else Object.assign(P().repos[modalContext.index],r);save();closeModal();render();toast('当前项目仓库关联已保存（演示），未访问 GitHub');break;}
 case'add-member':if(manage())memberModal();break;case'edit-member':if(manage())memberModal(+id);break;
 case'save-member':{if(!manage())return;const d=formData('memberForm');if(!d)return;if(modalContext.index===null)P().members.push(d);else P().members[modalContext.index]=d;save();closeModal();render();toast('成员配置已更新，未发送邀请');break;}
 case'project-delete':openProjectDeletion();break;case'project-delete-confirm':confirmProjectDeletion(id);break;
@@ -9427,6 +9542,19 @@ document.getElementById('dialog').addEventListener('cancel',e=>{if(modalContext?
 window.addEventListener('hashchange',()=>{if(skDraft){skDraft.next=location.hash.slice(1).split('?')[0]||'overview';if(!skCloseGuard()){history.replaceState(null,'','#'+page);return;}closeModal();}page=location.hash.slice(1).split('?')[0]||'overview';ovRestoreTarget();render();enterPrototypePage();});
 // Interrupted mock jobs should not appear to continue after the browser closes.
 for(const p of S.projects)for(const t of p.tasks)if(t.status==='分析中'){t.status='已取消';t.result='页面已关闭，模拟分析中止'}
+document.addEventListener('change',event=>{
+ const input=event.target;
+ if(input.matches('#repoForm [name=kind]'))document.getElementById('repoCodeTypes').hidden=input.value!=='前后端';
+ if(input.matches('#repoForm #projectRepoSelect,#repoForm [name=connectionId]')){
+  const saved=P().repos[modalContext.index];
+  modalContext.directoryCodeTypes=input.id==='projectRepoSelect'&&input.value===saved?.name?{...saved.directoryCodeTypes}:{};
+  document.getElementById('repoCodeTypeRows').innerHTML=repoCodeTypeRows(modalContext.directoryCodeTypes);
+ }
+});
+document.addEventListener('click',event=>{
+ const trigger=event.target.closest('#repoForm [data-repo-edit-type]');
+ if(trigger)openRepoCodePicker(trigger.dataset.repoEditType,trigger);
+});
 document.addEventListener('input',e=>{if(e.target.id==='scopeSearch'){filePicker.query=e.target.value;renderPickerTree();}});
 document.addEventListener('click',e=>{const tab=e.target.closest('[data-code-material-tab]');if(!tab)return;const root=tab.closest('.code-material-picker');root.querySelectorAll('[data-code-material-tab]').forEach(x=>x.classList.toggle('selected',x===tab));root.querySelector('#codeMaterialRequirements').hidden=tab.dataset.codeMaterialTab!=='requirements';root.querySelector('#codeMaterialPrototype').hidden=tab.dataset.codeMaterialTab!=='prototype';});
 document.addEventListener('change',event=>{if(event.target.closest('#taskForm')&&modalContext?.module==='code')updateCodePreflight();});

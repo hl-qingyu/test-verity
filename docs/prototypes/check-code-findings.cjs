@@ -125,6 +125,16 @@ assert.ok(pickerFiles().filter(f=>f.repo==='web'||f.repo==='app').every(f=>f.kin
 materialInputs=[input('req')];updateCodePreflight();assert.equal(nodes.codeCreateSubmit.disabled,true);
 assert.match(nodes.codePreflight.innerHTML,/缺少前端或移动端文件/);
 assert.match(nodes.codePreflight.innerHTML,/role="alert"/);
+const mixed={name:'combined',kind:'FULLSTACK',directoryCodeTypes:{src:'BACKEND','src/test':'OTHER',lib:'FLUTTER'}};
+assert.equal(codeTypeForFile(mixed,'src/main/java/Order.java'),'BACKEND');
+assert.equal(codeTypeForFile(mixed,'src/test/java/Order.java'),'OTHER');
+assert.equal(codeTypeForFile(mixed,'src-copy/Order.java'),'OTHER');
+assert.equal(codeTypeForFile({...mixed,kind:'BACKEND'},'lib/pages/order.dart'),'BACKEND');
+assert.equal(codeTypeForFile({...mixed,directoryCodeTypes:{}},'lib/pages/order.dart'),'OTHER');
+assert.equal(codePreflight(targets,[
+  {repositoryKind:codeTypeForFile(mixed,'src/main/java/Order.java')},
+  {repositoryKind:codeTypeForFile(mixed,'lib/pages/order.dart')},
+],[{}])[2].ready,true);
 const selectedBefore=[...filePicker.selected];targetInputs[1].checked=false;updateCodePreflight();
 assert.deepEqual([...filePicker.selected],selectedBefore);assert.equal(codeFormSelection().selectedMaterials[0].id,'req');
 assert.match(nodes.codeMaterialHint.textContent,/可选补充依据/);

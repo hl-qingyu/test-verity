@@ -17,6 +17,7 @@ from app.modules.change_analysis import artifacts, contract
 from app.modules.code_analysis import sources as code_sources
 from app.modules.documents import service as documents
 from app.modules.github.service import saved_token
+from app.modules.projects.code_types import single_code_type
 from app.modules.prototypes import directories
 from app.modules.prototypes import service as prototypes
 from app.modules.prototypes.schemas import GitScope
@@ -200,7 +201,7 @@ def recheck(project_id, metadata, actor, db, *, shared_snapshot=False):
                     or p["after_local"]
                     and any(f["content"].strip() for f in p["after_local"]["files"])
                 ):
-                    roles.add(row.kind)
+                    roles.add(single_code_type(row.kind))
         for src in raw["sources"]:
             row, _ = code_sources.source_authorization(
                 project_id, src, actor, db, shared_snapshot=shared_snapshot
@@ -208,7 +209,7 @@ def recheck(project_id, metadata, actor, db, *, shared_snapshot=False):
             if src["files"] and (
                 src["kind"] == "GITHUB" or any(f.get("content", "").strip() for f in src["files"])
             ):
-                roles.add(row.kind)
+                roles.add(single_code_type(row.kind))
         contract.require(
             "BACKEND" in roles and bool(roles & {"WEB", "FLUTTER"}), "change_both_sides_required"
         )
@@ -447,7 +448,7 @@ def code_snapshot(project_id, pair, side, ref, actor, db, *, shared_snapshot=Fal
     row, connection = code_sources.source_authorization(
         project_id, selection(pair, side), actor, db, shared_snapshot=shared_snapshot
     )
-    role, name = row.kind, row.full_name if connection else row.name
+    role, name = single_code_type(row.kind), row.full_name if connection else row.name
     paths = pair["paths"]
     contract.require(paths and len(paths) == len(set(paths)))
     contract.require(all(contract.safe_path(p) for p in paths), "code_path_excluded")

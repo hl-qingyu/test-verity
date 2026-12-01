@@ -30,6 +30,7 @@ from app.modules.change_analysis import (
 )
 from app.modules.code_analysis import sources as code_sources
 from app.modules.documents import service as documents
+from app.modules.projects.code_types import single_code_type
 from app.modules.projects.record_deletion import require_visible
 
 ACTIVE = ("QUEUED", "RUNNING")
@@ -525,7 +526,9 @@ async def import_report(project_id, chunks, actor, db):
             contract.require(kind in {"LOCAL", "GITHUB"}, "change_bindings_required")
             b["kind"] = kind
             row, _ = code_sources.source_authorization(project_id, b, actor, db)
-            contract.require(row.kind == s.repository_kind, "change_binding_mismatch")
+            contract.require(
+                single_code_type(row.kind) == s.repository_kind, "change_binding_mismatch"
+            )
         else:
             contract.require(b["document_id"] and not b["source_id"], "change_bindings_required")
             row = sources.document(project_id, b["document_id"], actor, db)

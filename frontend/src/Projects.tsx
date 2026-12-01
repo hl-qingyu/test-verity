@@ -11,6 +11,8 @@ import { apiRequest } from './api/http';
 import { requestError } from './projectApi';
 import type { GitHubConnection } from './githubApi';
 import { LocalCode } from './LocalCode';
+import { parseDirectoryCodeTypes, RepositoryCodeTypes } from './RepositoryCodeTypes';
+import type { DirectoryCodeTypes } from './RepositoryCodeTypes';
 
 export type Project = {
   id: number;
@@ -31,12 +33,14 @@ type Repository = {
   default_branch: string;
   version: number;
   has_personal_authorization: boolean;
+  directory_code_types: DirectoryCodeTypes;
 };
 type Member = { id: number; name: string; role: string; status: string };
 const kinds = [
   ['BACKEND', '后端'],
   ['WEB', '前端'],
   ['FLUTTER', '移动端'],
+  ['FULLSTACK', '前后端'],
   ['PROTOTYPE', '原型'],
   ['OTHER', '其他'],
 ];
@@ -730,7 +734,12 @@ function ProjectRepositories({
       apiRequest<GitHubConnection[]>('/api/github/connections', { signal: controller.signal }),
     ])
       .then(([r, c]) => {
-        setRepos(r);
+        setRepos(
+          r.map((row) => ({
+            ...row,
+            directory_code_types: parseDirectoryCodeTypes(row.directory_code_types),
+          })),
+        );
         setConnections(c);
       })
       .catch((e) => {
@@ -864,6 +873,9 @@ function ProjectRepositories({
 function RepositoryDialog({
   repository,
   project,
+  const [directoryCodeTypes, setDirectoryCodeTypes] = useState<DirectoryCodeTypes>(
+    repository?.directory_code_types ?? {},
+  );
   connections,
   onClose,
   onSaved,
@@ -897,8 +909,9 @@ function RepositoryDialog({
       className="account-dialog"
       aria-labelledby="repo-title"
       onCancel={(e) => {
+                directory_code_types: kind === 'FULLSTACK' ? directoryCodeTypes : undefined,
         e.preventDefault();
-        if (!busy) onClose();
+        if (e.target === e.currentTarget && !busy) onClose();
       }}
     >
       <Form
@@ -948,6 +961,9 @@ function RepositoryDialog({
                 setConnectionId(Number(e));
                 setGithubId(0);
                 setBranch('');
+                setDirectoryCodeTypes(
+                  id === repository?.github_id ? (repository?.directory_code_types ?? {}) : {},
+                );
               }}
             >
               <option value="">请选择自己的连接</option>
@@ -987,6 +1003,19 @@ function RepositoryDialog({
           <div className="account-form-grid">
             <label className="form-field">
               仓库类型
+          {kind === 'FULLSTACK' && (
+            <RepositoryCodeTypes
+              key={`${connectionId}:${githubId}:${branch}`}
+              projectId={project.id}
+              connectionId={connectionId}
+              githubId={githubId}
+              branch={branch}
+              value={directoryCodeTypes}
+              onChange={setDirectoryCodeTypes}
+              disabled={busy}
+              onSessionEnd={onSessionEnd}
+            />
+          )}
               <Select value={kind} disabled={busy} onChange={(e) => setKind(e)}>
                 {kinds.map(([v, label]) => (
                   <option value={v} key={v}>

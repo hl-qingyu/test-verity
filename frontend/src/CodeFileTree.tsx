@@ -5,12 +5,14 @@ export function CodeFileTree({
   selected,
   onChange,
   onPreview,
+  pathTypes,
   disabled = false,
 }: {
   paths: string[];
   selected: string[];
   onChange: (paths: string[]) => void;
   onPreview?: (path: string) => void;
+  pathTypes?: ReadonlyMap<string, string>;
   disabled?: boolean;
 }) {
   const pageSize = 200;
@@ -31,6 +33,7 @@ export function CodeFileTree({
     for (const file of visible) {
       const parts = file.split('/');
       const isSelected = selectedSet.has(file);
+      const type = pathTypes?.get(file);
       let node = root;
       let prefix = '';
       for (const [index, name] of parts.entries()) {
@@ -47,13 +50,15 @@ export function CodeFileTree({
           node.children.set(name, child);
         }
         child.fileCount++;
+        if (type && child.codeType !== '多种类型')
+          child.codeType = child.codeType && child.codeType !== type ? '多种类型' : type;
         if (isSelected) child.selectedCount++;
         if (index === parts.length - 1) child.filePath = file;
         node = child;
       }
     }
     return [...root.children.values()];
-  }, [visible, selectedSet]);
+  }, [visible, selectedSet, pathTypes]);
   function toggle(group: string[], checked: boolean) {
     const next = new Set(selected);
     for (const path of group) {
@@ -127,6 +132,7 @@ type FileTreeNode = {
   children: Map<string, FileTreeNode>;
   fileCount: number;
   selectedCount: number;
+  codeType?: string;
 };
 
 function CodeTreeNodes({
@@ -175,6 +181,7 @@ function CodeTreeNodes({
             ) : (
               <span title={node.path}>{node.name}</span>
             )}
+            {node.codeType && <span className="code-type-label">{node.codeType}</span>}
           </label>
         ) : (
           <CodeTreeDirectory
@@ -244,6 +251,7 @@ function CodeTreeDirectory({
           <span className="hint">
             {node.selectedCount}/{node.fileCount}
           </span>
+          {node.codeType && <span className="code-type-label">{node.codeType}</span>}
         </label>
       </summary>
       {open && (

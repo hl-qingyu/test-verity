@@ -421,7 +421,7 @@ class ProjectRepository(Base):
     __table_args__ = (
         UniqueConstraint("project_id", "github_id", name="uq_project_repository"),
         CheckConstraint(
-            "kind IN ('BACKEND', 'FLUTTER', 'WEB', 'PROTOTYPE', 'OTHER')",
+            "kind IN ('BACKEND', 'FLUTTER', 'WEB', 'FULLSTACK', 'PROTOTYPE', 'OTHER')",
             name="ck_project_repo_kind",
         ),
         {"comment": "项目关联的GitHub仓库元数据，不共享个人访问凭据"},
@@ -433,7 +433,13 @@ class ProjectRepository(Base):
     github_id: Mapped[int] = mapped_column(BigInteger, comment="GitHub仓库的远端唯一ID")
     full_name: Mapped[str] = mapped_column(Text, comment="GitHub仓库完整名称，格式为所属方/仓库名")
     kind: Mapped[str] = mapped_column(
-        Text, comment="代码类型：BACKEND后端、FLUTTER应用、WEB前端、PROTOTYPE原型、OTHER其他"
+        Text,
+        comment="仓库类型：BACKEND后端、FLUTTER移动端、WEB前端、FULLSTACK前后端、PROTOTYPE原型、OTHER其他",
+    )
+    directory_code_types: Mapped[dict[str, str]] = mapped_column(
+        JSONB,
+        server_default="{}",
+        comment="前后端仓库的相对目录代码类型映射，BACKEND后端、WEB网页、FLUTTER移动端或小程序、OTHER其他，空对象表示没有目录配置",
     )
     default_branch: Mapped[str] = mapped_column(Text, comment="默认分析分支名称")
     version: Mapped[int] = mapped_column(

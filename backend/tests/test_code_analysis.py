@@ -43,6 +43,67 @@ def sample(prefix=""):
 
 
 class CodeContractTests(unittest.TestCase):
+    def test_github_directory_types_use_only_selected_paths_and_one_commit(self):
+        commit = "a" * 40
+        paths = [
+            "server/api.java",
+            "front/admin/api.ts",
+            "front/mini/api.ts",
+            "server-old/api.java",
+        ]
+        repo = ProjectRepository(
+            github_id=7,
+            full_name="example/combined",
+            kind="FULLSTACK",
+            directory_code_types={"server": "BACKEND", "front": "WEB", "front/mini": "FLUTTER"},
+        )
+        selection = {
+            "kind": "GITHUB",
+            "source_id": 1,
+            "source_version": 1,
+            "commit": commit,
+            "files": [{"path": path} for path in paths],
+        }
+        payload = {
+            "targets": ["FRONTEND_BACKEND_MISMATCH"],
+            "sources": [selection],
+            "materials": [],
+            "focus": "",
+        }
+        scope = {
+            "full_name": repo.full_name,
+            "files": [{"path": path, "sha": "b" * 40, "size": 12} for path in paths],
+        }
+        with (
+            patch.object(sources, "source_authorization", return_value=(repo, Mock(version=1))),
+            patch.object(sources, "saved_token", return_value="test-token"),
+            patch.object(github, "code_scope", return_value=scope) as tree,
+            patch.object(github, "prototype_content", return_value=b"const x = 1;"),
+        ):
+            data, _, _ = sources.prepare(
+                1, "combined", payload, object(), Mock(), use_directory_types=True
+            )
+            tree.assert_called_once_with("test-token", 7, commit)
+            self.assertEqual(
+                [
+                    (source["repository_kind"], source["files"][0]["path"], source["commit"])
+                    for source in data["sources"]
+                ],
+                list(zip(["BACKEND", "WEB", "FLUTTER", "OTHER"], paths, [commit] * 4, strict=True)),
+            )
+            with self.assertRaisesRegex(AppError, "code_both_sides_required"):
+                sources.validate_selections(1, payload, object(), Mock())
+            repo.kind = "BACKEND"
+            with self.assertRaisesRegex(AppError, "code_both_sides_required"):
+                sources.validate_selections(1, payload, object(), Mock(), use_directory_types=True)
+            self.assertEqual(
+                set(sources.selected_code_types(selection, repo, True).values()), {"BACKEND"}
+            )
+            repo.kind = "FULLSTACK"
+            selection["files"] = [{"path": paths[0]}, {"path": paths[-1]}]
+            with self.assertRaisesRegex(AppError, "code_both_sides_required"):
+                sources.validate_selections(1, payload, object(), Mock(), use_directory_types=True)
+
     def test_v3_candidate_normalizes_chain_text_without_mutating_original(self):
         data, legacy = sample()
         data["contract_version"] = 3

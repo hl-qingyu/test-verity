@@ -86,6 +86,7 @@ def execute(task_id, session_factory):
                     actor,
                     db,
                     shared_snapshot=metadata.get("shared_snapshot", False),
+                    use_directory_types=metadata.get("use_directory_types", False),
                 )
                 metadata["bindings"] = bindings
         parsed = service.parse(contract.AnalysisInput, input_data)

@@ -12,8 +12,14 @@ import { changeDetail, changeError, changeTargets } from './changeAnalysisApi';
 import { ChangeContext } from './ChangeContext';
 import { ChangePrototypeSources } from './ChangePrototype';
 import { GitVersionPicker } from './GitVersionPicker';
-import { codeError, codeKinds, codeRequest, parseCodeScope } from './codeAnalysisApi';
-import type { CodeOptions, CodeKind } from './codeAnalysisApi';
+import {
+  codeError,
+  codeRequest,
+  parseCodeScope,
+  repositoryKinds,
+  singleCodeType,
+} from './codeAnalysisApi';
+import type { CodeOptions, RepositoryKind } from './codeAnalysisApi';
 import { bindingKey, localError } from './localCodeApi';
 import { loadSnapshot, readHistory, snapshotName } from './localCodeStore';
 import type { Snapshot, SnapshotSummary } from './localCodeStore';
@@ -23,7 +29,7 @@ import type { ChangeMode, ChangePair, PageChangeRecord } from './changeAnalysisP
 type Repo = {
   id: number;
   name: string;
-  kind: CodeKind;
+  kind: RepositoryKind;
   version: number;
   default_branch?: string;
   client_id?: string;
@@ -86,7 +92,7 @@ function CodeComparison({
                 ? 'GitHub · 双固定提交'
                 : '本地 · 双读取快照（范围变化不等于文件增删）',
             scope: paths,
-            kind: repo.kind,
+            kind: singleCodeType(repo.kind),
             targetFiles: paths.filter((p) => fixed.target.includes(p)).length,
             selection: {
               kind: source === 'GITHUB' ? 'GITHUB_CODE' : 'LOCAL_CODE',
@@ -204,7 +210,7 @@ function CodeComparison({
         />
         <strong>{repo.name}</strong>
         <span className="hint">
-          {codeKinds[repo.kind]} · 已选{selected.length}个文件
+          {repositoryKinds[repo.kind]} · 已选{selected.length}个文件
         </span>
       </label>
       {enabled && (

@@ -157,6 +157,68 @@ test('multi-target preflight hard-blocks missing code sides and accepts Web/mobi
   assert.equal(api.codePreflight(['BUG', 'REQUIREMENT_DEVIATION'], [backend], 0).blocking, '');
 });
 
+test('a full-stack GitHub repository is ready only when selected paths cover both sides', () => {
+  const paths = ['server/api.py', 'client/request.ts', 'unmapped/readme.md'];
+  const scope = api.parseCodeScope({
+    commit: 'a'.repeat(40),
+    full_name: 'example/combined',
+    repository_kind: 'FULLSTACK',
+    source_version: 1,
+    unmatched_code_directories: ['old/client'],
+    files: paths.map((path, index) => ({
+      path,
+      sha: 'b'.repeat(40),
+      size: 1,
+      code_kind: ['BACKEND', 'FLUTTER', null][index],
+    })),
+  });
+  const fileKinds = new Map(scope.files.map((file) => [file.path, file.code_kind]));
+  function renderSelection(chosen) {
+    const selected = {
+      1: {
+        selection: { source_id: 1, kind: 'GITHUB', files: chosen.map((path) => ({ path })) },
+        name: 'example/combined',
+        repositoryKind: api.singleCodeType(scope.repository_kind),
+        fileKinds,
+      },
+    };
+    const states = [
+      '',
+      '',
+      'GITHUB',
+      ['FRONTEND_BACKEND_MISMATCH'],
+      selected,
+      [],
+      'REQUIREMENT',
+      false,
+      '',
+    ];
+    const { NewCodeAnalysis } = load(source('CodeAnalysisNew.tsx'), {
+      react: {
+        ...React,
+        useEffect() {},
+        useRef: (value) => ({ current: value }),
+        useState: () => [states.shift(), () => {}],
+      },
+    });
+    return NewCodeAnalysis({
+      projectId: 1,
+      user: { id: 2 },
+      options: { repositories: [], local_sources: [], materials: [], ai: { error_code: '' } },
+      onClose() {},
+      onCreated() {},
+      onSessionEnd() {},
+    });
+  }
+  const incomplete = renderSelection([paths[0], paths[2]]);
+  assert.match(renderToStaticMarkup(incomplete), /缺少前端或移动端文件/);
+  assert.match(renderToStaticMarkup(incomplete), /未匹配代码类型的文件/);
+  assert.equal(incomplete.props.footer.props.children[1].props.disabled, true);
+  const complete = renderSelection(paths);
+  assert.match(renderToStaticMarkup(complete), /移动端／小程序 1 个文件/);
+  assert.equal(complete.props.footer.props.children[1].props.disabled, false);
+});
+
 test('v2 API parsing preserves goal views and rejects old/malformed structures', () => {
   assert.equal(record.report.findings.length, 2);
   assert.equal(record.report.findings[1].target_views.length, 2);

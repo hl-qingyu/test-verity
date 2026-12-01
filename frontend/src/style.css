@@ -4366,3 +4366,118 @@ a {
   margin-block: 0;
   min-height: 40px;
 }
+.repository-code-type-row {
+  display: grid;
+  grid-template-columns: minmax(84px, auto) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.repository-code-type-paths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.repository-directory-content {
+  display: grid;
+  gap: 12px;
+}
+
+.repository-directory-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  gap: 6px;
+  padding-block: 6px 10px;
+  background: var(--white);
+  border-bottom: 1px solid var(--line);
+}
+
+.repository-directory-actions,
+.repository-directory-actions .row {
+  flex-wrap: wrap;
+}
+
+.repository-directory-options {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.repository-directory-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding-inline-end: 10px;
+}
+
+.repository-directory-row + .repository-directory-row {
+  border-top: 1px solid var(--line-subtle);
+}
+
+.repository-directory-row:has(input:checked),
+.repository-directory-row:hover {
+  background: var(--surface-hover);
+}
+
+.repository-directory-row .repository-directory-toggle {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
+.repository-directory-toggle .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.repository-directory-row .repository-code-type-option {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 40px;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.repository-code-type-option > input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.repository-directory-name {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.repository-code-type-paths code {
+  padding: 2px 5px;
+  background: var(--surface-hover);
+  border-radius: 5px;
+  max-width: 100%;
+}
+
+@media (max-width: 440px) {
+  .repository-code-type-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .repository-code-type-paths {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

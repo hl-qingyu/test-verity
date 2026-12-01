@@ -670,3 +670,18 @@
   background: #faeeeb;
   color: #8c3b33;
 }
+.code-type-label {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--surface-hover);
+  color: var(--accent-hover);
+  font-size: 11px;
+}
+
+.code-tree-directory .check-label,
+.code-tree-file,
+.code-directory-notice {
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}

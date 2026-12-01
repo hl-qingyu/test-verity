@@ -19,6 +19,7 @@ from app.integrations import github
 from app.modules.code_analysis import contract
 from app.modules.documents import service as documents
 from app.modules.github.service import own_connection, saved_token
+from app.modules.projects.code_types import configured_code_type, single_code_type
 from app.modules.prototypes import directories
 from app.modules.prototypes import service as prototypes
 from app.modules.requirements import analysis_materials
@@ -145,17 +146,31 @@ def material_authorization(project_id, selection, actor, db):
     return row
 
 
-def validate_selections(project_id, payload, actor, db, *, shared_snapshot=False):
+def selected_code_types(selection, row, use_directory_types):
+    if use_directory_types and selection["kind"] == "GITHUB" and row.kind == "FULLSTACK":
+        return {
+            file["path"]: configured_code_type(file["path"], row.directory_code_types) or "OTHER"
+            for file in selection["files"]
+        }
+    return dict.fromkeys((file["path"] for file in selection["files"]), single_code_type(row.kind))
+
+
+def validate_selections(
+    project_id, payload, actor, db, *, shared_snapshot=False, use_directory_types=False
+):
     selections = payload["sources"]
     contract.unique(payload["targets"])
     contract.require(len({s["kind"] for s in selections}) == 1)
     contract.unique([(s["kind"], s["source_id"]) for s in selections])
     roles = set()
+    group_count = 0
     for selection in selections:
         row, _ = source_authorization(
             project_id, selection, actor, db, shared_snapshot=shared_snapshot
         )
-        roles.add(row.kind)
+        source_roles = set(selected_code_types(selection, row, use_directory_types).values())
+        roles.update(source_roles)
+        group_count += len(source_roles)
         contract.unique([f["path"] for f in selection["files"]])
         for file in selection["files"]:
             contract.require(contract.safe_path(file["path"]), "code_path_excluded")
@@ -176,6 +191,7 @@ def validate_selections(project_id, payload, actor, db, *, shared_snapshot=False
                     and all(c in "0123456789abcdef" for c in selection["commit"]),
                     "code_ref_invalid",
                 )
+    contract.require(group_count <= 100, "code_source_groups_limit")
     if "FRONTEND_BACKEND_MISMATCH" in payload["targets"]:
         contract.require(
             "BACKEND" in roles and bool(roles & {"WEB", "FLUTTER"}), "code_both_sides_required"
@@ -187,8 +203,25 @@ def validate_selections(project_id, payload, actor, db, *, shared_snapshot=False
         raise AppError(422, "code_material_required")
 
 
-def prepare(project_id, request_id, payload, actor, db, *, shared_snapshot=False, input_limit=None):
-    validate_selections(project_id, payload, actor, db, shared_snapshot=shared_snapshot)
+def prepare(
+    project_id,
+    request_id,
+    payload,
+    actor,
+    db,
+    *,
+    shared_snapshot=False,
+    input_limit=None,
+    use_directory_types=False,
+):
+    validate_selections(
+        project_id,
+        payload,
+        actor,
+        db,
+        shared_snapshot=shared_snapshot,
+        use_directory_types=use_directory_types,
+    )
     result = {
         "contract_version": 2,
         "analysis_type": "CODE_REVIEW",
@@ -201,11 +234,12 @@ def prepare(project_id, request_id, payload, actor, db, *, shared_snapshot=False
         "input_limitations": [],
     }
     binaries, bindings = [], []
-    for number, selection in enumerate(payload["sources"], 1):
+    for selection in payload["sources"]:
         row, connection = source_authorization(
             project_id, selection, actor, db, shared_snapshot=shared_snapshot
         )
-        kind, name = row.kind, row.name if selection["kind"] == "LOCAL" else row.full_name
+        name = row.name if selection["kind"] == "LOCAL" else row.full_name
+        selected_types = selected_code_types(selection, row, use_directory_types)
         texts = []
         if connection:
             connection_version, token, github_id = (
@@ -235,32 +269,34 @@ def prepare(project_id, request_id, payload, actor, db, *, shared_snapshot=False
         else:
             texts = [(file["path"], file["content"]) for file in selection["files"]]
             snapshot = "local:sha256:" + digest(texts)
-        files = []
-        for i, (path, content) in enumerate(texts, 1):
+        files_by_type = {}
+        for path, content in texts:
             content = content.replace("\r\n", "\n").replace("\r", "\n")
             if not content.strip() or "\x00" in content:
                 raise AppError(422, "code_text_required")
             contract.require(not contains_private_key(content), "code_private_key_content")
+            files = files_by_type.setdefault(selected_types[path], [])
             files.append(
                 {
-                    "file_id": f"F{i}",
+                    "file_id": f"F{len(files) + 1}",
                     "path": path,
                     "read_state": "READABLE",
                     "read_note": "",
                     "segments": [{"segment_id": "full", "start_line": 1, "text": content}],
                 }
             )
-        result["sources"].append(
-            {
-                "source_id": f"C{number}",
-                "source_kind": selection["kind"],
-                "repository_kind": kind,
-                "name": name,
-                "snapshot_ref": snapshot,
-                "commit": selection["commit"] if selection["kind"] == "GITHUB" else "",
-                "files": files,
-            }
-        )
+        for kind, files in files_by_type.items():
+            result["sources"].append(
+                {
+                    "source_id": f"C{len(result['sources']) + 1}",
+                    "source_kind": selection["kind"],
+                    "repository_kind": kind,
+                    "name": name,
+                    "snapshot_ref": snapshot,
+                    "commit": selection["commit"] if selection["kind"] == "GITHUB" else "",
+                    "files": files,
+                }
+            )
         if (
             input_limit is not None
             and len(json.dumps(result, ensure_ascii=False).encode()) > input_limit
@@ -365,7 +401,12 @@ def recheck(project_id, metadata, actor, db, *, shared_snapshot=False):
     documents.access(project_id, actor, db)
     if metadata.get("origin") == "AI":
         validate_selections(
-            project_id, metadata["selections"], actor, db, shared_snapshot=shared_snapshot
+            project_id,
+            metadata["selections"],
+            actor,
+            db,
+            shared_snapshot=shared_snapshot,
+            use_directory_types=metadata.get("use_directory_types", False),
         )
     else:
         for binding in metadata.get("bindings", []):

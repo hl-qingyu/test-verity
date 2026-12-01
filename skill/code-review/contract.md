@@ -16,7 +16,7 @@
 
 每个来源：source_id、source_kind、repository_kind、name、snapshot_ref、commit、files。
 
-- source_kind：GITHUB或LOCAL；repository_kind：BACKEND、WEB、FLUTTER或OTHER，均由调用方从已授权来源登记读取。PROTOTYPE作为materials传入，不作为实现仓库。
+- source_kind 为 GITHUB 或 LOCAL。repository_kind 为 BACKEND、WEB、FLUTTER 或 OTHER。GitHub 仓库类型为「前后端」时，平台按目录配置归类所选文件，未匹配文件归入 OTHER。其他来源沿用登记类型。同一仓库的多个类型分组使用独立的 source_id 并引用同一固定提交。PROTOTYPE 作为 materials 传入。
 - GITHUB.commit必须是固定40位十六进制SHA；LOCAL.commit必须为空，使用本次内容快照标识。样例SHA明确为虚构演示值。
 - source_id在sources和materials之间全局唯一；name仅作标签，不构成证据。来源、版本、文件身份不可由模型改写。
 - files每项：file_id、path、read_state、read_note、segments。file_id在本来源内唯一，path为来源内相对路径，不包含越界的..段。

@@ -8,6 +8,7 @@ from app.modules.projects.schemas import (
     GitVersionsQuery,
     MemberInput,
     ProjectInput,
+    RepositoryDirectoriesQuery,
     RepositoryInput,
 )
 
@@ -68,6 +69,13 @@ def repository_versions(
     project_id: int, repository_id: int, actor: Actor, db: DB, payload: GitVersionsQuery = Query()
 ) -> dict:
     return service.repository_versions(project_id, repository_id, payload, actor, db)
+
+
+@router.get("/{project_id}/repositories/code-directories")
+def repository_code_directories(
+    project_id: int, actor: Actor, db: DB, payload: RepositoryDirectoriesQuery = Query()
+) -> dict:
+    return service.repository_code_directories(project_id, payload, actor, db)
 
 
 @router.delete("/{project_id}/repositories/{repository_id}", dependencies=[Depends(check_origin)])

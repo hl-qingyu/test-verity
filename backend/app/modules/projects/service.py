@@ -32,10 +32,12 @@ from app.db.models import (
 )
 from app.integrations import github as github_client
 from app.modules.github.service import own_connection, saved_token
+from app.modules.projects.code_types import code_directories
 from app.modules.projects.schemas import (
     GitVersionsQuery,
     MemberInput,
     ProjectInput,
+    RepositoryDirectoriesQuery,
     RepositoryInput,
 )
 
@@ -299,6 +301,7 @@ def list_repositories(project_id: int, actor: UserAccount, db: Session) -> list[
             "url": "https://github.com/" + r.full_name,
             "kind": r.kind,
             "default_branch": r.default_branch,
+            "directory_code_types": r.directory_code_types,
             "version": r.version,
             "has_personal_authorization": r.github_id in authorized,
         }
@@ -341,6 +344,8 @@ def bind_repository(
     project_id: int, payload: RepositoryInput, actor: UserAccount, db: Session
 ) -> dict:
     access_project(project_id, actor, db, write=True)
+    if payload.kind != "FULLSTACK" and payload.directory_code_types:
+        raise AppError(422, "project_repository_code_types_invalid")
     connection = own_connection(db, actor, payload.connection_id)
     selected_repo = db.get(GitHubRepository, (connection.id, payload.github_id))
     if selected_repo is None:
@@ -382,6 +387,10 @@ def bind_repository(
     if row is None:
         row = ProjectRepository(project_id=project_id)
         db.add(row)
+    if payload.kind == "FULLSTACK" and payload.directory_code_types is not None:
+        row.directory_code_types = payload.directory_code_types
+    elif row.github_id != remote.github_id:
+        row.directory_code_types = {}
     row.github_id, row.full_name, row.kind = remote.github_id, remote.full_name, payload.kind
     row.default_branch, row.version, row.updated_by = (
         payload.default_branch,
@@ -390,3 +399,29 @@ def bind_repository(
     )
     commit(db)
     return {"id": row.id, "version": row.version}
+
+
+def repository_code_directories(
+    project_id: int, payload: RepositoryDirectoriesQuery, actor: UserAccount, db: Session
+) -> dict:
+    def authorized(current_actor):
+        access_project(project_id, current_actor, db, write=True)
+        connection = own_connection(db, current_actor, payload.connection_id)
+        if (
+            db.get(GitHubRepository, (connection.id, payload.github_id), populate_existing=True)
+            is None
+        ):
+            raise AppError(403, "github_repository_not_allowed")
+        return connection
+
+    connection = authorized(actor)
+    actor_id, connection_version = actor.id, connection.version
+    token = saved_token(connection)
+    db.rollback()
+    scope = github_client.code_scope(token, payload.github_id, payload.ref)
+    actor = db.get(UserAccount, actor_id, populate_existing=True)
+    if actor is None or actor.status != "ACTIVE":
+        raise AppError(401, "not_authenticated")
+    if authorized(actor).version != connection_version:
+        raise AppError(409, "github_connection_changed")
+    return {"directories": sorted(code_directories(item["path"] for item in scope["files"]))}

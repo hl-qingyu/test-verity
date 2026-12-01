@@ -2,7 +2,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.integrations.github import valid_branch_name
+from app.integrations.github import valid_branch_name, valid_material_path
+
+DirectoryCodeType = Literal["BACKEND", "WEB", "FLUTTER", "OTHER"]
 
 
 class DeleteRepositoryInput(BaseModel):
@@ -57,9 +59,17 @@ class RepositoryInput(BaseModel):
     association_id: int | None = Field(default=None, gt=0)
     connection_id: int = Field(gt=0)
     github_id: int = Field(gt=0)
-    kind: Literal["BACKEND", "FLUTTER", "WEB", "PROTOTYPE", "OTHER"]
+    kind: Literal["BACKEND", "FLUTTER", "WEB", "FULLSTACK", "PROTOTYPE", "OTHER"]
     default_branch: str = Field(min_length=1, max_length=255)
     version: int = Field(default=0, ge=0)
+    directory_code_types: dict[str, DirectoryCodeType] | None = Field(default=None, max_length=200)
+
+    @field_validator("directory_code_types")
+    @classmethod
+    def directory_paths(cls, value):
+        if value is not None and any(not valid_material_path(path) for path in value):
+            raise ValueError("invalid_code_directory")
+        return value
 
     @field_validator("default_branch")
     @classmethod
@@ -67,3 +77,10 @@ class RepositoryInput(BaseModel):
         if not valid_branch_name(value):
             raise ValueError("invalid_branch")
         return value
+
+
+class RepositoryDirectoriesQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    connection_id: int = Field(gt=0)
+    github_id: int = Field(gt=0)
+    ref: str = Field(min_length=1, max_length=255)

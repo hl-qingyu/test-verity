@@ -26,6 +26,7 @@ from app.modules.code_analysis import artifacts, contract, report_v3, schemas, s
 from app.modules.documents import service as documents
 from app.modules.github import service as github_service
 from app.modules.projects import service as projects
+from app.modules.projects.code_types import code_directories, configured_code_type
 from app.modules.projects.record_deletion import require_visible
 from app.modules.prototypes import directories
 
@@ -150,6 +151,11 @@ def github_scope(project_id, repository_id, connection_id, branch, actor, db):
     if connection.version != connection_version:
         raise AppError(409, "github_connection_changed")
     result["files"] = [f for f in result["files"] if contract.safe_path(f["path"])]
+    if row.kind == "FULLSTACK":
+        for file in result["files"]:
+            file["code_kind"] = configured_code_type(file["path"], row.directory_code_types)
+        directories = code_directories(file["path"] for file in result["files"])
+        result["unmatched_code_directories"] = sorted(row.directory_code_types.keys() - directories)
     return {**result, "repository_kind": row.kind, "source_version": row.version}
 
 
@@ -349,7 +355,7 @@ def enqueue(project_id, payload, actor, db):
         return view(previous, actor, detail=True)
     if not payload.title.strip():
         raise AppError(422, "code_title_required")
-    sources.validate_selections(project_id, raw, actor, db)
+    sources.validate_selections(project_id, raw, actor, db, use_directory_types=True)
     meta, _ = analysis_configuration(
         actor,
         db,
@@ -368,6 +374,7 @@ def enqueue(project_id, payload, actor, db):
         ai_config=native_terminal.bind_snapshot(configuration_snapshot(meta)),
         metadata_snapshot={
             "origin": "AI",
+            "use_directory_types": True,
             "selections": raw,
             "request_hash": fingerprint,
             "skill": sources.skill_snapshot(),

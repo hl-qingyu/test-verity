@@ -18,6 +18,12 @@ export const codeKinds = {
   OTHER: '其他',
 } as const;
 export type CodeKind = keyof typeof codeKinds;
+export const repositoryKinds = { ...codeKinds, FULLSTACK: '前后端' } as const;
+export type RepositoryKind = keyof typeof repositoryKinds;
+
+export function singleCodeType(kind: RepositoryKind): CodeKind {
+  return kind === 'FULLSTACK' ? 'OTHER' : kind;
+}
 export const codeStates = {
   QUEUED: '排队中',
   RUNNING: '分析中',
@@ -373,7 +379,7 @@ export function parseCodeOptions(value: unknown) {
       return {
         id: num(r.id),
         full_name: str(r.full_name),
-        kind: choice(r.kind, codeKinds),
+        kind: choice(r.kind, repositoryKinds),
         version: num(r.version),
         default_branch: str(r.default_branch),
       };
@@ -425,11 +431,20 @@ export function parseCodeScope(value: unknown) {
   return {
     commit: str(v.commit),
     full_name: str(v.full_name),
-    repository_kind: choice(v.repository_kind, codeKinds),
+    repository_kind: choice(v.repository_kind, repositoryKinds),
     source_version: num(v.source_version),
+    unmatched_code_directories: arr(v.unmatched_code_directories ?? [], str),
     files: arr(v.files, (item) => {
       const f = obj(item);
-      return { path: str(f.path), sha: str(f.sha), size: num(f.size) };
+      return {
+        path: str(f.path),
+        sha: str(f.sha),
+        size: num(f.size),
+        code_kind:
+          f.code_kind === null || f.code_kind === undefined
+            ? f.code_kind
+            : choice(f.code_kind, codeKinds),
+      };
     }),
   };
 }
@@ -493,6 +508,7 @@ export const codeErrors: Record<string, string> = {
   code_candidate_storage_unavailable:
     'AI结果已返回，但本地候选文件保存失败；请检查服务器存储空间和权限。',
   code_both_sides_required: '前后端一致性必须同时选择后端与前端／移动端代码文件。',
+  code_source_groups_limit: '所选代码类型分组超过 100 组，请缩小分析范围。',
   code_material_required: '需求符合性需要固定版本需求或原型依据。',
   code_source_unavailable: '代码来源不可用或没有读取权限。',
   code_source_changed: '来源类型或版本已变化，请重新选择。',

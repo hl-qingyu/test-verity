@@ -3,7 +3,7 @@ import { CaseDialog } from './CaseDialog';
 import { Form } from './Form';
 import { FormSelect } from './FormSelect';
 import { FilePicker } from './FilePicker';
-import { codeRequest, parseCodeOptions } from './codeAnalysisApi';
+import { codeRequest, parseCodeOptions, singleCodeType } from './codeAnalysisApi';
 import type { CodeOptions } from './codeAnalysisApi';
 import {
   array,
@@ -226,7 +226,7 @@ export function ChangeImport({
             ? [
                 ...(origin !== 'LOCAL'
                   ? (options?.repositories || [])
-                      .filter((r) => r.kind === s.repository_kind)
+                      .filter((r) => singleCodeType(r.kind) === s.repository_kind)
                       .map((r) => ({
                         value: `GITHUB:${r.id}`,
                         label: r.full_name,
