@@ -112,7 +112,19 @@ function ReviewWorkspace({
     epoch = useRef(0),
     selection = useRef(selected),
     currentRecord = useRef(record);
-  const historyButton = useHistoryButton(tab === 'chat');
+  const chatOpen = tab === 'chat';
+  const historyButton = useHistoryButton(chatOpen);
+  const historyHeading = useRef<HTMLHeadingElement>(null);
+  const reportTab = useRef('findings');
+  useEffect(() => {
+    if (chatOpen) historyHeading.current?.focus();
+    else reportTab.current = tab;
+  }, [chatOpen, tab]);
+
+  function closeHistory() {
+    setTab(reportTab.current);
+  }
+
   currentRecord.current = record;
   selection.current = selected;
   useEffect(() => {
@@ -364,35 +376,59 @@ function ReviewWorkspace({
     <div className="change-analysis-page case-review-page">
       <div className="page-head">
         <div>
-          <h1>用例分析</h1>
-          <p>需求符合性 · 遗漏场景 · 设计质量</p>
+          <h1 ref={historyHeading} tabIndex={chatOpen ? -1 : undefined}>
+            {chatOpen ? '用例分析对话' : '用例分析'}
+          </h1>
+          {!chatOpen && <p>需求符合性 · 遗漏场景 · 设计质量</p>}
         </div>
         <div className="head-actions">
-          <button className="primary" disabled={busy} onClick={() => void newAnalysis()}>
-            <Icon name="plus" />
-            新建用例分析
-          </button>
-          <button
-            onClick={() => {
-              setError('');
-              setImport(true);
-            }}
-          >
-            <Icon name="upload" />
-            导入分析结果
-          </button>
-          <button disabled={!record} onClick={exportRecord}>
-            <Icon name="external" />
-            导出
-          </button>
-          <button disabled={!complete || busy} onClick={() => void newAnalysis(record?.id)}>
-            <Icon name="link" />
-            关联复核
-          </button>
-          <Link className="action" to="/cases">
-            <Icon name="list" />
-            打开用例管理
-          </Link>
+          {chatOpen ? (
+            <button type="button" className="ghost" onClick={closeHistory}>
+              <Icon name="chevronLeft" />
+              返回用例分析
+            </button>
+          ) : (
+            <>
+              <button className="primary" disabled={busy} onClick={() => void newAnalysis()}>
+                <Icon name="plus" />
+                新建用例分析
+              </button>
+              <button
+                onClick={() => {
+                  setError('');
+                  setImport(true);
+                }}
+              >
+                <Icon name="upload" />
+                导入分析结果
+              </button>
+              <button
+                type="button"
+                ref={historyButton}
+                className="ghost"
+                disabled={!record}
+                onClick={() => {
+                  setReference('');
+                  setTab('chat');
+                }}
+              >
+                <Icon name="message" />
+                历史对话
+              </button>
+              <button disabled={!record} onClick={exportRecord}>
+                <Icon name="external" />
+                导出
+              </button>
+              <button disabled={!complete || busy} onClick={() => void newAnalysis(record?.id)}>
+                <Icon name="link" />
+                关联复核
+              </button>
+              <Link className="action" to="/cases">
+                <Icon name="list" />
+                打开用例管理
+              </Link>
+            </>
+          )}
         </div>
       </div>
       {error && (
@@ -561,36 +597,36 @@ function ReviewWorkspace({
           )}
         </aside>
         <section className="panel code-analysis-main">
-          <div className="change-result-tabs tabs" role="tablist" aria-label="用例分析结果">
-            {[
-              ['findings', '分析问题'],
-              ['checks', '用例检查'],
-              ['chat', record?.terminal_available ? '历史对话' : '对话'],
-            ].map(([k, n]) => (
-              <button
-                role="tab"
-                aria-selected={tab === k}
-                className={tab === k ? 'active' : ''}
-                key={k}
-                ref={k === 'chat' ? historyButton : undefined}
-                onClick={() => {
-                  setTab(k);
-                  setPage(1);
-                }}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
+          {!chatOpen && (
+            <div className="change-result-tabs tabs" role="tablist" aria-label="用例分析结果">
+              {[
+                ['findings', '分析问题'],
+                ['checks', '用例检查'],
+              ].map(([k, n]) => (
+                <button
+                  role="tab"
+                  aria-selected={tab === k}
+                  className={tab === k ? 'active' : ''}
+                  key={k}
+                  onClick={() => {
+                    setTab(k);
+                    setPage(1);
+                  }}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          )}
           {record?.terminal_available && (
             <AnalysisCliHistory
               kind="coverage"
               projectId={project.id}
               recordId={record.id}
-              open={tab === 'chat'}
+              open={chatOpen}
               cancelUrl={`/api/projects/${project.id}/case-analysis/${record.id}/cancel`}
               reference={reference}
-              onClose={() => setTab('findings')}
+              onClose={closeHistory}
               errorMessage={(e) => reviewError(e, onSessionEnd)}
             />
           )}

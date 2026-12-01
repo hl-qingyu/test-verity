@@ -15,12 +15,13 @@ from app.db.models import (
     CodeAnalysisTask,
     RequirementRiskAnalysis,
 )
-from app.integrations import codex_terminal
+from app.integrations import cli_conversation, codex_terminal
 from app.modules.ai import native_terminal
 from app.modules.ai.service import analysis_configuration, configuration_snapshot
 from app.modules.case_generation import chat as generation_chat
 from app.modules.case_generation import native_terminal as generation_terminal
 from app.modules.documents.service import access
+from app.security.secrets import credential_cipher
 
 RecordKind = Literal["requirements", "code", "changes", "coverage", "generation"]
 MODELS = {
@@ -30,6 +31,48 @@ MODELS = {
     "coverage": CaseAnalysisRun,
 }
 ACTIVE = ("QUEUED", "RUNNING")
+QUESTION_KEY = "cli_conversation_question"
+CONVERSATION_KEY = "cli_conversation_key"
+
+
+def resume_question(snapshot):
+    value = snapshot.get(QUESTION_KEY)
+    if value is None:
+        return None
+    return credential_cipher("ai_key_storage_unavailable").decrypt(value.encode()).decode()
+
+
+def conversation_history(project_id, kind, record_id, actor, db, before):
+    if kind == "generation":
+        initial = generation_terminal.generation(project_id, record_id, actor, db)
+        legacy = (
+            None if initial else generation_terminal.authorized(project_id, record_id, actor, db)
+        )
+        if not (initial or legacy):
+            return {"items": [], "before": None}
+        spec = (initial or legacy)["terminal"]
+    else:
+        row = own(project_id, kind, record_id, actor, db)
+        spec = terminal_spec(row)
+    execution = spec.get("execution", legacy["id"] if kind == "generation" and legacy else -1)
+    thread_id = codex_terminal.history_thread(spec["identity"], execution)
+    try:
+        _, secret = analysis_configuration(actor, db, mode="CODEX_EXEC")
+    except AppError:
+        secret = ""
+    page = cli_conversation.history(
+        codex_terminal.directory(spec["identity"]),
+        thread_id,
+        before,
+        lambda text: text.replace(secret, "[REDACTED_API_KEY]") if secret else text,
+    )
+    return {**page, "conversation_key": native_terminal.conversation_key(spec["identity"])}
+
+
+def conversation_output(bound, cursor):
+    root = codex_terminal.directory(bound["identity"])
+    path = root / "output" / f"{bound['execution']}.conversation.enc.jsonl"
+    return cli_conversation.read_events(path, cursor)
 
 
 def own(project_id, kind: RecordKind, record_id, actor, db, *, lock=False, full=False):
@@ -60,11 +103,13 @@ def own(project_id, kind: RecordKind, record_id, actor, db, *, lock=False, full=
 
 
 def resumes(project_id, kind: RecordKind, row):
+    key = AnalysisTerminalResume.ai_config[CONVERSATION_KEY].astext
     return select(AnalysisTerminalResume).where(
         AnalysisTerminalResume.project_id == project_id,
         AnalysisTerminalResume.record_kind == kind,
         AnalysisTerminalResume.record_id == row.id,
         AnalysisTerminalResume.actor_id == row.actor_id,
+        or_(key.is_(None), key == native_terminal.conversation_key(terminal_spec(row)["identity"])),
     )
 
 
@@ -147,11 +192,17 @@ def start(project_id, kind: RecordKind, record_id, payload, actor, db):
     query = resumes(project_id, kind, row)
     replay = db.scalar(query.where(AnalysisTerminalResume.request_id == str(payload.request_id)))
     if replay:
+        if resume_question(replay.ai_config) != payload.question:
+            raise AppError(409, "analysis_conversation_request_conflict")
         return {"session": project_session(row, replay)[0]}
     if row.status in ACTIVE:
+        if payload.question is not None:
+            raise AppError(409, "analysis_conversation_busy")
         return {"session": project_session(row)[0]}
     active = db.scalar(query.where(AnalysisTerminalResume.status.in_(ACTIVE)))
     if active:
+        if payload.question is not None:
+            raise AppError(409, "analysis_conversation_busy")
         return {"session": project_session(row, active)[0]}
     if not history_thread(row):
         raise AppError(409, "analysis_terminal_history_unavailable")
@@ -176,13 +227,23 @@ def start(project_id, kind: RecordKind, record_id, payload, actor, db):
     ):
         raise AppError(409, "analysis_terminal_stopping")
     config, _ = analysis_configuration(actor, db, row.ai_config)
+    snapshot = configuration_snapshot(config)
+    if payload.question is not None:
+        snapshot[CONVERSATION_KEY] = native_terminal.conversation_key(
+            terminal_spec(row)["identity"]
+        )
+        snapshot[QUESTION_KEY] = (
+            credential_cipher("ai_key_storage_unavailable")
+            .encrypt(payload.question.encode())
+            .decode()
+        )
     resume = AnalysisTerminalResume(
         project_id=project_id,
         record_kind=kind,
         record_id=row.id,
         actor_id=actor.id,
         request_id=str(payload.request_id),
-        ai_config=configuration_snapshot(config),
+        ai_config=snapshot,
         rows=payload.rows,
         cols=payload.cols,
     )

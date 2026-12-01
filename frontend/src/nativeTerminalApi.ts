@@ -5,6 +5,7 @@ export type NativeSession = {
   error_code: string;
   kind?: 'chat' | 'generation';
   epoch?: string;
+  conversation_key?: string;
   turn_status?: 'running' | 'completed' | 'failed' | 'interrupted';
   turn_error?: string;
   replay_rows?: number;
@@ -62,6 +63,7 @@ export function sessionResponse(value: unknown): NativeSession | null {
     typeof s.error_code !== 'string' ||
     (s.kind !== undefined && s.kind !== 'chat' && s.kind !== 'generation') ||
     (s.epoch !== undefined && typeof s.epoch !== 'string') ||
+    (s.conversation_key !== undefined && typeof s.conversation_key !== 'string') ||
     (s.resumable !== undefined && typeof s.resumable !== 'boolean') ||
     (s.turn_status !== undefined &&
       !['running', 'completed', 'failed', 'interrupted'].includes(String(s.turn_status))) ||
@@ -82,6 +84,7 @@ export function sessionResponse(value: unknown): NativeSession | null {
     error_code: s.error_code,
     kind: s.kind as NativeSession['kind'],
     epoch: s.epoch as string | undefined,
+    ...(typeof s.conversation_key === 'string' ? { conversation_key: s.conversation_key } : {}),
     ...(s.resumable !== undefined ? { resumable: s.resumable as boolean } : {}),
     ...(s.turn_status !== undefined
       ? { turn_status: s.turn_status as NativeSession['turn_status'] }

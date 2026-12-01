@@ -46,7 +46,12 @@ def execute(resume_id, factory):
             row = service.own(project_id, kind, record_id, actor, db, full=True)
             recheck_sources(kind, row, project_id, actor, db)
             config, key = analysis_configuration(actor, db, resume.ai_config)
+            question = service.resume_question(resume.ai_config)
             identity = service.terminal_spec(row)["identity"]
+            if question is not None and resume.ai_config.get(
+                service.CONVERSATION_KEY
+            ) != native_terminal.conversation_key(identity):
+                raise AppError(409, "analysis_terminal_history_unavailable")
             resume_thread = service.history_thread(row)
             if not resume_thread:
                 raise AppError(409, "analysis_terminal_history_unavailable")
@@ -75,6 +80,7 @@ def execute(resume_id, factory):
                 "cols": cols,
             },
             check,
+            **({"question": question} if question is not None else {}),
         )
         status, error_code = "COMPLETED", ""
     except Exception as exc:

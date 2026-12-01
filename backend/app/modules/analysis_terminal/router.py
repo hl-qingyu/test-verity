@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, WebSocket
+from fastapi import APIRouter, Depends, Query, WebSocket
 
 from app.api.dependencies import DB, Actor
 from app.api.terminal_transport import check_terminal_origin, serve
@@ -35,6 +35,42 @@ def cancel(
 @router.get("/results")
 def candidate_rounds(project_id: int, kind: RecordKind, record_id: int, actor: Actor, db: DB):
     return results.listing(project_id, kind, record_id, actor, db)
+
+
+@router.get("/history")
+def conversation_history(
+    project_id: int,
+    kind: RecordKind,
+    record_id: int,
+    actor: Actor,
+    db: DB,
+    before: int | None = Query(default=None, ge=1),
+):
+    return service.conversation_history(project_id, kind, record_id, actor, db, before)
+
+
+@router.websocket("/generation/{execution_id}/conversation")
+async def initial_conversation(
+    ws: WebSocket, project_id: int, kind: RecordKind, record_id: int, execution_id: int
+):
+    await serve(
+        ws,
+        lambda actor, db: service.binding(
+            project_id, kind, record_id, execution_id, actor, db, initial=True
+        ),
+        service.conversation_output,
+    )
+
+
+@router.websocket("/{execution_id}/conversation")
+async def resume_conversation(
+    ws: WebSocket, project_id: int, kind: RecordKind, record_id: int, execution_id: int
+):
+    await serve(
+        ws,
+        lambda actor, db: service.binding(project_id, kind, record_id, execution_id, actor, db),
+        service.conversation_output,
+    )
 
 
 @router.get("/results/{result_id}")

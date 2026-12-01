@@ -122,3 +122,25 @@
     max-height: 280px;
   }
 }
+.cli-conversation[hidden] {
+  display: none;
+}
+.cli-conversation .code-chat-messages {
+  min-height: 220px;
+  align-content: start;
+  border-right: 0;
+}
+.cli-conversation .code-chat-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cli-conversation .code-chat-message.mine {
+  background: var(--accent-tint);
+}
+.cli-conversation .code-chat-message p {
+  font-size: 14px;
+}
+.cli-conversation .cli-candidates {
+  margin: 0 20px 16px;
+  overflow-wrap: anywhere;
+}

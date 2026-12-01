@@ -1,5 +1,6 @@
 """Common binding and transport operations for analysis-owned Codex terminals."""
 
+from hashlib import sha256
 from uuid import uuid4
 
 from app.core.config import Settings
@@ -45,19 +46,28 @@ def session_view(row: dict, *, kind: str) -> dict:
         "error_code": row["error_code"],
         "kind": kind,
         "epoch": row.get("request_id", str(row["id"])),
+        "conversation_key": conversation_key(terminal["identity"]),
         "replay_rows": terminal.get("rows", 30),
         "replay_cols": terminal.get("cols", 110),
         **codex_terminal.turn_state(terminal["identity"], terminal.get("execution", row["id"])),
     }
 
 
-def resume_session(config, secret, binding, check, *, legacy_context=None, legacy_instructions=""):
+def conversation_key(identity: str) -> str:
+    return sha256(identity.encode()).hexdigest()
+
+
+def resume_session(
+    config, secret, binding, check, *, legacy_context=None, legacy_instructions="", question=None
+):
     """Resume the bound thread and run the caller's final permission/result check."""
     options = {}
     if binding.get("thread_id"):
         options["resume_thread"] = binding["thread_id"]
     if legacy_context is not None:
         options.update(fixed_input=legacy_context, instructions=legacy_instructions)
+    if question is not None:
+        options.update(initial_prompt=question, conversation=True)
     result = ai_client.terminal(
         config["base_url"],
         config["model"],

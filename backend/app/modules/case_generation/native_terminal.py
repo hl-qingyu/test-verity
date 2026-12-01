@@ -23,6 +23,7 @@ from app.modules.case_generation import service, sources
 from app.modules.documents import service as documents
 
 logger = logging.getLogger(__name__)
+LEGACY_TERMINAL_QUESTION = "原生 CLI 终端会话"
 
 
 def run_access(project_id, run_id, actor, db):
@@ -101,8 +102,15 @@ def current(project_id, run_id, actor, db):
         selected = chat
     elif main is None:
         selected = chat
+    session = view(selected)
+    if session and main:
+        session["resumable"] = bool(
+            codex_terminal.history_thread(
+                main["terminal"]["identity"], main["terminal"]["execution"]
+            )
+        )
     return {
-        "session": view(selected),
+        "session": session,
         "enabled": enabled_for(actor.id) and main is not None,
         "generation_bound": main is not None,
     }
@@ -156,15 +164,6 @@ def start(project_id, run_id, payload, actor, db):
         raise AppError(409, "generation_terminal_not_started")
     if not payload.resume:
         raise AppError(409, "generation_terminal_bound_to_batch")
-    if main["status"] in service.ACTIVE:
-        return {"session": view(main)}
-    previous = authorized(project_id, run_id, actor, db)
-    if (
-        previous
-        and previous["terminal"]["identity"] == main["terminal"]["identity"]
-        and previous["status"] in service.ACTIVE
-    ):
-        return {"session": view(previous)}
     replay = db.scalar(
         select(CaseGenerationChatTurn).where(
             CaseGenerationChatTurn.run_id == run_id,
@@ -172,11 +171,38 @@ def start(project_id, run_id, payload, actor, db):
         )
     )
     if replay:
-        if replay.actor_id != actor.id or "native_terminal" not in replay.context:
+        if (
+            replay.actor_id != actor.id
+            or "native_terminal" not in replay.context
+            or replay.context["native_terminal"]["identity"] != main["terminal"]["identity"]
+            or replay.question != (payload.question or LEGACY_TERMINAL_QUESTION)
+            or bool(replay.context["native_terminal"].get("conversation"))
+            != (payload.question is not None)
+        ):
             raise AppError(409, "generation_request_conflict")
         return {
-            "session": {"id": replay.id, "status": replay.status, "error_code": replay.error_code}
+            "session": view(
+                {
+                    "id": replay.id,
+                    "status": replay.status,
+                    "error_code": replay.error_code,
+                    "terminal": replay.context["native_terminal"],
+                }
+            )
         }
+    if main["status"] in service.ACTIVE:
+        if payload.question is not None:
+            raise AppError(409, "analysis_conversation_busy")
+        return {"session": view(main)}
+    previous = authorized(project_id, run_id, actor, db)
+    if (
+        previous
+        and previous["terminal"]["identity"] == main["terminal"]["identity"]
+        and previous["status"] in service.ACTIVE
+    ):
+        if payload.question is not None:
+            raise AppError(409, "analysis_conversation_busy")
+        return {"session": view(previous)}
     batch = db.get(CaseGenerationBatch, main["id"])
     config, _ = analysis_configuration(actor, db, batch.ai_config)
     if config.get("call_mode") != "CODEX_EXEC":
@@ -192,6 +218,8 @@ def start(project_id, run_id, payload, actor, db):
     sources.recheck(project_id, run.metadata_snapshot, actor, db)
     identity = main["terminal"]["identity"]
     thread_id = codex_terminal.history_thread(identity, main["terminal"]["execution"])
+    if payload.question is not None and not thread_id:
+        raise AppError(409, "analysis_terminal_history_unavailable")
     prior = (
         db.get(CaseGenerationChatTurn, previous["id"])
         if previous and previous["terminal"]["identity"] == main["terminal"]["identity"]
@@ -231,19 +259,30 @@ def start(project_id, run_id, payload, actor, db):
     context["native_terminal"].update(
         resume=True, generation_bound=True, rows=payload.rows, cols=payload.cols
     )
+    if payload.question is not None:
+        context["native_terminal"]["conversation"] = True
     row = CaseGenerationChatTurn(
         run_id=run_id,
         actor_id=actor.id,
         request_id=str(payload.request_id),
         function_key="",
         finding_key="",
-        question="原生 CLI 终端会话",
+        question=payload.question or LEGACY_TERMINAL_QUESTION,
         context=context,
         ai_config=config_snapshot,
     )
     db.add(row)
     db.commit()
-    return {"session": {"id": row.id, "status": row.status, "error_code": row.error_code}}
+    return {
+        "session": view(
+            {
+                "id": row.id,
+                "status": row.status,
+                "error_code": row.error_code,
+                "terminal": context["native_terminal"],
+            }
+        )
+    }
 
 
 def read(project_id, run_id, turn_id, cursor, actor, db):
@@ -271,6 +310,7 @@ def execute(turn_id, factory, *, save_completed_turns):
             if turn is None or turn.status != "RUNNING":
                 return
             context = copy.deepcopy(turn.context)
+            question = turn.question if context["native_terminal"].get("conversation") else None
             if not context["native_terminal"].get("generation_bound"):
                 raise AppError(409, "generation_terminal_not_started")
             actor_id, run_id = turn.actor_id, turn.run_id
@@ -334,6 +374,7 @@ def execute(turn_id, factory, *, save_completed_turns):
             if not spec.get("thread_id")
             else None,
             legacy_instructions=context.get("skill", {}).get("instructions", ""),
+            **({"question": question} if question is not None else {}),
         )
         with factory() as db:
             turn = db.get(CaseGenerationChatTurn, turn_id, with_for_update=True)

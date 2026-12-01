@@ -2634,6 +2634,7 @@ html:has(dialog:modal){overflow:hidden}
 #dialog[open]>.modal-header,#dialog[open]>.modal-footer{flex-shrink:0}
 </style>
 <link rel="stylesheet" href="./frontend/src/soft-theme.css">
+<link rel="stylesheet" href="./frontend/src/requirement-ui.css">
 <link rel="stylesheet" href="./frontend/src/owl.css">
 <link rel="stylesheet" href="./frontend/src/analysis-acceptance.css">
 </head>
@@ -6385,6 +6386,7 @@ const CR_STATES = ["待确认", "已确认待处理", "已解决", "不适用"];
 let crSelected = "",
   crProject = "",
   crTab = "findings",
+  crReportTab = "findings",
   crPage = 1,
   crFilters = { kind: "全部类型", severity: "全部等级", state: "全部状态" },
   crNew = null,
@@ -6720,6 +6722,7 @@ function crRecords() {
     crProject = p.id;
     crSelected = "";
     crTab = "findings";
+    crReportTab = "findings";
     crPage = 1;
     crFilters = { kind: "全部类型", severity: "全部等级", state: "全部状态" };
     crNew = crReview = crImport = null;
@@ -6777,16 +6780,33 @@ function crView() {
         ["缺失场景", "—"],
         ["待澄清 / 准备", "—"],
       ];
-  return `<div class="change-analysis-page cr-page">${header("用例分析", "需求符合性 · 遗漏场景 · 设计质量", btn(icon('plus')+"新建用例分析", "cr-new", "", "primary") + btn(icon('upload')+"导入分析结果", "cr-import") + btn(icon('external')+"导出", "cr-export") + (r?.originalReport ? btn(icon('link')+"关联复核", "cr-recheck") : "") + btn(icon('list')+"打开用例管理", "cr-open-cases"))}<p class="hint">交互原型 · 所有资料与结果均为虚构示例，未调用AI或执行测试。</p><section class="code-analysis-overview"><span class="owl-host" data-owl-size="72" data-owl-follow aria-hidden="true"></span><div><div class="eyebrow">用例分析</div><h2>${esc(r?.title || "从现有用例开始")}</h2><p class="hint">${esc(r?.status || "暂无记录")}${done ? " · " + (r.outcome === "PARTIAL" ? "部分完成，未检查范围保留" : "AI声明范围完成，待人工核对") : ""}</p></div><div class="code-analysis-stats">${counters.map(([n, v]) => `<span><strong>${v}</strong><small>${n}</small></span>`).join("")}</div></section><div class="code-analysis-layout"><aside class="panel code-analysis-records"><div class="panel-head"><h2>分析记录</h2><span class="badge">${records.length}</span></div>${records.map((x) => `<div class="analysis-record-row"><button class="code-record ${x.id === crSelected ? "active" : ""}" aria-current="${x.id === crSelected ? "true" : "false"}" data-action="cr-record" data-id="${esc(x.id)}"><strong>${esc(x.title)}</strong><small>${x.mode === "COMPARE" ? "对照需求" : "仅检查质量"} · ${esc(x.status)}</small><small>${esc(x.time)} · ${esc(x.owner)}</small></button>${typeof adDeleteControl==='function'?adDeleteControl('coverage',x):''}</div>`).join("") || '<p class="hint panel-pad">暂无分析记录</p>'}</aside><section class="panel code-analysis-main"><div class="change-result-tabs tabs" role="tablist" aria-label="用例分析结果">${[
+  const chatOpen = crTab === "chat";
+  if (!chatOpen) crReportTab = crTab;
+  const heading = chatOpen
+    ? header(
+        "用例分析对话",
+        "",
+        btn("返回用例分析", "cr-history-close", "", "ghost"),
+      ).replace("<h1>", '<h1 id="cr-chat-heading" tabindex="-1">')
+    : header(
+        "用例分析",
+        "需求符合性 · 遗漏场景 · 设计质量",
+        btn(icon("plus") + "新建用例分析", "cr-new", "", "primary") +
+          btn(icon("upload") + "导入分析结果", "cr-import") +
+          `<button type="button" class="ghost" id="cr-history-button" data-action="cr-history" ${r ? "" : "disabled"}>${icon("message")}历史对话</button>` +
+          btn(icon("external") + "导出", "cr-export") +
+          (r?.originalReport ? btn(icon("link") + "关联复核", "cr-recheck") : "") +
+          btn(icon("list") + "打开用例管理", "cr-open-cases"),
+      );
+  return `<div class="change-analysis-page cr-page">${heading}<p class="hint">交互原型 · 所有资料与结果均为虚构示例，未调用AI或执行测试。</p><section class="code-analysis-overview"><span class="owl-host" data-owl-size="72" data-owl-follow aria-hidden="true"></span><div><div class="eyebrow">用例分析</div><h2>${esc(r?.title || "从现有用例开始")}</h2><p class="hint">${esc(r?.status || "暂无记录")}${done ? " · " + (r.outcome === "PARTIAL" ? "部分完成，未检查范围保留" : "AI声明范围完成，待人工核对") : ""}</p></div><div class="code-analysis-stats">${counters.map(([n, v]) => `<span><strong>${v}</strong><small>${n}</small></span>`).join("")}</div></section><div class="code-analysis-layout"><aside class="panel code-analysis-records"><div class="panel-head"><h2>分析记录</h2><span class="badge">${records.length}</span></div>${records.map((x) => `<div class="analysis-record-row"><button class="code-record ${x.id === crSelected ? "active" : ""}" aria-current="${x.id === crSelected ? "true" : "false"}" data-action="cr-record" data-id="${esc(x.id)}"><strong>${esc(x.title)}</strong><small>${x.mode === "COMPARE" ? "对照需求" : "仅检查质量"} · ${esc(x.status)}</small><small>${esc(x.time)} · ${esc(x.owner)}</small></button>${typeof adDeleteControl==='function'?adDeleteControl('coverage',x):''}</div>`).join("") || '<p class="hint panel-pad">暂无分析记录</p>'}</aside><section class="panel code-analysis-main">${chatOpen ? "" : `<div class="change-result-tabs tabs" role="tablist" aria-label="用例分析结果">${[
     ["findings", "分析问题"],
     ["checks", "用例检查"],
-    ["chat", "对话"],
   ]
     .map(
       ([k, n]) =>
         `<button role="tab" aria-selected="${crTab === k}" class="${crTab === k ? "active" : ""}" data-action="cr-tab" data-id="${k}" id="cr-tab-${k}">${n}</button>`,
     )
-    .join("")}</div>${
+    .join("")}</div>`}${
     !r
       ? `<div class="panel-pad">${empty("暂无用例分析", "选择资料和现有用例，核对范围后再开始。")}</div>`
       : crTab === "chat"
@@ -7761,6 +7781,19 @@ function crAction(action, id) {
   }
   const r = crActive();
   if (action === "cr-new") return crNewOpen();
+  if (action === "cr-history" && r) {
+    crReference = "";
+    crTab = "chat";
+    render();
+    document.getElementById("cr-chat-heading")?.focus();
+    return;
+  }
+  if (action === "cr-history-close") {
+    crTab = crReportTab;
+    render();
+    document.getElementById("cr-history-button")?.focus();
+    return;
+  }
   if (action === "cr-record") {
     crSelected = id;
     crPage = 1;
@@ -9851,38 +9884,135 @@ body.rules-collapsed #dialog.br-has-rules { inset-inline-end: 58px; max-width: c
 })();
 </script>
 
-<!-- CLI历史对话复用同一终端布局，使用逐条记录保存的调用方式。 -->
+<!-- CLI 历史对话的平台界面提案。原型消息与回复均为演示数据。 -->
+<style>
+.cli-conversation .code-chat-messages{align-content:start;border-right:0}
+.cli-conversation .code-chat-message{min-width:0;overflow-wrap:anywhere}
+.cli-conversation .code-chat-message.mine{background:var(--accent-tint)}
+.cli-conversation .code-chat-message p{font-size:14px}
+.cli-conversation .cli-candidates{margin:0 20px 16px;overflow-wrap:anywhere}
+.cli-conversation .cli-candidates pre{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
 <script>
 (()=>{
- const terminal=(label)=>`<section class="panel code-chat-main native-analysis-demo" style="min-width:0" aria-label="${esc(label)}历史对话"><div class="panel-head"><h2>${esc(label)}</h2>${tag('Codex CLI')}</div><div class="panel-pad"><div class="row"><button class="primary small" disabled>继续同一 CLI 对话（可能计费）</button><button class="small danger" disabled>结束对话进程</button><span class="hint">本轮已完成 · CLI 等待输入</span><button class="small" type="button" aria-expanded="false" onclick="const panel=this.closest('.panel-pad').querySelector('[data-cli-candidates]');panel.hidden=!panel.hidden;this.setAttribute('aria-expanded',String(!panel.hidden));this.textContent=panel.hidden?'查看 CLI 候选轮次':'收起结果';">查看 CLI 候选轮次</button></div><section class="evidence mt" data-cli-candidates hidden><h3>CLI 候选轮次</h3>${labelField()}<details><summary>原始报告 JSON</summary><pre>{"outcome":"PARTIAL"}</pre></details></section><div tabindex="0" aria-label="Codex CLI 原生终端示意" style="margin-top:12px;min-height:min(640px,65vh);padding:18px;border-radius:8px;background:var(--terminal-background);color:var(--terminal-text);white-space:pre-wrap;overflow-wrap:anywhere">&gt;_ OpenAI Codex\n\n[原型静态示意]\n\n› 等待输入</div></div></section>`;
- const labelField=()=>label('CLI 返回轮次',select('analysisCliRound',['第 2 轮 · 10:42','第 1 轮 · 10:31'],'第 2 轮 · 10:42'));
+ const candidatePreview=(generation)=>generation
+  ? label('CLI 返回轮次',select('nativeResultRound',['本轮 · 演示结果'],'本轮 · 演示结果'))
+    + '<details><summary>原始 JSON</summary><pre>{"cases":[],"notes":[],"complete":false}</pre></details>'
+    + '<div class="row mt"><button disabled class="small">本轮已保存</button><button disabled class="primary small">审核本轮候选</button></div>'
+  : label('CLI 返回轮次',select('analysisCliRound',['第 2 轮 · 10:42','第 1 轮 · 10:31'],'第 2 轮 · 10:42'))
+    + '<details><summary>原始报告 JSON</summary><pre>{"outcome":"PARTIAL"}</pre></details>';
+ const conversation=(title,generation=false)=>`
+  <section class="panel code-chat-main cli-conversation" aria-label="${esc(title)}">
+    <div class="panel-head">
+      <div><h2>${esc(title)}</h2><p class="hint">Codex CLI · 原型演示</p></div>
+      <span class="hint" role="status" data-cli-status>本轮已完成</span>
+    </div>
+    <div class="code-chat-messages" tabindex="0" aria-label="历史消息" data-cli-messages>
+      <article class="code-chat-message mine"><strong>你</strong><p>这一轮还有哪些场景需要补充确认？</p></article>
+      <article class="code-chat-message"><strong>Codex</strong><p>需要确认两项规则：提交失败后是否允许再次提交，以及重复提交时是否复用原记录。</p></article>
+    </div>
+    <details class="evidence cli-candidates">
+      <summary>${generation?'查看或手动保存 CLI 结果':'查看 CLI 候选轮次'}</summary>
+      ${candidatePreview(generation)}
+    </details>
+    <form class="code-chat-compose" data-cli-compose>
+      <div class="owl-chat-field requirement-ui">
+        <span class="owl-host" data-owl-size="30" data-owl-follow aria-hidden="true"></span>
+        <label class="form-field field-label">
+          继续追问
+          <textarea name="question" rows="3" maxlength="10000" placeholder="输入想进一步核对的问题"></textarea>
+        </label>
+      </div>
+      <div class="between">
+        <span class="hint">接入后，发送会继续当前会话，可能计费。</span>
+        <div class="row">
+          <button type="button" class="danger" data-cli-stop hidden>取消本轮</button>
+          <button type="submit" class="primary" disabled>发送</button>
+        </div>
+      </div>
+    </form>
+  </section>`;
+
+ const activeReplies=new WeakMap();
+ function setReplyState(form,running,status){
+  const input=form.elements.namedItem('question');
+  input.disabled=running;
+  form.querySelector('[type="submit"]').disabled=running||!input.value.trim();
+  form.querySelector('[data-cli-stop]').hidden=!running;
+  form.closest('.cli-conversation').querySelector('[data-cli-status]').textContent=status;
+ }
+ function appendMessage(list,role,text){
+  const card=document.createElement('article');
+  card.className=role==='你'?'code-chat-message mine':'code-chat-message';
+  const author=document.createElement('strong');
+  const body=document.createElement('p');
+  author.textContent=role;
+  body.textContent=text;
+  card.append(author,body);
+  list.append(card);
+  list.scrollTop=list.scrollHeight;
+  return body;
+ }
+ document.addEventListener('input',event=>{
+  const input=event.target;
+  if(input.matches('[data-cli-compose] textarea')){
+   input.form.querySelector('[type="submit"]').disabled=!input.value.trim();
+  }
+ });
+ document.addEventListener('submit',event=>{
+  const form=event.target;
+  if(!form.matches('[data-cli-compose]'))return;
+  event.preventDefault();
+  const input=form.elements.namedItem('question');
+  const question=input.value.trim();
+  if(!question||activeReplies.has(form))return;
+  const list=form.closest('.cli-conversation').querySelector('[data-cli-messages]');
+  appendMessage(list,'你',question);
+  const reply=appendMessage(list,'Codex','');
+  input.value='';
+  setReplyState(form,true,'正在回复…');
+  const chunks=['我会先核对已保存的资料。','资料中没有明确重试规则。','确认规则后，可以补齐对应的测试场景。'];
+  const timer=setInterval(()=>{
+   if(!form.isConnected){clearInterval(timer);return;}
+   reply.textContent+=chunks.shift();
+   list.scrollTop=list.scrollHeight;
+   if(chunks.length)return;
+   clearInterval(timer);
+   activeReplies.delete(form);
+   setReplyState(form,false,'本轮已完成');
+  },650);
+  activeReplies.set(form,timer);
+ });
+ document.addEventListener('click',event=>{
+  const stop=event.target.closest('[data-cli-stop]');
+  if(!stop||!activeReplies.has(stop.form))return;
+  clearInterval(activeReplies.get(stop.form));
+  activeReplies.delete(stop.form);
+  setReplyState(stop.form,false,'本轮已取消');
+  stop.form.elements.namedItem('question').focus();
+ });
+
  const cli=record=>record?.callMode==='CODEX_EXEC';
- const withTerminal=(renderHistory,current,label)=>function(...args){
-  const html=renderHistory.apply(this,args);
-  if(!cli(current(...args)))return html;
+ function replaceChat(html,view){
   const start=html.indexOf('<section class="panel code-chat-main">');
   const end=html.indexOf('</section>',start);
-  return start>=0&&end>=0?html.slice(0,start)+terminal(label)+html.slice(end+10):html;
+  return start>=0&&end>=0?html.slice(0,start)+view+html.slice(end+10):html;
+ }
+ const withConversation=(renderHistory,current,title)=>function(...args){
+  const html=renderHistory.apply(this,args);
+  return cli(current(...args))?replaceChat(html,conversation(title)):html;
  };
- codeChatPage=withTerminal(codeChatPage,codeSelectedTask,'代码分析对话');
- changeChatPage=withTerminal(changeChatPage,record=>record,'变更分析对话');
+ codeChatPage=withConversation(codeChatPage,codeSelectedTask,'代码分析对话');
+ changeChatPage=withConversation(changeChatPage,record=>record,'变更分析对话');
  const reviewChat=crChatView;
- crChatView=record=>cli(record)?terminal('用例分析对话'):reviewChat(record);
+ crChatView=record=>cli(record)?conversation('用例分析对话'):reviewChat(record);
  const requirementChat=localSessionChatPanel;
- localSessionChatPanel=(session,report)=>cli(session)?terminal('需求分析对话'):requirementChat(session,report);
+ localSessionChatPanel=(session,report)=>cli(session)?conversation('需求分析对话'):requirementChat(session,report);
  const history=cgChatView;
  cgChatView=function(record){
   const html=history(record);
   if(!cli(record) && S.aiCallModeByUser?.[S.role]!=='CODEX_EXEC')return html;
-  const start=html.indexOf('<section class="panel code-chat-main">');
-  const end=html.indexOf('</section>',start);
-  if(start<0||end<0)return html;
-  const native=`<section class="panel code-chat-main"><div class="panel-head"><h2>${esc(cgChatFunction)}对话</h2>${tag('Codex CLI')}</div><div class="panel-pad"><div class="row"><button class="primary small" disabled>继续同一 CLI 对话（可能计费）</button><button class="small danger" disabled>结束对话进程</button><span class="hint">本轮已完成 · CLI等待输入</span><button class="small" disabled>查看或手动保存 CLI 结果</button></div><section class="evidence mt"><h3>CLI 候选结果</h3>${label('CLI返回轮次',select('nativeResultRound',['请选择轮次','本轮 · 已保存 · 2条候选 · 部分结果/待澄清','上一轮 · 1条候选 · 声明完整'],''))}<p class="hint">有效候选 2 条</p><details class="evidence"><summary>原始 JSON</summary><pre>{"cases":[],"notes":[],"complete":false}</pre></details><div class="row mt"><button disabled class="small">本轮已保存</button><button disabled class="primary small">审核本轮候选</button></div></section><div tabindex="0" aria-label="历史对话内的原生CLI示意" style="margin-top:12px;min-height:420px;padding:18px;border-radius:8px;background:var(--terminal-background);color:var(--terminal-text);white-space:pre-wrap;overflow-wrap:anywhere">&gt;_ OpenAI Codex
-
-[原型静态示意，不连接进程、不调用模型]
-
-› 等待输入</div></div></section>`;
-  return html.slice(0,start)+native+html.slice(end+10);
+  return replaceChat(html,conversation(cgChatFunction+'对话',true));
  };
 })();
 </script>

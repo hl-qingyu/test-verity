@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 
 from app.core.config import Settings
 from app.core.errors import AppError
-from app.integrations import cli_reading, codex_config, codex_exec, input_estimate
+from app.integrations import cli_conversation, cli_reading, codex_config, codex_exec, input_estimate
 from app.integrations.terminal_gateway import TerminalGateway
 from app.integrations.terminal_policy import TerminalPolicy
 from app.integrations.terminal_result import TerminalResult
@@ -251,6 +251,7 @@ def run(
     cols=110,
     on_progress=None,
     initial_prompt=None,
+    conversation=False,
     images=(),
     capture=None,
     diagnostics=None,
@@ -258,6 +259,8 @@ def run(
     reading_guidance="",
 ):
     codex_exec.require_available()
+    if conversation and capture is None:
+        capture = TerminalResult()
     if os.name != "nt":
         raise AppError(503, "generation_terminal_windows_required")
     from winpty import PtyProcess
@@ -341,7 +344,12 @@ def run(
             SecretFilter(key).feed,
             capture,
             redact_event=lambda text: text.replace(key, "[REDACTED_API_KEY]"),
+            stream_filter=lambda: SecretFilter(key),
         )
+        if conversation:
+            return cli_conversation.run_turn(
+                gateway, resume_thread, model, initial_prompt, image_paths, on_progress, capture
+            )
         client_home = root / "client"
         client_home.mkdir(exist_ok=True)
         client_environment = {
@@ -508,6 +516,7 @@ def analyze(
         reading_files=reading_files,
         reading_guidance=reading_guidance,
         capture=TerminalResult(),
+        conversation=True,
         initial_prompt=(
             "请按本次固定 Skill 和契约，从指令中的阅读目录开始，完整读取全部固定资料，"
             "完成本次分析。"

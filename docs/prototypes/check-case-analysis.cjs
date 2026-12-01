@@ -34,6 +34,11 @@ ${block}
 const rows=crRecords(),r=crActive();assert.equal(rows.length,5);assert.equal(P().cases.length,12);crRecords();assert.equal(P().cases.length,12);assert.equal(r.findings.length,12);assert.equal(r.notes.length,2);
 const raw=crExportData(r,'report'),library=JSON.stringify(P().cases);
 let page=crView();assert.match(page,/分析问题/);assert.match(page,/固定依据与范围/);assert.doesNotMatch(page,/覆盖矩阵|设计覆盖率|分母/);assert.match(page,/F10/);assert.doesNotMatch(page,/F12/);crPage=2;page=crView();assert.match(page,/F12/);assert.match(page,/业务待澄清/);
+assert.match(page,/data-action="cr-history"[^>]*>历史对话/);
+assert.doesNotMatch(page,/id="cr-tab-chat"/);
+crAction('cr-tab','checks');crView();crAction('cr-history','');
+assert.match(crView(),/data-action="cr-history-close"[^>]*>返回用例分析/);
+crAction('cr-history-close','');assert.equal(crTab,'checks');crAction('cr-tab','findings');
 assert.doesNotMatch(crScope(r),/跨门店核销应拒绝/);assert.match(crEvidence(r,r.findings[0]),/需求 \/ 原型原文/);assert.match(crEvidence(r,{evidence:[{source:'CR-REQ',quote:'伪造原文'}]}),/没有可核对/);
 r.findings[0].title='<img src=x onerror=alert(1)>';crPage=1;assert.ok(crView().includes('&lt;img'));assert.ok(!crView().includes('<img src=x'));r.findings[0].title='跨门店核销预期与需求相反';
 crDetail('F01');assert.match(markup,/cr-detail-prev[^>]*disabled/);assert.doesNotMatch(footer,/cr-detail-prev/);values={state:'待确认',comment:''};crNavigate('F01','prev');assert.equal(modalContext.key,'F01');

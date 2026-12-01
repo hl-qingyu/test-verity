@@ -16,7 +16,7 @@ from app.db.session import get_engine
 from app.modules.auth import service as auth_service
 
 
-async def serve(websocket: WebSocket, authorize, read, write, schema):
+async def serve(websocket: WebSocket, authorize, read, write=None, schema=None):
     if not local_origin(websocket.headers.get("origin")):
         await websocket.close(code=1008)
         return
@@ -46,6 +46,11 @@ async def serve(websocket: WebSocket, authorize, read, write, schema):
     async def receive():
         nonlocal cursor
         while True:
+            if write is None:
+                if (await websocket.receive())["type"] == "websocket.disconnect":
+                    return
+                await websocket.close(code=1008)
+                return
             message = await websocket.receive_json()
             if not isinstance(message, dict):
                 raise ValueError("invalid_message")
@@ -75,6 +80,8 @@ async def serve(websocket: WebSocket, authorize, read, write, schema):
             cursor = page["next_cursor"]
             if page["chunks"]:
                 frame = {"type": "output", "chunks": page["chunks"]}
+                if write is None:
+                    frame["cursor"] = cursor
                 if page.get("resizes"):
                     frame["resizes"] = page["resizes"]
                 await websocket.send_json(frame)

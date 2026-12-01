@@ -591,6 +591,11 @@ dialog.modal {
     linear-gradient(180deg, var(--white), var(--paper));
 }
 
+.cli-conversation .form-field textarea:disabled {
+  background: var(--line-subtle);
+  color: var(--muted);
+}
+
 .risk-card {
   border-inline-start: 3px solid var(--accent-border);
   background: linear-gradient(100deg, #f9f6ff, var(--white) 44%);

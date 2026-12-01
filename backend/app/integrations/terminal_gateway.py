@@ -13,6 +13,7 @@ from websockets.exceptions import ConnectionClosed
 from websockets.http11 import Response
 from websockets.sync.server import serve
 
+from app.integrations.cli_conversation import message_event
 from app.integrations.terminal_policy import PolicyDenied
 
 
@@ -29,6 +30,7 @@ class TerminalGateway:
         redact,
         capture=None,
         redact_event=None,
+        stream_filter=None,
     ):
         self.token = secrets.token_urlsafe(32)
         self.policy = policy
@@ -42,6 +44,11 @@ class TerminalGateway:
         self.event_lock = Lock()
         self.event_path = diagnostics.with_name(diagnostics.name.split(".")[0] + ".rpc.enc.jsonl")
         self.redact_event = redact_event or redact
+        self.conversation_path = self.event_path.with_name(
+            self.event_path.name.replace(".rpc.", ".conversation.")
+        )
+        self.conversation_thread = policy.thread_id
+        self.stream_filter = stream_filter
         self.process = subprocess.Popen(
             args,
             cwd=work,
@@ -101,6 +108,32 @@ class TerminalGateway:
         except OSError:
             self.failed.set()
 
+    def record_message(self, message, filters):
+        params = message.get("params") or {}
+        if message.get("method") == "turn/started" and self.conversation_thread is None:
+            self.conversation_thread = params.get("threadId")
+        if not self.conversation_thread or params.get("threadId") != self.conversation_thread:
+            return
+        event = message_event(message)
+        if not event:
+            return
+        key = (event["turn"], event["id"])
+        if event["append"] and self.stream_filter:
+            if key not in filters:
+                filters[key] = self.stream_filter()
+            event["text"] = filters[key].feed(event["text"])
+        else:
+            filters.pop(key, None)
+            event["text"] = self.redact_event(event["text"])
+        if not event["text"]:
+            return
+        data = json.dumps(event, ensure_ascii=False).encode()
+        try:
+            with self.conversation_path.open("ab") as target:
+                target.write(self.cipher.encrypt(data) + b"\n")
+        except OSError:
+            self.failed.set()
+
     def record_event(self, event):
         # Keep failure evidence, never the user prompt or arbitrary RPC arguments.
         data = self.redact_event(
@@ -122,6 +155,7 @@ class TerminalGateway:
         pending_lock = Lock()
 
         def responses():
+            filters = {}
             try:
                 while line := self.process.stdout.readline():
                     message = json.loads(line)
@@ -154,9 +188,10 @@ class TerminalGateway:
                             continue
                         with pending_lock:
                             pending_user_inputs.add(message["id"])
-                    connection.send(line.decode().rstrip("\r\n"))
+                    self.record_message(message, filters)
                     if self.capture:
                         self.capture.receive(message)
+                    connection.send(line.decode().rstrip("\r\n"))
             except (OSError, ValueError, ConnectionClosed):
                 pass
             finally:

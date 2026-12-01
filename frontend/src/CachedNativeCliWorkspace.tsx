@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import type { NativeCliWorkspace } from './NativeCliWorkspace';
 
 const TerminalWorkspace = lazy(() =>
-  import('./NativeCliWorkspace').then((module) => ({ default: module.NativeCliWorkspace })),
+  import('./CliConversation').then((module) => ({ default: module.CliConversation })),
 );
 
 export function CachedNativeCliWorkspace(props: ComponentProps<typeof NativeCliWorkspace>) {
@@ -17,7 +17,7 @@ export function CachedNativeCliWorkspace(props: ComponentProps<typeof NativeCliW
       fallback={
         props.open ? (
           <p className="panel-pad muted" role="status">
-            正在加载 CLI 终端…
+            正在加载 CLI 对话…
           </p>
         ) : null
       }

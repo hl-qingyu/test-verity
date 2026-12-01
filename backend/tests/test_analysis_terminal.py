@@ -1,4 +1,4 @@
-"""Real ConPTY and module contracts with synthetic inputs and a loopback provider."""
+"""Real Codex conversations and module contracts with synthetic inputs."""
 
 import json
 import os
@@ -179,8 +179,10 @@ class AnalysisTerminalTests(unittest.TestCase):
                 session = self.client.get(base).json()["session"]
                 self.assertEqual(session["turn_status"], "completed")
                 self.assertTrue(session["resumable"])
-                chunks = codex_terminal.output(spec["identity"], spec["execution"])["chunks"]
-                self.assertIn("OpenAI Codex", "".join(chunks))
+                history = self.client.get(base + "/history").json()["items"]
+                self.assertEqual(history[-1]["text"], raw)
+                self.assertEqual(history[-1]["role"], "assistant")
+                self.assertFalse(any("<environment_context>" in item["text"] for item in history))
                 self.assertEqual(self.client.get(base + "/results").json()["items"], [])
 
     def test_resume_identity_and_completed_candidate_rounds_are_record_owned(self):
@@ -220,15 +222,23 @@ class AnalysisTerminalTests(unittest.TestCase):
             )
             event(spec["execution"], "first", status="running", method="turn/started")
             event(spec["execution"], "first", status="completed")
-            request = {"request_id": str(uuid4()), "resume": True}
+            request = {"request_id": str(uuid4()), "question": "Check saved evidence."}
             first = self.client.post(base, json=request, headers=test_auth.ORIGIN)
             self.assertEqual(first.status_code, 202, first.text)
             execution_id = first.json()["session"]["id"]
             with self.factory() as db:
                 row = db.get(AnalysisTerminalResume, execution_id)
                 self.assertEqual((row.record_id, row.status), (key, "QUEUED"))
+                self.assertEqual(
+                    terminal_service.resume_question(row.ai_config), request["question"]
+                )
+                self.assertNotIn(request["question"], json.dumps(row.ai_config))
             repeat = self.client.post(base, json=request, headers=test_auth.ORIGIN)
             self.assertEqual(repeat.json()["session"]["id"], execution_id)
+            conflict = self.client.post(
+                base, json={**request, "question": "Different question."}, headers=test_auth.ORIGIN
+            )
+            self.assertEqual(conflict.status_code, 409)
             for index, (turn, status, answer) in enumerate(
                 (
                     ("first", "completed", report),
@@ -277,4 +287,5 @@ class AnalysisTerminalTests(unittest.TestCase):
                 self.assertEqual(row.status, "COMPLETED")
             self.login()
             self.assertEqual(self.client.get(base).status_code, 403)
+            self.assertEqual(self.client.get(base + "/history").status_code, 403)
             self.assertEqual(self.client.get(base + "/results/" + items[0]["id"]).status_code, 403)

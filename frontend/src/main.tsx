@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import './prototype-directory.css';
 import './analysis-acceptance.css';
-import '@xterm/xterm/css/xterm.css';
 import './cli-workspace.css';
 import './prototype-link-pages.css';
 import './risk-reports.css';

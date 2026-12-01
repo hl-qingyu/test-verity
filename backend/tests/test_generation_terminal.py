@@ -1,4 +1,4 @@
-"""Generation runs in the visible native CLI; synthetic model only, no billed request."""
+"""Codex generation and resume using synthetic model responses."""
 
 import base64
 import json
@@ -18,7 +18,7 @@ from test_codex_probe import FakeProvider
 
 from app.core.config import Settings
 from app.core.errors import AppError
-from app.integrations import ai_client, codex_terminal
+from app.integrations import ai_client, cli_conversation, codex_terminal
 from app.integrations.terminal_policy import PolicyDenied
 from app.integrations.terminal_result import TerminalResult
 
@@ -202,10 +202,14 @@ class RealGenerationTerminalTests(unittest.TestCase):
                         encoding="utf-8"
                     )
                 )
-                output = codex_terminal.output(identity, 9)
-                self.assertEqual(output["resizes"][0], {"index": 0, "rows": 30, "cols": 110})
+                root = codex_terminal.directory(identity)
+                output = cli_conversation.read_events(
+                    root / "output" / "9.conversation.enc.jsonl", 0
+                )
                 self.assertEqual(answer, '{"cases":[],"notes":[],"complete":true}')
-                self.assertIn("OpenAI Codex", "".join(output["chunks"]))
+                self.assertEqual(output["chunks"][-1]["text"], answer)
+                self.assertEqual(output["chunks"][-1]["role"], "assistant")
+                self.assertEqual(codex_terminal.output(identity, 9)["chunks"], [])
                 self.assertEqual(stats["cli_terminal_id"], identity)
                 self.assertEqual(stats["output_characters"], len(answer))
                 self.assertEqual(
@@ -379,7 +383,7 @@ class RealGenerationTerminalTests(unittest.TestCase):
                 self.assertIn("SECOND_STRUCTURED_PAGE", returned)
                 self.assertIn(base64.b64encode(png).decode(), returned)
 
-    def test_native_tui_uses_upstream_filesystem_for_full_large_input(self):
+    def test_conversation_uses_upstream_filesystem_for_full_large_input(self):
         text = "标准文件服务完整原文🌱" * 100000 + "END_OF_FULL_INPUT"
         _, requests = self.run_generation([{"type": "input_text", "text": text}], "native_file")
         self.assertEqual(len(requests), 2)
