@@ -1,14 +1,17 @@
 """Set RUN_AUTH_DB_TESTS=1 to verify migrated PostgreSQL inside rollback-only transactions."""
 
+import base64
 import os
 import secrets
 import unittest
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from PIL import Image
 from pydantic import ValidationError
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import OperationalError
@@ -141,7 +144,8 @@ class AuthDatabaseTests(unittest.TestCase):
         response = self.login(name=self.admin_name.upper())
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
-            set(response.json()), {"id", "login_name", "display_name", "platform_role"}
+            set(response.json()),
+            {"id", "login_name", "display_name", "platform_role", "has_avatar", "updated_at"},
         )
         cookie_header = response.headers["set-cookie"]
         self.assertIn("HttpOnly", cookie_header)
@@ -193,6 +197,95 @@ class AuthDatabaseTests(unittest.TestCase):
             db.commit()
         self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
         self.assertEqual(self.login().status_code, 401)
+
+    def test_self_profile_updates_atomically_and_keeps_current_session(self) -> None:
+        self.assertEqual(self.login(self.member_name).status_code, 200)
+        old_token = self.session_cookie()
+        self.client.cookies.clear()
+        me = self.login(self.member_name).json()
+        token = self.session_cookie()
+        path = "/api/auth/me"
+        payload = {
+            "login_name": self.admin_name,
+            "display_name": "更新后的显示名",
+            "updated_at": me["updated_at"],
+        }
+        self.assertEqual(self.client.patch(path, headers=ORIGIN, json=payload).status_code, 409)
+        self.assertEqual(self.read_me(old_token).status_code, 200)
+        self.assertEqual(self.client.get(path).json(), me)
+
+        payload["login_name"] = (self.prefix + "_renamed").upper()
+        self.assertEqual(self.client.patch(path, json=payload).status_code, 403)
+        self.assertEqual(
+            self.client.patch(
+                path, headers=ORIGIN, json={**payload, "platform_role": "ADMIN"}
+            ).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.patch(
+                path, headers=ORIGIN, json={**payload, "avatar_base64": "QUJDRA=="}
+            ).json(),
+            {"detail": "invalid_avatar"},
+        )
+        self.assertEqual(self.client.get(path).json(), me)
+        original = BytesIO()
+        Image.new("RGBA", (300, 400), (40, 80, 120, 200)).save(original, format="PNG")
+        result = self.client.patch(
+            path,
+            headers=ORIGIN,
+            json={**payload, "avatar_base64": base64.b64encode(original.getvalue()).decode()},
+        )
+        self.assertEqual(result.status_code, 200, result.text)
+        saved = result.json()
+        self.assertEqual(saved["login_name"], payload["login_name"].lower())
+        self.assertEqual(saved["display_name"], payload["display_name"])
+        self.assertEqual(saved["platform_role"], "USER")
+        self.assertTrue(saved["has_avatar"])
+        self.assertEqual(self.read_me(token).json(), saved)
+        self.assertEqual(self.read_me(old_token).status_code, 401)
+        self.assertEqual(self.client.patch(path, headers=ORIGIN, json=payload).status_code, 409)
+        avatar = self.client.get(f"{path}/avatar")
+        self.assertEqual(avatar.headers["content-type"], "image/webp")
+        with Image.open(BytesIO(avatar.content)) as image:
+            self.assertEqual(image.size, (256, 256))
+        display_only = {**payload, "updated_at": saved["updated_at"], "display_name": "再改名字"}
+        saved = self.client.patch(path, headers=ORIGIN, json=display_only).json()
+        self.assertTrue(saved["has_avatar"])
+        removed = self.client.patch(
+            path,
+            headers=ORIGIN,
+            json={**display_only, "updated_at": saved["updated_at"], "avatar_base64": None},
+        )
+        self.assertFalse(removed.json()["has_avatar"])
+        self.assertEqual(self.client.get(f"{path}/avatar").status_code, 404)
+
+    def test_self_password_checks_current_secret_and_revokes_every_session(self) -> None:
+        self.assertEqual(self.login(self.member_name).status_code, 200)
+        old_token = self.session_cookie()
+        self.client.cookies.clear()
+        self.assertEqual(self.login(self.member_name).status_code, 200)
+        token = self.session_cookie()
+        new_password = secrets.token_urlsafe(18)
+        path = "/api/auth/me/password"
+        payload = {"password": new_password, "confirm_password": new_password}
+        wrong = self.client.post(
+            path, headers=ORIGIN, json={**payload, "current_password": "incorrect"}
+        )
+        self.assertEqual(wrong.status_code, 422)
+        self.assertEqual(wrong.json(), {"detail": "incorrect_current_password"})
+        self.assertEqual(self.read_me(old_token).status_code, 200)
+        self.assertEqual(self.read_me(token).status_code, 200)
+        result = self.client.post(
+            path, headers=ORIGIN, json={**payload, "current_password": self.password}
+        )
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json(), {"changed": True})
+        self.assertIsNone(self.session_cookie())
+        self.assertEqual(self.read_me(old_token).status_code, 401)
+        self.assertEqual(self.read_me(token).status_code, 401)
+        self.assertEqual(self.login(self.member_name).status_code, 401)
+        self.assertEqual(self.login(self.member_name, new_password).status_code, 200)
 
     def test_unknown_accounts_cannot_bypass_ip_limit(self) -> None:
         with patch("app.modules.auth.service.verify_password", return_value=False):

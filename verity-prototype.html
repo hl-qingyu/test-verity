@@ -100,15 +100,34 @@ body.sidebar-dragging,body.sidebar-dragging *{cursor:col-resize!important;user-s
 }
 @media(max-width:900px){aside.sidebar{width:min(280px,85vw)}.shell{margin-left:0}.sidebar-resize{display:none}.sidebar-toggle{right:12px;top:29px}.sidebar .brand{padding-right:45px}}
 
-/* Account actions live in the top-right avatar dropdown. */
+/* Sidebar account controls */
+.sidebar .sidebar-account{margin:0 12px 12px}
+.sidebar .sidebar-account .account-trigger{gap:10px;padding:10px}
+.sidebar-account-label{min-width:0;flex:1;font-size:13px}
+.sidebar-account-label :is(strong,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sidebar-account-label small{font-size:11.5px;color:var(--muted)}
+.sidebar-account .account-dropdown{top:auto;bottom:calc(100% + 4px);left:0;right:auto;width:min(250px,80vw);max-height:calc(100dvh - 82px);overflow-y:auto}
+.sidebar-collapsed .sidebar-account-label,.sidebar-collapsed .sidebar-account .account-trigger>svg{display:none}
+.account-menu-action{display:flex;justify-content:flex-start;width:100%;gap:10px;padding:11px 12px;border:0;border-radius:7px;background:transparent;font-size:13px}
+.account-menu-action .icon{width:17px;height:17px}
+.account-menu-info{overflow-wrap:anywhere}
+.account-avatar{overflow:hidden}
+.account-avatar img{width:100%;height:100%;object-fit:cover}
+.account-avatar-editor{display:flex;align-items:center;gap:12px}
+.account-avatar-editor .avatar{width:64px;height:64px;font-size:23px}
+.account-avatar-options{min-width:0}
+.account-avatar-options>strong{display:block;margin-bottom:6px;font-size:13px}
+.account-avatar-options .hint{margin-top:5px}
+.account-self-form{display:grid;gap:12px}
+#dialog:has(.account-self-form){width:min(440px,calc(100vw - 32px))}
+#accountAvatarClear[hidden]{display:none}
 .account-menu{position:relative;z-index:60}
 .account-trigger{display:flex;align-items:center;gap:5px;padding:4px 6px;border:1px solid transparent;border-radius:9px;cursor:pointer;list-style:none}
 .account-trigger::-webkit-details-marker{display:none}
 .account-trigger>svg{width:13px;height:13px;color:var(--muted);transition:transform .15s}
 .account-menu[open] .account-trigger>svg{transform:rotate(180deg)}
 .account-trigger:hover,.account-menu[open] .account-trigger{background:var(--surface-hover);border-color:var(--line)}
-.account-trigger:focus-visible,.account-logout:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.topbar-right .account-menu .avatar{display:grid}
+.account-trigger:focus-visible,.account-menu-action:focus-visible,.account-logout:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .account-dropdown{position:absolute;right:0;top:calc(100% + 9px);width:260px;max-width:calc(100vw - 28px);padding:8px;background:#fff;border:1px solid var(--control-border);border-radius:12px;box-shadow:0 14px 32px #241b4026}
 .account-menu-info{display:flex;flex-direction:column;gap:5px;padding:12px 12px 14px;border-bottom:1px solid var(--line)}
 .account-menu-info strong{font-size:13px;color:var(--ink-secondary)}
@@ -2658,8 +2677,13 @@ html:has(dialog:modal){overflow:hidden}
 <link rel="stylesheet" href="./frontend/src/analysis-acceptance.css">
 </head>
 <body>
-<aside class="sidebar" aria-label="主导航"><button id="sidebarToggle" class="sidebar-toggle" type="button" aria-label="收起侧栏" aria-expanded="true" aria-controls="nav" title="收起侧栏"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m10 4-4 4 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div id="sidebarResize" class="sidebar-resize" role="separator" aria-label="调整侧栏宽度" aria-orientation="vertical" aria-valuemin="200" aria-valuemax="360" aria-valuenow="224" tabindex="0" title="拖动调整宽度；双击恢复默认；方向键微调"></div><div class="brand"><span class="owl-host" data-owl-size="40" data-owl-follow data-owl-wave aria-hidden="true"></span><div><strong>质序</strong><small>软件质量分析平台</small></div></div><div class="project-pick"><details class="project-switch" id="projectSelect"><summary aria-label="切换项目"><span class="project-icon" id="projectIcon" aria-hidden="true"></span><span class="project-current"><span class="project-caption">当前项目</span><strong id="projectCurrentName"></strong></span><svg class="project-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="project-dropdown"><div class="project-dropdown-heading">切换项目</div><div id="projectOptions" class="project-options" aria-label="可选项目"></div><button class="collapsed-project-create" data-action="new-project">＋ 创建项目</button></div></details><button class="project-create" data-action="new-project" aria-label="创建项目" title="创建项目">+</button></div><nav class="nav-scroll" id="nav"></nav><div id="prototypeTaskCard"></div></aside>
-<div class="shell"><header class="topbar"><div class="row"><button class="mobile-toggle ghost small" data-action="menu" aria-label="展开导航">☰</button><div class="breadcrumb"><span>工作空间</span><span>/</span><span id="crumbProject"></span><span>/</span><strong id="crumbPage"></strong></div></div><div class="topbar-right"><span class="demo-label">原型 v1.1 · 14 列用例</span><button class="ghost small" data-action="help" aria-label="原型说明" id="helpIcon"></button><button type="button" class="ghost small notification-trigger" data-action="owl-notifications" aria-label="通知" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9 M10 21h4"/></svg></button><details class="account-menu" id="accountMenu"><summary class="account-trigger" aria-label="打开账号菜单" title="账号菜单"><span class="avatar" aria-hidden="true">林</span><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="account-dropdown"><div class="account-menu-info"><strong>林晓 · 质量团队</strong><span id="roleLabel">平台管理员</span><span class="account-demo-caption">示例账号 · 原型演示</span></div><label class="account-role-label">体验角色<select id="roleSelect"><option>平台管理员</option><option>测试</option><option>开发</option><option>产品</option><option>经理</option><option>项目负责人</option><option>项目成员</option></select></label><div class="account-menu-divider"></div><a class="account-logout" href="file:///D:/Project/test-verity/docs/prototypes/auth-accounts.html#login"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4H4v12h4m4-10 4 4-4 4m-4-4h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>退出登录</a><p class="account-demo-caption">演示操作：跳转到登录原型，不影响正式登录状态。</p></div></details></div></header><main class="main" id="main"></main></div>
+<aside class="sidebar" aria-label="主导航"><button id="sidebarToggle" class="sidebar-toggle" type="button" aria-label="收起侧栏" aria-expanded="true" aria-controls="nav" title="收起侧栏"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m10 4-4 4 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div id="sidebarResize" class="sidebar-resize" role="separator" aria-label="调整侧栏宽度" aria-orientation="vertical" aria-valuemin="200" aria-valuemax="360" aria-valuenow="224" tabindex="0" title="拖动调整宽度；双击恢复默认；方向键微调"></div><div class="brand"><span class="owl-host" data-owl-size="40" data-owl-follow data-owl-wave aria-hidden="true"></span><div><strong>质序</strong><small>软件质量分析平台</small></div></div><div class="project-pick"><details class="project-switch" id="projectSelect"><summary aria-label="切换项目"><span class="project-icon" id="projectIcon" aria-hidden="true"></span><span class="project-current"><span class="project-caption">当前项目</span><strong id="projectCurrentName"></strong></span><svg class="project-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="project-dropdown"><div class="project-dropdown-heading">切换项目</div><div id="projectOptions" class="project-options" aria-label="可选项目"></div><button class="collapsed-project-create" data-action="new-project">＋ 创建项目</button></div></details><button class="project-create" data-action="new-project" aria-label="创建项目" title="创建项目">+</button></div><nav class="nav-scroll" id="nav"></nav><div id="prototypeTaskCard"></div>
+<details class="account-menu sidebar-account" id="accountMenu"><summary class="account-trigger" aria-label="打开账号菜单" title="账号菜单"><span class="avatar account-avatar" id="accountAvatar" aria-hidden="true">林</span><span class="sidebar-account-label"><strong id="accountSidebarName">林晓</strong><small id="accountSidebarRole">平台管理员</small></span><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="account-dropdown"><div class="account-menu-info"><strong id="accountMenuName">林晓</strong><span id="accountLoginLabel">账号：lin.xiao</span><span id="roleLabel">平台管理员</span><span class="account-demo-caption">示例账号 · 原型演示</span></div><label class="account-role-label">体验角色<select id="roleSelect"><option>平台管理员</option><option>测试</option><option>开发</option><option>产品</option><option>经理</option><option>项目负责人</option><option>项目成员</option></select></label><div class="account-menu-divider"></div>
+<button type="button" class="account-menu-action" data-action="account-profile" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 8a4 4 0 1 0-8 0 4 4 0 0 0 8 0z M4 21a8 8 0 0 1 16 0"/></svg>个人资料</button>
+<button type="button" class="account-menu-action" data-action="account-password" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3 M5 10h14v11H5z M12 14v3"/></svg>修改密码</button>
+<a class="account-logout" href="file:///D:/Project/test-verity/docs/prototypes/auth-accounts.html#login"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4H4v12h4m4-10 4 4-4 4m-4-4h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>退出登录</a><p class="account-demo-caption">演示操作：跳转到登录原型，不影响正式登录状态。</p></div></details>
+</aside>
+<div class="shell"><header class="topbar"><div class="row"><button class="mobile-toggle ghost small" data-action="menu" aria-label="展开导航">☰</button><div class="breadcrumb"><span>工作空间</span><span>/</span><span id="crumbProject"></span><span>/</span><strong id="crumbPage"></strong></div></div><div class="topbar-right"><span class="demo-label">原型 v1.1 · 14 列用例</span><button class="ghost small" data-action="help" aria-label="原型说明" id="helpIcon"></button><button type="button" class="ghost small notification-trigger" data-action="owl-notifications" aria-label="通知" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9 M10 21h4"/></svg></button></div></header><main class="main" id="main"></main></div>
 <dialog class="modal" id="dialog" aria-labelledby="modalTitle"></dialog><div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
 
@@ -3442,7 +3466,7 @@ function filtered(items,fields=['title','id']){return items.filter(x=>fields.som
 function coverage(p=P()){const rules=p.rules.filter(r=>r.status==='已确认');const full=rules.filter(r=>r.coverage==='完整覆盖').length;const partial=rules.filter(r=>r.coverage==='部分覆盖').length;const unknown=rules.filter(r=>r.coverage==='待判断').length;return{total:rules.length,full,partial,unknown,uncovered:rules.length-full-partial-unknown,pct:rules.length?Math.round(full/rules.length*100):0}}
 function binding(module){const b=P().bindings[module];return {skill:S.skills.find(x=>x.id===b.skill)}}
 function bindingBar(module){const {skill}=binding(module);return `<div class="row hint mt">${icon('spark')} ${esc(skill?.name)} · v${skill?.version} <span>／</span> ${esc(personalAI().model||'演示模型')}</div>`}
-function render(){if(!P())return emptyProjectView();ovReset();if(page==='interfaces'){page='documents';history.replaceState(null,'','#documents')}if(!routes[page])page='overview';document.title=`${routes[page][0]} · 质序 Verity`;document.getElementById('projectIcon').innerHTML=icon('box');document.getElementById('helpIcon').innerHTML=icon('info');document.getElementById('projectCurrentName').textContent=P().name;document.getElementById('projectCurrentName').title=P().name;document.getElementById('projectOptions').innerHTML=visibleProjects().map(p=>`<button type="button" class="project-option ${P().id===p.id?'selected':''}" data-action="select-project" data-id="${esc(p.id)}" ${P().id===p.id?'aria-current="true"':''} title="${esc(p.name)}"><span>${esc(p.name)}</span><span class="project-selected-mark" aria-hidden="true">${P().id===p.id?'✓':''}</span></button>`).join('');document.getElementById('roleSelect').value=S.role;document.getElementById('roleLabel').textContent=S.role;document.getElementById('crumbProject').textContent=P().name;document.getElementById('crumbPage').textContent=routes[page][0];
+function render(){if(!P())return emptyProjectView();ovReset();if(page==='interfaces'){page='documents';history.replaceState(null,'','#documents')}if(!routes[page])page='overview';document.title=`${routes[page][0]} · 质序 Verity`;document.getElementById('projectIcon').innerHTML=icon('box');document.getElementById('helpIcon').innerHTML=icon('info');document.getElementById('projectCurrentName').textContent=P().name;document.getElementById('projectCurrentName').title=P().name;document.getElementById('projectOptions').innerHTML=visibleProjects().map(p=>`<button type="button" class="project-option ${P().id===p.id?'selected':''}" data-action="select-project" data-id="${esc(p.id)}" ${P().id===p.id?'aria-current="true"':''} title="${esc(p.name)}"><span>${esc(p.name)}</span><span class="project-selected-mark" aria-hidden="true">${P().id===p.id?'✓':''}</span></button>`).join('');document.getElementById('roleSelect').value=S.role;document.getElementById('roleLabel').textContent=S.role;document.getElementById('accountSidebarRole').textContent=S.role;document.getElementById('crumbProject').textContent=P().name;document.getElementById('crumbPage').textContent=routes[page][0];
 const navItem=k=>`<button class="nav-item ${page===k?'active':''}" data-action="nav" data-id="${k}" title="${esc(routes[k][0])}" aria-label="${esc(routes[k][0])}" ${page===k?'aria-current="page"':''}>${icon(routes[k][1])}<span class="nav-text">${routes[k][0]}</span></button>`;
 document.getElementById('nav').innerHTML=navItem('overview')+'<div class="nav-label">项目资料</div>'+['documents','prototypes','cases'].map(navItem).join('')+'<div class="nav-label">AI 分析工作台</div>'+modules.map(m=>navItem(m[0])).join('')+'<div class="nav-label">配置与管理</div>'+['skills','ai-acceptance','project','platform'].filter(k=>k!=='ai-acceptance'||admin()).map(navItem).join('');
 const views={overview:viewOverview,documents:viewDocuments,prototypes:viewPrototypes,requirements:viewRequirements,cases:viewCases,generate:viewGenerate,coverage:viewCoverage,code:viewCode,changes:viewChanges,skills:viewSkills,'ai-acceptance':viewAIAcceptance,project:viewProject,platform:viewPlatform};const main=document.getElementById('main');
@@ -9362,12 +9386,109 @@ function reportMarkdown(t){const s=t.snapshot||{};let out=`# ${t.title}\n\n> HTM
 function zipStore(entries){const enc=new TextEncoder(),parts=[],central=[];let offset=0;const crc=bytes=>{let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=c&1?0xedb88320^(c>>>1):c>>>1}return(c^0xffffffff)>>>0};const header=(length)=>{const bytes=new Uint8Array(length);return[bytes,new DataView(bytes.buffer)]};for(const [name,text]of entries){const n=enc.encode(name),d=enc.encode(text),sum=crc(d);let[b,v]=header(30);v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint32(14,sum,true);v.setUint32(18,d.length,true);v.setUint32(22,d.length,true);v.setUint16(26,n.length,true);parts.push(b,n,d);let[c,w]=header(46);w.setUint32(0,0x02014b50,true);w.setUint16(4,20,true);w.setUint16(6,20,true);w.setUint32(16,sum,true);w.setUint32(20,d.length,true);w.setUint32(24,d.length,true);w.setUint16(28,n.length,true);w.setUint32(42,offset,true);central.push(c,n);offset+=30+n.length+d.length;}const size=central.reduce((a,b)=>a+b.length,0);let[e,v]=header(22);v.setUint32(0,0x06054b50,true);v.setUint16(8,entries.length,true);v.setUint16(10,entries.length,true);v.setUint32(12,size,true);v.setUint32(16,offset,true);return new Blob([...parts,...central,e],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});}
 function xlsxCases(cases){const headings=CASE_COLUMNS.map(x=>x[1]);const xml=v=>esc(String(v??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,''));const rows=[headings,...cases.map(c=>caseRow(c))];const sheet=`<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="14" width="24" customWidth="1"/></cols><sheetData>${rows.map((r,i)=>`<row r="${i+1}">${r.map((v,j)=>`<c r="${String.fromCharCode(65+j)}${i+1}" t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;return zipStore([['[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'],['_rels/.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],['xl/workbook.xml','<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="测试用例" sheetId="1" r:id="rId1"/></sheets></workbook>'],['xl/_rels/workbook.xml.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'],['xl/worksheets/sheet1.xml',sheet]]);}
 function startTask(){if(modalContext?.module==='code'){startCodeTask();return;}const d=formData('taskForm');if(!d)return;const form=document.getElementById('taskForm'),p=P(),chosen=[...form.querySelectorAll('[name=rule]:checked')].map(x=>x.value),selectedRepos=[...form.querySelectorAll('[name=repo]:checked')].map(x=>p.repos[+x.value]);const sourceDocs=['requirements','code'].includes(d.module)?[...form.querySelectorAll('[name=sourceDoc]:checked')].map(x=>p.docs.find(f=>f.id===x.value)).filter(Boolean):[];if(d.module==='requirements'){if(!sourceDocs.length)return error('请至少选择一份原始资料');d.inputMode=sourceDocs.some(f=>!f.sample)?'uploaded':'sample';}if(d.module==='requirements'&&sourceDocs.some(f=>f.type==='GITHUB'&&![...form.querySelectorAll('[name=sourceFile]:checked')].some(x=>x.dataset.sourceId===f.id)))return error('每份已选GitHub资料至少选择一个文件');const sourceRoles=Object.fromEntries(sourceDocs.map(f=>[f.id,requirementAnalysisRole(f)]));const codeTask=['code','changes'].includes(d.module),selectedFiles=codeTask?pickerFiles().filter(f=>filePicker.selected.has(f.key)):[];if(codeTask&&!selectedFiles.length)return error('请至少勾选一个分析文件');const {skill}=binding(d.module);const rules=d.module==='requirements'?requirementCandidates(sourceDocs,sourceRoles):clone(p.rules.filter(r=>chosen.includes(r.id)));const t={id:'AN-'+String(p.tasks.length+1).padStart(3,'0'),module:d.module,title:d.title,status:'分析中',time:new Date().toLocaleString('sv-SE').slice(0,16),skill:skill.name+' v'+skill.version,model:personalAI().model||'演示模型',progress:0,draft:rules.some(r=>r.status!=='已确认')||!rules.length,snapshot:{rules,cases:clone(p.cases),issues:clone(p.issues.filter(i=>!chosen.length||chosen.includes(i.rule))),repos:codeTask?[...new Set(selectedFiles.map(f=>f.repo+' @ '+f.sha))]:selectedRepos.map(r=>r.name+' @ '+r.commit),docs:(d.module==='requirements'?sourceDocs:p.docs.filter(x=>d.inputMode==='sample'?x.sample:!x.sample)).map(x=>x.name+' @ '+(x.materialKind==='prototype'&&['GITHUB','LINK'].includes(x.type)?'当次依据':x.version)),documentSources:sourceDocs.map((f,i)=>({...requirementAnalysisSnapshot(f,sourceRoles[f.id],form),documentId:docRoot(f),group:f.group||'',order:i+1,role:sourceRoles[f.id],scope:f.type==='GITHUB'?'所选固定提交文件':f.type==='LINK'?'链接地址（未保存页面快照）':'全文 / 整张截图',linkBindings:clone(f.linkBindings||[]),})),skill:clone(skill),focus:d.focus,scope:codeTask?selectedFiles.map(f=>f.repo+' / '+f.path).join('\n'):undefined,selectedFiles:codeTask?selectedFiles.map(({repo,path,sha,source,directory})=>({repo,path,sha,source,directory})):[],codeVersions:codeTask?filePicker.repos.filter(r=>selectedFiles.some(f=>f.repo===r.name)).map(({name,refType,ref,sha,source,directory})=>({name,refType,ref,sha,source:source||'github',directory:directory||''})):[],base:d.base,head:d.head},inputMode:d.inputMode};if(d.inputMode==='sample'){t.snapshot.docs=t.snapshot.docs.length?t.snapshot.docs:['内置扫码核销演示包 · v1.2'];if(!t.snapshot.repos.length&&['code','changes'].includes(t.module))t.snapshot.repos=['内置虚构 server @ 8f31b2a','内置虚构 app @ 4c90de1'];if(!rules.length&&d.module!=='requirements'){t.snapshot.rules=clone(DEFAULT_RULES);t.snapshot.issues=clone(ISSUES);t.draft=true}t.snapshot.generated=[clone(EXTRA_CASE)];if(chosen.length&&!chosen.includes('R-004'))t.snapshot.generated=clone(DEFAULT_CASES.filter(c=>chosen.includes(c.rule)));if(t.module==='generate')t.snapshot.generated=t.snapshot.generated.map(c=>normalizeCase({...c,source:'AI 生成（模拟）',result:'未执行',tester:'',resultOrigin:'未执行'}));}p.tasks.unshift(t);save();closeModal();navigate(t.module);taskDetail(t.id);const key=p.id+':'+t.id;const timer=setInterval(()=>{if(t.status!=='分析中'){clearInterval(timer);return}t.progress++;if(t.progress>=4){clearInterval(timer);taskTimers.delete(key);if(t.inputMode==='uploaded'){t.status='待接入';t.result='文件已登记；真实解析和 AI 处理尚未接入'}else{t.status='已完成';t.result=({requirements:`生成 ${t.snapshot.rules.length} 条示例验收点，待人工确认`,generate:`生成 ${t.snapshot.generated.length} 条候选用例，待审阅入库`,coverage:'已生成用例设计覆盖矩阵及质量建议',code:`${t.snapshot.issues.filter(i=>i.severity==='高').length} 项偏差，${t.snapshot.issues.filter(i=>i.severity!=='高').length} 项证据不足`,changes:'已生成行为变化与建议回归范围'})[t.module]}}save();if(P().id===p.id){if(page===t.module||page==='overview')render();if(modalContext?.type==='task-detail'&&modalContext.id===t.id)taskDetail(t.id)}},550);taskTimers.set(key,timer);}
+const accountDemo = {loginName:'lin.xiao',displayName:'林晓',avatar:null};
+const accountAvatarTypes = ['image/jpeg','image/png','image/webp'];
+
+function renderAccountAvatar(target,name,source){
+  target.textContent=Array.from(name.trim())[0]||'质';
+  if(source){
+    const image=document.createElement('img');
+    image.alt='';
+    image.src=source;
+    target.replaceChildren(image);
+  }
+}
+
+function accountDemoDialog(kind){
+  const menu=document.getElementById('accountMenu');
+  menu.open=false;
+  menu.querySelector('summary').focus();
+  const profile=kind==='profile';
+  const body=profile
+    ? `<form id="accountDemoForm" class="account-self-form">
+        <div class="account-avatar-editor"><span class="avatar account-avatar" id="accountAvatarPreview" aria-hidden="true"></span><div class="account-avatar-options"><strong>头像</strong>
+          <div class="row"><input type="file" id="accountAvatarFile" accept="image/jpeg,image/png,image/webp" aria-label="选择头像图片"><button type="button" id="accountAvatarClear" class="ghost" hidden>使用默认头像</button></div>
+          <p class="hint">JPG、PNG 或 WebP 静态图片，最大 2 MB</p>
+        </div></div>
+        ${label('账号',`<input name="login_name" value="${esc(accountDemo.loginName)}" minlength="3" maxlength="64" autocomplete="off" required>`)}
+        ${label('显示名',`<input name="display_name" value="${esc(accountDemo.displayName)}" maxlength="80" autocomplete="off" required>`)}
+      </form>`
+    : `<form id="accountDemoForm" class="account-self-form">
+        ${label('当前密码','<input name="current_password" type="password" autocomplete="off" maxlength="128" required>')}
+        ${label('新密码','<input name="password" type="password" autocomplete="off" minlength="8" maxlength="128" required>')}
+        ${label('确认新密码','<input name="confirm_password" type="password" autocomplete="off" minlength="8" maxlength="128" required>')}
+        <p class="hint">新密码为 8–128 个字符。正式页面保存后请重新登录。</p>
+      </form>`;
+  openModal(profile?'个人资料':'修改密码',body,btn('取消','close')+btn('保存','account-demo-save','','primary'));
+  const form=document.getElementById('accountDemoForm');
+  modalContext={type:'account-demo',kind,avatar:accountDemo.avatar};
+  const context=modalContext;
+  if(profile){
+    const preview=document.getElementById('accountAvatarPreview'),clear=document.getElementById('accountAvatarClear');
+    const refresh=()=>{
+      renderAccountAvatar(preview,form.elements.display_name.value,context.avatar);
+      clear.hidden=!context.avatar;
+    };
+    form.elements.display_name.addEventListener('input',refresh);
+    clear.addEventListener('click',()=>{
+      context.avatar=null;
+      document.getElementById('modalError').textContent='';
+      refresh();
+    });
+    document.getElementById('accountAvatarFile').addEventListener('change',async event=>{
+      const input=event.target,file=input.files[0];
+      input.value='';
+      if(!file)return;
+      const feedback=document.getElementById('modalError');
+      feedback.textContent='';
+      if(!accountAvatarTypes.includes(file.type)||file.size>2*1024*1024){
+        feedback.textContent='请选择不超过 2 MB 的 JPG、PNG 或 WebP 图片。';
+        return;
+      }
+      const reader=new FileReader();
+      reader.onload=()=>{
+        if(modalContext!==context)return;
+        const image=new Image();
+        image.onload=()=>{if(modalContext===context){context.avatar=reader.result;refresh();}};
+        image.onerror=()=>{if(modalContext===context)feedback.textContent='无法预览这张图片。';};
+        image.src=reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+    refresh();
+  }
+  form.addEventListener('submit',event=>{event.preventDefault();saveAccountDemo();});
+}
+
+function saveAccountDemo(){
+  const form=formData('accountDemoForm');
+  if(!form||modalContext?.type!=='account-demo')return;
+  if(modalContext.kind==='password'){
+    if(!form.password.trim()||form.password!==form.confirm_password)return error('请输入一致的新密码。');
+    closeModal();
+    toast('修改密码演示完成。');
+    return;
+  }
+  const loginName=form.login_name.trim().toLowerCase(),displayName=form.display_name.trim();
+  if(!/^[a-z0-9][a-z0-9_.-]{2,63}$/.test(loginName))return error('请输入 3–64 个有效的账号字符。');
+  if(!displayName)return error('请输入显示名。');
+  Object.assign(accountDemo,{loginName,displayName,avatar:modalContext.avatar});
+  renderAccountAvatar(document.getElementById('accountAvatar'),displayName,accountDemo.avatar);
+  document.getElementById('accountSidebarName').textContent=displayName;
+  document.getElementById('accountMenuName').textContent=displayName;
+  document.getElementById('accountLoginLabel').textContent='账号：'+loginName;
+  closeModal();
+  toast('演示资料已更新。');
+}
+
 async function handle(action,id,el){
+if(action==='account-profile'||action==='account-password'){accountDemoDialog(action==='account-profile'?'profile':'password');return;}
+if(action==='account-demo-save'){saveAccountDemo();return;}
 if(action==='owl-notifications'){
   openModal('通知',empty('暂无通知','分析任务完成后，通知会出现在这里。','','sleep'));
   return;
 }
-if(action==='owl-running'){if(page!=='overview')navigate('overview');ovAction('ov-filter','running');return;}if(action.startsWith('ad-')){adDeleteAction(action,id);return;}if(action.startsWith('aa-')){aaAction(action,id);return;}if(action==='close'&&modalContext?.type==='aa'){aaLeave();return;}if(action.startsWith('ov-')){ovAction(action,id);return;}if(action.startsWith('cr-')){crAction(action,id);return;}if(action.startsWith('cg-')){cgAction(action,id);return;}if(action.startsWith('local-session-')){localSessionAction(action,id);return;}if(action.startsWith('risk-')){riskAction(action,id);return;}if(action==='material-delete'||action==='material-delete-confirm'){materialDeleteAction(action,id);return;}if(action.startsWith('ci-')){caseInlineAction(action,id);return;}if(caseInline&&['nav','select-project'].includes(action)){caseInlineLeave=()=>{caseInline=null;closeModal();handle(action,id,el);};openModal('放弃未保存修改？','<p>离开后本次草稿将丢失。</p>',btn('继续编辑','close')+btn('放弃修改并离开','ci-leave'));return;}if(action.startsWith('proto-')){await prototypeAction(action,id,el);return;}if(action.startsWith('req-'))document.querySelectorAll('.req-node-menu[open]').forEach(e=>e.open=false);if(action.startsWith('docs-')){documentAction(action,id);return;}if(action.startsWith('local-')){localCodeAction(action,id);return;}if(action.startsWith('gh-')){ghAction(action,id);return;}switch(action){case'select-project':{if(!visibleProjects().some(p=>p.id===id))return;cgTextQuery='';cgScopeOpen=false;cgEvidenceKey='';cgHistoryOpen=true;cgSelected='';cgSelection.clear();cgNew=null;cgImport=null;cgPreview=null;cgReview=null;cgChatOpen=false;cgChatFunction='整体';cgReference='';cgQuery='';cgPage=1;cgFilters={kind:'全部建议',status:'全部状态',function:'全部功能'};cgCaseState='活动';docSelection.clear();requirementDrag=null;requirementScope=null;requirementTreeQuery='';requirementExpanded.clear();requirementTab='全部';caseSelection.clear();caseCategoryFilter='*';casePage=1;caseSearchApplied=[];caseSearchDraft=[{field:'title',operator:'contains',value:''}];S.active=id;save();selectedDoc=P().docs[0]?.id||'';document.getElementById('projectSelect').open=false;document.querySelector('.project-switch summary').focus();navigate('overview');break;}case'menu':document.body.classList.toggle('menu-open');applySidebarLayout();break;case'nav':navigate(id);break;case'close':closeModal();break;case'help':openModal('欢迎体验质序',`<div class="stack"><p>这是内部 AI 质量工作台的交互原型，全部业务、代码、账号与报告均为虚构示例。</p>${note('推荐路径：需求分析 → 确认验收点 → 用例生成 → 用例分析 → 代码分析 → 查看报告。')}<p class="smalltext muted">可以编辑用例、上传本地文件、配置项目、发布 Skill 并导出报告。分析和连接测试为模拟，不产生网络请求。</p><p class="smalltext muted">编辑保存在本浏览器；密钥不保存。多项目相互独立，顶部可切换角色体验权限。</p></div>`);break;
+if(action==='owl-running'){if(page!=='overview')navigate('overview');ovAction('ov-filter','running');return;}if(action.startsWith('ad-')){adDeleteAction(action,id);return;}if(action.startsWith('aa-')){aaAction(action,id);return;}if(action==='close'&&modalContext?.type==='aa'){aaLeave();return;}if(action.startsWith('ov-')){ovAction(action,id);return;}if(action.startsWith('cr-')){crAction(action,id);return;}if(action.startsWith('cg-')){cgAction(action,id);return;}if(action.startsWith('local-session-')){localSessionAction(action,id);return;}if(action.startsWith('risk-')){riskAction(action,id);return;}if(action==='material-delete'||action==='material-delete-confirm'){materialDeleteAction(action,id);return;}if(action.startsWith('ci-')){caseInlineAction(action,id);return;}if(caseInline&&['nav','select-project'].includes(action)){caseInlineLeave=()=>{caseInline=null;closeModal();handle(action,id,el);};openModal('放弃未保存修改？','<p>离开后本次草稿将丢失。</p>',btn('继续编辑','close')+btn('放弃修改并离开','ci-leave'));return;}if(action.startsWith('proto-')){await prototypeAction(action,id,el);return;}if(action.startsWith('req-'))document.querySelectorAll('.req-node-menu[open]').forEach(e=>e.open=false);if(action.startsWith('docs-')){documentAction(action,id);return;}if(action.startsWith('local-')){localCodeAction(action,id);return;}if(action.startsWith('gh-')){ghAction(action,id);return;}switch(action){case'select-project':{if(!visibleProjects().some(p=>p.id===id))return;cgTextQuery='';cgScopeOpen=false;cgEvidenceKey='';cgHistoryOpen=true;cgSelected='';cgSelection.clear();cgNew=null;cgImport=null;cgPreview=null;cgReview=null;cgChatOpen=false;cgChatFunction='整体';cgReference='';cgQuery='';cgPage=1;cgFilters={kind:'全部建议',status:'全部状态',function:'全部功能'};cgCaseState='活动';docSelection.clear();requirementDrag=null;requirementScope=null;requirementTreeQuery='';requirementExpanded.clear();requirementTab='全部';caseSelection.clear();caseCategoryFilter='*';casePage=1;caseSearchApplied=[];caseSearchDraft=[{field:'title',operator:'contains',value:''}];S.active=id;save();selectedDoc=P().docs[0]?.id||'';document.getElementById('projectSelect').open=false;document.querySelector('.project-switch summary').focus();navigate('overview');break;}case'menu':document.body.classList.toggle('menu-open');applySidebarLayout();break;case'nav':navigate(id);break;case'close':closeModal();break;case'help':openModal('欢迎体验质序',`<div class="stack"><p>这是内部 AI 质量工作台的交互原型，全部业务、代码、账号与报告均为虚构示例。</p>${note('推荐路径：需求分析 → 确认验收点 → 用例生成 → 用例分析 → 代码分析 → 查看报告。')}<p class="smalltext muted">可以编辑用例、上传本地文件、配置项目、发布 Skill 并导出报告。分析和连接测试为模拟，不产生网络请求。</p><p class="smalltext muted">编辑保存在本浏览器；密钥不保存。多项目相互独立，可从左下角头像菜单切换体验角色。</p></div>`);break;
 case'sub':sub=id;render();break;
 case'new-project':openModal('创建项目',`<form id="newProjectForm"><div class="stack">${label('项目名称',inp('name','','例如：会员中心','text',true))}${label('项目负责人',admin()?select('owner',['林晓','周宁','陈川'],'周宁'):`<input name="owner" value="${esc(S.role)}" readonly>`)}${label('项目说明','<textarea name="description" maxlength="2000"></textarea>')}</div><p class="hint mt">所有登录用户可创建项目；普通用户由本人担任负责人，管理员可指定负责人。负责人管理成员和仓库，成员只读配置。演示账号仅用于原型体验。</p></form>`,btn('取消','close')+btn('创建项目','create-project','','primary'));break;
 case'create-project':{const d=formData('newProjectForm');if(!d)return;if(!d.name.trim())return error('请填写项目名称');const p=newProject(d.name.trim());p.details={owner:admin()?d.owner:S.role,ownerRole:admin()?'项目负责人':S.role,description:d.description};p.members=[{name:p.details.owner,role:'项目负责人',duty:''}];S.projects.push(p);S.active=p.id;save();closeModal();navigate('overview');toast('演示项目已创建，未创建真实业务数据');break;}
@@ -9995,6 +10116,10 @@ body.rules-collapsed #dialog.br-has-rules { inset-inline-end: 58px; max-width: c
   #businessRules.br-collapsed .br-header { padding: 5px; }
   #businessRules.br-collapsed #brToggle { width: auto; white-space: nowrap; }
   #dialog.br-has-rules, body.rules-collapsed #dialog.br-has-rules { inset-inline: 0; max-width: calc(100vw - 24px); margin-inline: auto; }
+}
+@media (max-width: 900px) {
+  body.menu-open > #businessRules,
+  #dialog:has(.account-self-form) > #businessRules { visibility: hidden; }
 }
 </style>
 <script id="business-rules-script">/* Business annotations only: never intercept or submit a business action. */

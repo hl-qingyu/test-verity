@@ -1529,7 +1529,6 @@ a {
   }
 }
 
-/* Account actions live in the top-right avatar dropdown. */
 .account-menu {
   position: relative;
   z-index: 60;
@@ -1562,6 +1561,7 @@ a {
   border-color: var(--line);
 }
 .account-trigger:focus-visible,
+.account-menu-action:focus-visible,
 .account-logout:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -1587,6 +1587,7 @@ a {
   gap: 5px;
   padding: 12px 12px 14px;
   border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
 }
 .account-menu-info strong {
   font-size: 13px;
@@ -1657,6 +1658,67 @@ a {
   background: transparent;
   width: 100%;
   justify-content: flex-start;
+  margin-top: 5px;
+}
+.account-menu-action {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font-size: 13px;
+}
+.account-menu-action:first-of-type {
+  margin-top: 5px;
+}
+.account-menu-action .icon {
+  width: 17px;
+  height: 17px;
+}
+.account-profile-notice {
+  padding: 6px 12px 0;
+}
+.account-avatar {
+  overflow: hidden;
+}
+.account-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.account-self-form {
+  gap: 12px;
+}
+.account-self-footer {
+  padding: 14px 22px;
+}
+@media (max-width: 540px) {
+  .account-self-footer {
+    padding-inline: 16px;
+  }
+}
+.account-avatar-editor {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.account-avatar-editor .account-avatar {
+  width: 64px;
+  height: 64px;
+  font-size: 23px;
+}
+.account-avatar-options {
+  min-width: 0;
+}
+.account-avatar-options > strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+.account-avatar-options .hint {
   margin-top: 5px;
 }
 

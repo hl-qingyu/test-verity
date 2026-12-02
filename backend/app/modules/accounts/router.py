@@ -9,10 +9,10 @@ from app.modules.accounts import service
 from app.modules.accounts.schemas import (
     AccountPage,
     AccountView,
-    PasswordInput,
     UserCreate,
     UserUpdate,
 )
+from app.modules.auth.schemas import PasswordInput
 
 router = APIRouter(prefix="/api/users", tags=["users"])
 

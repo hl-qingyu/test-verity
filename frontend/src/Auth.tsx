@@ -9,6 +9,8 @@ export type User = {
   login_name: string;
   display_name: string;
   platform_role: PlatformRole;
+  updated_at?: string;
+  has_avatar?: boolean;
 };
 
 export const authMessages: Record<number, string> = {
@@ -94,7 +96,7 @@ export function AuthStatus({ error, onRetry }: { error: string; onRetry: () => v
   );
 }
 
-export function Login({ onLogin }: { onLogin: (user: User) => void }) {
+export function Login({ onLogin, notice }: { onLogin: (user: User) => void; notice?: string }) {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -141,6 +143,11 @@ export function Login({ onLogin }: { onLogin: (user: User) => void }) {
         </div>
         <h1 id="login-heading">欢迎登录</h1>
         <p className="muted smalltext mt">从需求到实现，让质量判断有据可依。</p>
+        {notice && (
+          <p className="account-notice mt" role="status">
+            {notice}
+          </p>
+        )}
         <Form
           className="stack mt"
           validationMessage={authMessages[401]}

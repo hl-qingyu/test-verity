@@ -4,6 +4,12 @@ import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-route
 import { AuthStatus, Login, useAuth } from './Auth';
 import type { User } from './Auth';
 import { platformRoleLabels } from './accountRoles';
+import {
+  AccountAvatar,
+  avatarSource,
+  ChangePasswordDialog,
+  ProfileDialog,
+} from './AccountSelfService';
 import { Icon } from './Icon';
 import { CaseDialog } from './CaseDialog';
 import { Owl } from './Owl';
@@ -109,19 +115,44 @@ function Pending({ name }: { name: string }) {
 export function App() {
   const { pathname } = useLocation();
   const auth = useAuth(pathname);
+  const [passwordChanged, setPasswordChanged] = useState(false);
   if (auth.loading || auth.error) return <AuthStatus error={auth.error} onRetry={auth.refresh} />;
   if (!auth.user) {
     return pathname === '/login' ? (
-      <Login onLogin={auth.updateUser} />
+      <Login
+        notice={passwordChanged ? '密码已修改，请使用新密码登录。' : undefined}
+        onLogin={(user) => {
+          setPasswordChanged(false);
+          auth.updateUser(user);
+        }}
+      />
     ) : (
       <Navigate to="/login" replace />
     );
   }
   if (pathname === '/login') return <Navigate to="/" replace />;
-  return <Workspace key={auth.user.id} user={auth.user} onLogout={auth.updateUser} />;
+  return (
+    <Workspace
+      key={auth.user.id}
+      user={auth.user}
+      onUserChange={auth.updateUser}
+      onPasswordChanged={() => {
+        setPasswordChanged(true);
+        auth.updateUser(null);
+      }}
+    />
+  );
 }
 
-function Workspace({ user, onLogout }: { user: User; onLogout: (user: User | null) => void }) {
+function Workspace({
+  user,
+  onUserChange,
+  onPasswordChanged,
+}: {
+  user: User;
+  onUserChange: (user: User | null) => void;
+  onPasswordChanged: () => void;
+}) {
   const { pathname, search } = useLocation();
   const sourceId = Number(new URLSearchParams(search).get('document'));
   const documentId = Number.isSafeInteger(sourceId) && sourceId > 0 ? sourceId : undefined;
@@ -153,7 +184,7 @@ function Workspace({ user, onLogout }: { user: User; onLogout: (user: User | nul
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
   const current = modules.find((m) => m[0] === pathname)?.[1] || '页面不存在';
-  const endSession = useCallback(() => onLogout(null), [onLogout]);
+  const endSession = useCallback(() => onUserChange(null), [onUserChange]);
   const projects = useProjects(user.id, endSession);
   const projectId = projects.current?.id;
   const [accountViews] = useState(() => ({
@@ -181,6 +212,8 @@ function Workspace({ user, onLogout }: { user: User; onLogout: (user: User | nul
   const [creatingProject, setCreatingProject] = useState(false);
   const projectPicker = useRef<HTMLDetailsElement>(null);
   const accountMenu = useRef<HTMLDetailsElement>(null);
+  const [accountDialog, setAccountDialog] = useState<'profile' | 'password' | null>(null);
+  const [profileNotice, setProfileNotice] = useState('');
   const [sidebar, setSidebar] = useState<SidebarLayout>(readSidebarLayout);
   const sidebarValue = useRef(sidebar);
   const resizeHandle = useRef<HTMLDivElement>(null);
@@ -267,13 +300,25 @@ function Workspace({ user, onLogout }: { user: User; onLogout: (user: User | nul
         signal: AbortSignal.timeout(10000),
       });
       if (!response.ok) throw new Error('logout_failed');
-      onLogout(null);
+      endSession();
     } catch {
       setLogoutError('退出未完成，请重试。');
       if (accountMenu.current) accountMenu.current.open = true;
     } finally {
       setLoggingOut(false);
     }
+  }
+
+  function openAccountDialog(dialog: 'profile' | 'password') {
+    setProfileNotice('');
+    if (accountMenu.current) accountMenu.current.open = false;
+    accountMenu.current?.querySelector('summary')?.focus();
+    setAccountDialog(dialog);
+  }
+
+  function closeAccountDialog() {
+    setAccountDialog(null);
+    requestAnimationFrame(() => accountMenu.current?.querySelector('summary')?.focus());
   }
   return (
     <div
@@ -467,9 +512,7 @@ function Workspace({ user, onLogout }: { user: User; onLogout: (user: User | nul
             aria-label={`账号菜单：${user.display_name}`}
             title="账号菜单"
           >
-            <span className="avatar" aria-hidden="true">
-              {user.display_name.slice(0, 1)}
-            </span>
+            <AccountAvatar name={user.display_name} src={avatarSource(user)} />
             <span className="sidebar-account-label">
               <strong>{user.display_name}</strong>
               <small>{platformRoleLabels[user.platform_role]}</small>
@@ -490,6 +533,31 @@ function Workspace({ user, onLogout }: { user: User; onLogout: (user: User | nul
               <span>账号：{user.login_name}</span>
               <span>{platformRoleLabels[user.platform_role]}</span>
             </div>
+            {profileNotice && (
+              <p className="account-notice account-profile-notice" role="status">
+                {profileNotice}
+              </p>
+            )}
+            <button
+              type="button"
+              className="account-menu-action"
+              aria-haspopup="dialog"
+              disabled={loggingOut}
+              onClick={() => openAccountDialog('profile')}
+            >
+              <Icon name="user" />
+              个人资料
+            </button>
+            <button
+              type="button"
+              className="account-menu-action"
+              aria-haspopup="dialog"
+              disabled={loggingOut}
+              onClick={() => openAccountDialog('password')}
+            >
+              <Icon name="lock" />
+              修改密码
+            </button>
             <button type="button" className="account-logout" disabled={loggingOut} onClick={logout}>
               <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
                 <path
@@ -510,6 +578,26 @@ function Workspace({ user, onLogout }: { user: User; onLogout: (user: User | nul
           </div>
         </details>
       </aside>
+      {accountDialog === 'profile' && (
+        <ProfileDialog
+          user={user}
+          onClose={closeAccountDialog}
+          onSessionEnd={endSession}
+          onSaved={(updated) => {
+            onUserChange(updated);
+            closeAccountDialog();
+            setProfileNotice('个人资料已保存。');
+            if (accountMenu.current) accountMenu.current.open = true;
+          }}
+        />
+      )}
+      {accountDialog === 'password' && (
+        <ChangePasswordDialog
+          onClose={closeAccountDialog}
+          onSessionEnd={endSession}
+          onChanged={onPasswordChanged}
+        />
+      )}
       <div className="shell">
         <header className="topbar">
           <div className="row">
@@ -834,7 +922,7 @@ function Workspace({ user, onLogout }: { user: User; onLogout: (user: User | nul
                   <Platform
                     user={user}
                     onSessionEnd={endSession}
-                    onUserChange={onLogout}
+                    onUserChange={(updated) => onUserChange({ ...user, ...updated })}
                     pageCache={accountViews.platform}
                   />
                 }

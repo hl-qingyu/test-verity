@@ -1,8 +1,11 @@
 import re
+from datetime import UTC, datetime
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 LOGIN_NAME_PATTERN = r"[a-z0-9][a-z0-9_.-]{2,63}"
+MAX_AVATAR_BYTES = 2 * 1024 * 1024
+MAX_AVATAR_BASE64_LENGTH = 4 * ((MAX_AVATAR_BYTES + 2) // 3)
 
 
 class LoginInput(BaseModel):
@@ -25,3 +28,57 @@ class UserView(BaseModel):
     login_name: str
     display_name: str
     platform_role: str
+
+
+class SessionUserView(UserView):
+    updated_at: datetime
+    has_avatar: bool
+
+    @field_validator("updated_at")
+    @classmethod
+    def utc_version(cls, value: datetime) -> datetime:
+        return value.astimezone(UTC)
+
+
+class ProfileFields(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    login_name: str = Field(min_length=3, max_length=64)
+    display_name: str = Field(min_length=1, max_length=80)
+
+    @field_validator("login_name")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        return LoginInput.normalize_name(value)
+
+    @field_validator("display_name")
+    @classmethod
+    def normalize_display_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value or "\0" in value:
+            raise ValueError("invalid_display_name")
+        return value
+
+
+class ProfileUpdate(ProfileFields):
+    updated_at: datetime
+    avatar_base64: str | None = Field(
+        default=None, min_length=4, max_length=MAX_AVATAR_BASE64_LENGTH
+    )
+
+
+class PasswordInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: SecretStr = Field(min_length=8, max_length=128)
+    confirm_password: SecretStr = Field(min_length=8, max_length=128)
+
+    @model_validator(mode="after")
+    def matching_passwords(self) -> "PasswordInput":
+        value = self.password.get_secret_value()
+        if value.isspace() or value != self.confirm_password.get_secret_value():
+            raise ValueError("password_mismatch")
+        value.encode("utf-8")
+        return self
+
+
+class PasswordChange(PasswordInput):
+    current_password: SecretStr = Field(min_length=1, max_length=128)

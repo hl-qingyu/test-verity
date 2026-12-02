@@ -2,11 +2,13 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
 from app.db.models import UserAccount, UserSession
-from app.modules.auth.schemas import LoginInput, UserView
+from app.modules.auth.avatars import normalize_avatar
+from app.modules.auth.schemas import LoginInput, PasswordChange, ProfileUpdate, SessionUserView
 from app.security.passwords import hash_password, token_hash, verify_password
 
 SESSION_SECONDS = 8 * 60 * 60
@@ -31,7 +33,82 @@ def authenticate(token: str | None, db: Session) -> UserAccount:
     return user
 
 
-def login(payload: LoginInput, previous_token: str | None, db: Session) -> tuple[UserView, str]:
+def lock_current_account(token: str | None, user_id: int, db: Session) -> UserAccount:
+    user = db.scalar(
+        select(UserAccount)
+        .where(UserAccount.id == user_id, UserAccount.status == "ACTIVE")
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if token is None or user is None:
+        raise AppError(401, "not_authenticated")
+    session_id = db.scalar(
+        select(UserSession.id)
+        .where(
+            UserSession.user_id == user.id,
+            UserSession.token_hash == token_hash(token),
+            UserSession.expires_at > datetime.now(UTC),
+            UserSession.revoked_at.is_(None),
+        )
+        .with_for_update()
+    )
+    if session_id is None:
+        raise AppError(401, "not_authenticated")
+    return user
+
+
+def revoke_sessions(db: Session, user_id: int, keep_token: str | None = None) -> None:
+    statement = update(UserSession).where(
+        UserSession.user_id == user_id, UserSession.revoked_at.is_(None)
+    )
+    if keep_token is not None:
+        statement = statement.where(UserSession.token_hash != token_hash(keep_token))
+    db.execute(statement.values(revoked_at=datetime.now(UTC)))
+
+
+def commit_account(db: Session) -> None:
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise AppError(409, "login_name_unavailable") from None
+
+
+def update_profile(
+    user_id: int, token: str | None, payload: ProfileUpdate, db: Session
+) -> SessionUserView:
+    avatar = normalize_avatar(payload.avatar_base64) if payload.avatar_base64 is not None else None
+    user = lock_current_account(token, user_id, db)
+    if user.updated_at != payload.updated_at:
+        raise AppError(409, "account_changed")
+    if user.login_name != payload.login_name:
+        revoke_sessions(db, user.id, keep_token=token)
+    user.login_name = payload.login_name
+    user.display_name = payload.display_name
+    if "avatar_base64" in payload.model_fields_set:
+        user.avatar_image = avatar
+    user.updated_by = user.id
+    user.updated_at = datetime.now(UTC)
+    commit_account(db)
+    return SessionUserView.model_validate(user)
+
+
+def change_password(user_id: int, token: str | None, payload: PasswordChange, db: Session) -> None:
+    user = lock_current_account(token, user_id, db)
+    current_password = payload.current_password.get_secret_value()
+    if not verify_password(current_password, user.password_hash):
+        raise AppError(422, "incorrect_current_password")
+    user.password_hash = hash_password(payload.password.get_secret_value())
+    user.failed_login_count = 0
+    user.locked_until = None
+    user.updated_by = user.id
+    revoke_sessions(db, user.id)
+    db.commit()
+
+
+def login(
+    payload: LoginInput, previous_token: str | None, db: Session
+) -> tuple[SessionUserView, str]:
     user = db.scalar(
         select(UserAccount).where(UserAccount.login_name == payload.login_name).with_for_update()
     )
@@ -73,7 +150,7 @@ def login(payload: LoginInput, previous_token: str | None, db: Session) -> tuple
         )
     )
     db.commit()
-    return UserView.model_validate(user), token
+    return SessionUserView.model_validate(user), token
 
 
 def logout(token: str | None, db: Session) -> None:

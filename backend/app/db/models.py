@@ -10,6 +10,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Integer,
+    LargeBinary,
     SmallInteger,
     String,
     Text,
@@ -18,7 +19,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from app.db.session import Base
 
@@ -43,6 +44,10 @@ class UserAccount(Base):
         Text, unique=True, comment="登录账号，小写且全局唯一，逻辑删除后不可复用"
     )
     display_name: Mapped[str] = mapped_column(Text, comment="用户显示名称")
+    avatar_image: Mapped[bytes | None] = mapped_column(
+        LargeBinary, deferred=True, comment="本人头像的WebP缩略图，单位字节；为空时显示姓名首字"
+    )
+    has_avatar: Mapped[bool] = column_property(avatar_image.is_not(None))
     password_hash: Mapped[str] = mapped_column(
         Text, comment="scrypt密码哈希及随机盐，不保存明文密码"
     )

@@ -1,18 +1,18 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select, text, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
-from app.db.models import UserAccount, UserSession
+from app.db.models import UserAccount
 from app.modules.accounts.schemas import (
     AccountPage,
     AccountView,
-    PasswordInput,
     UserCreate,
     UserUpdate,
 )
+from app.modules.auth.schemas import PasswordInput
+from app.modules.auth.service import commit_account, revoke_sessions
 from app.security.passwords import hash_password
 
 
@@ -30,26 +30,11 @@ def find_account(db: Session, user_id: int) -> UserAccount:
         select(UserAccount)
         .where(UserAccount.id == user_id, UserAccount.status != "DELETED")
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if account is None:
         raise AppError(404, "user_not_found")
     return account
-
-
-def revoke_sessions(db: Session, user_id: int) -> None:
-    db.execute(
-        update(UserSession)
-        .where(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))
-        .values(revoked_at=datetime.now(UTC))
-    )
-
-
-def commit_account(db: Session) -> None:
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise AppError(409, "login_name_unavailable") from None
 
 
 def ensure_other_admin(db: Session, user_id: int) -> None:

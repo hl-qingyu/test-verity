@@ -656,6 +656,8 @@
   right: auto;
   left: 0;
   width: min(250px, 80vw);
+  max-height: calc(100dvh - 82px);
+  overflow-y: auto;
 }
 
 .sidebar-collapsed .sidebar-account-label,

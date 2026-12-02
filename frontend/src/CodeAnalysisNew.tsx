@@ -466,8 +466,23 @@ export function NewCodeAnalysis({
       onClose={onClose}
       wide
       className="code-analysis-dialog requirement-ui"
+      footer={
+        <footer className="change-dialog-footer">
+          <button type="button" disabled={busy} onClick={onClose}>
+            取消
+          </button>
+          <button
+            type="submit"
+            form="code-analysis-new-form"
+            className="primary"
+            disabled={busy || !!preflight.blocking || !!options.ai.error_code}
+          >
+            {busy ? '正在提交…' : '开始分析'}
+          </button>
+        </footer>
+      }
     >
-      <Form onSubmit={(event) => void submit(event)}>
+      <Form id="code-analysis-new-form" onSubmit={(event) => void submit(event)}>
         <label className="form-field">
           分析名称
           <input
@@ -526,6 +541,7 @@ export function NewCodeAnalysis({
                 connections={options.connections}
                 disabled={busy}
                 onSessionEnd={onSessionEnd}
+                displayCodeTypes
                 onChange={(value) =>
                   setSelectedSources((old) => {
                     const next = { ...old };
@@ -541,7 +557,6 @@ export function NewCodeAnalysis({
           )}
         </section>
         <section className="code-material-picker">
-                displayCodeTypes
           <h3>需求与原型依据</h3>
           <p className="hint">
             {targets.includes('REQUIREMENT_DEVIATION')
@@ -678,21 +693,6 @@ export function NewCodeAnalysis({
               <p className="hint">{goal.reason}</p>
             </div>
           ))}
-          <p className="hint">
-            实际发送：{chosen.length}个代码来源、
-            {chosen.reduce((sum, s) => sum + s.selection.files.length, 0)}个文件、{materials.length}
-            份资料。切换目标保留选择。
-          </p>
-          {preflight.blocking && (
-            <p className="form-error" role="alert">
-              {preflight.blocking}
-            </p>
-          )}
-        </section>
-        <label className="form-field">
-          补充关注点
-          <textarea
-            value={focus}
           {!!codeCounts.size && (
             <p className="hint">
               已选代码类型 ·{' '}
@@ -711,6 +711,21 @@ export function NewCodeAnalysis({
               </ul>
             </details>
           )}
+          <p className="hint">
+            实际发送：{chosen.length}个代码来源、
+            {chosen.reduce((sum, s) => sum + s.selection.files.length, 0)}个文件、{materials.length}
+            份资料。切换目标保留选择。
+          </p>
+          {preflight.blocking && (
+            <p className="form-error" role="alert">
+              {preflight.blocking}
+            </p>
+          )}
+        </section>
+        <label className="form-field">
+          补充关注点
+          <textarea
+            value={focus}
             onChange={(event) => setFocus(event.target.value)}
             maxLength={10000}
             disabled={busy}
@@ -732,17 +747,6 @@ export function NewCodeAnalysis({
             {error}
           </p>
         )}
-        <footer className="prototype-editor-footer">
-          <button type="button" disabled={busy} onClick={onClose}>
-            取消
-          </button>
-          <button
-            className="primary"
-            disabled={busy || !!preflight.blocking || !!options.ai.error_code}
-          >
-            {busy ? '正在提交…' : '开始分析'}
-          </button>
-        </footer>
       </Form>
     </CaseDialog>
   );

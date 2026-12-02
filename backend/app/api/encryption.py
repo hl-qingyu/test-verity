@@ -12,7 +12,7 @@ class ChallengeInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     path: str = Field(
         max_length=100,
-        pattern=r"^(/api/auth/login|/api/users|/api/users/[1-9][0-9]*/reset-password|/api/ai-service/(personal(/test|/models)?|configuration|activate|test)|/api/github/connections(/probe)?)$",
+        pattern=r"^(/api/auth/(login|me/password)|/api/users|/api/users/[1-9][0-9]*/reset-password|/api/ai-service/(personal(/test|/models)?|configuration|activate|test)|/api/github/connections(/probe)?)$",
     )
 
 

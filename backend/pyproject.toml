@@ -16,6 +16,7 @@ dependencies = [
   "cryptography==50.0.1",
   "markdown-it-py==4.2.0",
   "openpyxl==3.1.5",
+  "Pillow==13.0.0",
   "xlrd==2.0.2",
   "pywinpty==3.1.2; sys_platform == 'win32'",
   "websockets==16.0",

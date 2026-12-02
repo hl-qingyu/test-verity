@@ -13,7 +13,10 @@
 ## 页面与流程
 
 - 未登录访问工作台，进入 `/login`。独立居中登录卡沿用原型的颜色、字体与品牌，提供账号、密码、显示密码和登录按钮。
-- 登录成功进入项目概览，刷新保持登录；账号信息显示在原有顶栏、侧栏位置，侧栏底部提供退出登录。
+- 登录成功进入项目概览，刷新保持登录。点击左下角头像可打开「个人资料」「修改密码」或「退出登录」。
+- 个人资料可修改本人头像、登录账号和显示名。保存后侧栏即时更新。账号去首尾空白并统一小写，全局唯一，更改后当前会话继续有效，其他会话撤销。仅修改头像或显示名时沿用已有会话。过期资料弹窗返回冲突。
+- 头像支持不超过 2 MB、1600 万像素的 JPG、PNG 或 WebP 静态图片。后端通过固定版本的 Pillow 解码并居中裁剪为 256 × 256 像素的 WebP，保存缩略图。选择「使用默认头像」可恢复显示名首字。
+- 修改密码需要当前密码，并输入两次新密码。请求复用密码加密协议，按来源和账号限流。保存后所有会话失效，当前页面回到登录页，使用新密码重新登录。
 - 工作台沿用现有导航分组；平台设置为“AI 服务”“GitHub 连接”“账号管理”。2026-10-14用户移除“原型数据”分类及占位内容；AI/GitHub已独立接入，管理员默认打开账号管理，普通账号默认打开AI服务。
 - 仅平台管理员可以查询/创建/修改/删除账号、重置密码。普通用户登录后不具有这些后端权限，也不会自动获得任何项目权限。
 - 账号管理支持按账号/显示名搜索、每页20条；展示账号、显示名、角色、状态、创建时间和操作。
@@ -24,12 +27,12 @@
 - 修改账号名、角色或状态也会撤销全部会话。仅改显示名不会强制退出。
 - 禁止删除、停用或降级当前管理员；后台同时保护最后一个启用的管理员。修改权限由事务锁串行校验，不靠按钮禁用保证。
 
-HTML原型：`docs/prototypes/auth-accounts.html`。它可独立打开，含登录、账号列表、创建/修改/删除/重置弹窗，使用标明的演示账号；不进行网络请求，不保存密码，不把提交显示为业务执行成功。顶部视图切换条仅用于原型，不加入正式页面。
+总原型 `verity-prototype.html` 包含头像菜单、个人资料和修改密码弹窗，演示资料仅在当前页面内生效。历史局部原型 `docs/prototypes/auth-accounts.html` 可独立查看登录和管理员账号管理示例。
 
 ## 账号角色（2026-10-16）
 
 - 配置入口仍为“平台设置 → 账号管理”，仅管理员可新建/修改角色；保持单账号单角色。
-- 新建可选管理员、测试、开发、产品、经理，默认测试。账号列表与顶栏账号菜单显示实际角色。
+- 新建可选管理员、测试、开发、产品、经理，默认测试。账号列表与左下角账号菜单显示实际角色。
 - 测试、开发、产品、经理的菜单和权限暂时全部按普通用户处理；管理员保留现有管理权限，不新增角色专属菜单或权限配置页。
 - 项目负责人/成员关系独立于账号角色。“经理”不会自动成为既有项目负责人，新账号不自动加入项目；2026-10-19起所有有效登录用户均可创建自己的项目并成为该项目负责人，管理员仍可指定负责人。本人AI和GitHub配置隔离保持。
 - 旧USER账号继续显示普通用户，编辑时保留该选项；不按姓名/岗位猜测并批量转换。管理员可明确选择新角色，已有API的USER兼容保留。
@@ -45,6 +48,7 @@ HTML原型：`docs/prototypes/auth-accounts.html`。它可独立打开，含登�
 | id | bigint identity | 主键 |
 | login_name | text | 唯一；3–64位ASCII字母数字/点/下划线/连字符，首位字母数字；去首尾空白并统一小写 |
 | display_name | text | 去首尾空白后1–80字符 |
+| avatar_image | bytea，可空 | 本人头像 WebP 缩略图，单位字节，空值显示姓名首字 |
 | password_hash | text | scrypt哈希，包含算法参数、随机盐、摘要；不返回前端 |
 | platform_role | text | ADMIN管理员 / TEST测试 / DEV开发 / PRODUCT产品 / MANAGER经理；默认TEST，USER保留历史普通用户 |
 | status | text | ACTIVE / DISABLED / DELETED，默认ACTIVE |
@@ -71,7 +75,7 @@ HTML原型：`docs/prototypes/auth-accounts.html`。它可独立打开，含登�
 
 令牌由32字节随机数生成，原文只发给浏览器Cookie。有效期固定8小时，不滑动续期。Cookie为HttpOnly、SameSite=Lax、Path=/api；本机HTTP使用Secure=false，未来HTTPS必须设置AUTH_COOKIE_SECURE=true。退出撤销当前会话；账号停用/删除或密码重置撤销全部会话。每次鉴权同时检查用户状态。
 
-账号初始迁移为 `backend/migrations/versions/20260911_01_auth.py`；角色扩展为 `backend/migrations/versions/20261016_39_account_roles.py`，仅更新既有字段的检查约束、默认值和真实中文注释，不新增表或改写账号角色。已有新角色账号时降级明确阻断，须管理员先决定角色调整，禁止静默合并角色。其他业务模块后续迁移见SESSION_CONTEXT，不能按初始两表状态理解当前库。
+账号初始迁移为 `backend/migrations/versions/20260911_01_auth.py`。角色扩展迁移为 `20261016_39_account_roles.py`。头像迁移 `20261202_51_account_avatar.py` 增加可空头像字段和中文注释，已有账号自动使用默认头像。
 
 ## 接口
 
@@ -79,7 +83,10 @@ HTML原型：`docs/prototypes/auth-accounts.html`。它可独立打开，含登�
 | --- | --- | --- |
 | POST /api/auth/password-challenge | 公开，来源校验、频率限制 | path；返回一次性challenge_id、RSA公钥、120秒有效期 |
 | POST /api/auth/login | 公开，来源校验、登录频率限制 | 加密封装内为login_name、password；返回用户公开字段并设置Cookie |
-| GET /api/auth/me | 有效会话 | id、login_name、display_name、platform_role |
+| GET /api/auth/me | 有效会话 | id、login_name、display_name、platform_role、updated_at、has_avatar，登录成功返回相同字段 |
+| PATCH /api/auth/me | 本人、来源校验 | login_name、display_name、updated_at 和可选 avatar_base64。省略头像字段时保留原图，传 null 恢复默认头像 |
+| GET /api/auth/me/avatar | 本人 | 返回 image/webp，默认头像时返回 404 |
+| POST /api/auth/me/password | 本人、来源校验 | 加密封装内为 current_password、password、confirm_password。成功撤销会话并清除 Cookie |
 | POST /api/auth/logout | 校验来源，可重复调用 | 撤销当前会话并清Cookie；204 |
 | GET /api/users | 平台管理员 | page、search；返回items及total，每页20条 |
 | POST /api/users | 平台管理员、来源校验 | 加密封装内为创建字段及两次密码；201 |
@@ -95,7 +102,7 @@ HTML原型：`docs/prototypes/auth-accounts.html`。它可独立打开，含登�
 
 ## 密码请求加密
 
-三个密码入口共用 `frontend/src/passwordTransport.ts`，实际网络请求只包含：
+登录、创建账号、管理员重置密码和本人修改密码共用 `frontend/src/passwordTransport.ts`。实际网络请求只包含下列字段。
 
 ```json
 {
