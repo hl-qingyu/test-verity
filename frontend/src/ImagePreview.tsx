@@ -75,6 +75,7 @@ function ImageViewer({ url, name, onClose }: { url: string; name: string; onClos
   }, [changeZoom]);
   return (
     <dialog
+      {...{ closedby: 'any' }}
       ref={dialog}
       className="image-viewer"
       aria-label={`图片大图：${name}`}

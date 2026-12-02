@@ -37,6 +37,7 @@ test('login distinguishes unavailable password crypto from a network failure', a
       (name) => {
         if (name === 'react') return react;
         if (name === './Form') return { Form };
+        if (name === './Owl') return { Owl: () => null };
         if (name.startsWith('.')) return load(path.resolve(path.dirname(file), name + '.ts'));
         return require(name);
       },

@@ -7,6 +7,7 @@ import { Accounts } from './Accounts';
 import { AIService } from './AIService';
 import { GitHubConnections } from './GitHubConnections';
 import { CaseDialog } from './CaseDialog';
+import { EmptyState } from './EmptyState';
 
 export function Platform({
   user,
@@ -56,9 +57,12 @@ export function Platform({
         ) : tab === 'github' ? (
           <GitHubConnections onSessionEnd={onSessionEnd} />
         ) : user.platform_role !== 'ADMIN' ? (
-          <section className="panel empty">
-            <h2>仅平台管理员可配置</h2>
-            <p>当前账号没有此项管理权限。</p>
+          <section className="panel">
+            <EmptyState
+              owl="ask"
+              title="仅平台管理员可配置"
+              description="当前账号没有此项管理权限。"
+            />
           </section>
         ) : (
           <Accounts user={user} onSessionEnd={onSessionEnd} onUserChange={onUserChange} />

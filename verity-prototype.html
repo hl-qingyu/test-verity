@@ -21,6 +21,83 @@
 .repo-picker-row .repo-picker-option{display:grid;grid-template-columns:16px minmax(0,1fr);align-items:center;gap:10px;min-height:40px;min-width:0;padding-block:6px;overflow-wrap:anywhere;cursor:pointer}
 .repo-picker-option input[type="checkbox"]{width:16px;height:16px;margin:0}
 .repo-picker-name{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;min-width:0}
+.verity-not-found {
+  min-height: 100svh;
+  color: var(--ink);
+  background: radial-gradient(ellipse at 50% 42%, #eee4ff, transparent 67%), #fcfaff;
+}
+
+.verity-not-found > header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.verity-not-found > header span {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.09em;
+}
+
+.not-found-content {
+  display: grid;
+  justify-items: center;
+  padding: clamp(23px, 9vh, 100px) 16px 36px;
+  text-align: center;
+}
+
+.not-found-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 2vw, 18px);
+  inline-size: min(100%, 420px);
+  block-size: 182px;
+}
+
+.not-found-number {
+  color: #dbc9f4;
+  font-size: clamp(72px, 22vw, 160px);
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.08em;
+}
+
+.not-found-art > .owl-host {
+  filter: drop-shadow(0 10px 12px #6e56cf40);
+}
+
+.not-found-art .owl {
+  width: clamp(74px, 23vw, 146px);
+  height: auto;
+}
+
+.not-found-content h1 {
+  margin: 6px 0 8px;
+  font-size: clamp(25px, 6vw, 34px);
+}
+
+.not-found-content p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.not-found-content .button-link {
+  justify-content: center;
+  min-inline-size: 104px;
+  padding-inline: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 23px;
+  min-height: 42px;
+}
+
+#main > .verity-not-found{position:fixed;inset:0;z-index:1000;overflow:auto}
 </style>
 <link rel="icon" type="image/png" href="./frontend/public/verity-owl.png">
 <style>
@@ -2684,7 +2761,7 @@ html:has(dialog:modal){overflow:hidden}
 <a class="account-logout" href="file:///D:/Project/test-verity/docs/prototypes/auth-accounts.html#login"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4H4v12h4m4-10 4 4-4 4m-4-4h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>退出登录</a><p class="account-demo-caption">演示操作：跳转到登录原型，不影响正式登录状态。</p></div></details>
 </aside>
 <div class="shell"><header class="topbar"><div class="row"><button class="mobile-toggle ghost small" data-action="menu" aria-label="展开导航">☰</button><div class="breadcrumb"><span>工作空间</span><span>/</span><span id="crumbProject"></span><span>/</span><strong id="crumbPage"></strong></div></div><div class="topbar-right"><span class="demo-label">原型 v1.1 · 14 列用例</span><button class="ghost small" data-action="help" aria-label="原型说明" id="helpIcon"></button><button type="button" class="ghost small notification-trigger" data-action="owl-notifications" aria-label="通知" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9 M10 21h4"/></svg></button></div></header><main class="main" id="main"></main></div>
-<dialog class="modal" id="dialog" aria-labelledby="modalTitle"></dialog><div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+<dialog closedby="any" class="modal" id="dialog" aria-labelledby="modalTitle"></dialog><div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
 
 
@@ -3466,7 +3543,7 @@ function filtered(items,fields=['title','id']){return items.filter(x=>fields.som
 function coverage(p=P()){const rules=p.rules.filter(r=>r.status==='已确认');const full=rules.filter(r=>r.coverage==='完整覆盖').length;const partial=rules.filter(r=>r.coverage==='部分覆盖').length;const unknown=rules.filter(r=>r.coverage==='待判断').length;return{total:rules.length,full,partial,unknown,uncovered:rules.length-full-partial-unknown,pct:rules.length?Math.round(full/rules.length*100):0}}
 function binding(module){const b=P().bindings[module];return {skill:S.skills.find(x=>x.id===b.skill)}}
 function bindingBar(module){const {skill}=binding(module);return `<div class="row hint mt">${icon('spark')} ${esc(skill?.name)} · v${skill?.version} <span>／</span> ${esc(personalAI().model||'演示模型')}</div>`}
-function render(){if(!P())return emptyProjectView();ovReset();if(page==='interfaces'){page='documents';history.replaceState(null,'','#documents')}if(!routes[page])page='overview';document.title=`${routes[page][0]} · 质序 Verity`;document.getElementById('projectIcon').innerHTML=icon('box');document.getElementById('helpIcon').innerHTML=icon('info');document.getElementById('projectCurrentName').textContent=P().name;document.getElementById('projectCurrentName').title=P().name;document.getElementById('projectOptions').innerHTML=visibleProjects().map(p=>`<button type="button" class="project-option ${P().id===p.id?'selected':''}" data-action="select-project" data-id="${esc(p.id)}" ${P().id===p.id?'aria-current="true"':''} title="${esc(p.name)}"><span>${esc(p.name)}</span><span class="project-selected-mark" aria-hidden="true">${P().id===p.id?'✓':''}</span></button>`).join('');document.getElementById('roleSelect').value=S.role;document.getElementById('roleLabel').textContent=S.role;document.getElementById('accountSidebarRole').textContent=S.role;document.getElementById('crumbProject').textContent=P().name;document.getElementById('crumbPage').textContent=routes[page][0];
+function render(){if(!P())return emptyProjectView();ovReset();if(page==='interfaces'){page='documents';history.replaceState(null,'','#documents')}if(!Object.hasOwn(routes,page)){document.title='页面不存在 · 质序 Verity';document.getElementById('main').innerHTML="<section class=\"verity-not-found\" aria-labelledby=\"not-found-title\"><header><strong>质序</strong><span>VERITY / AI QUALITY</span></header><div class=\"not-found-content\"><div class=\"not-found-art\" aria-hidden=\"true\"><span class=\"owl-host\" data-owl-state=\"ask\" data-owl-size=\"146\"></span><span class=\"not-found-number\">404</span></div><h1 id=\"not-found-title\">找不到这个页面</h1><p>链接可能已变更，或页面已移除。</p><button type=\"button\" class=\"primary button-link\" data-action=\"nav\" data-id=\"overview\"><span aria-hidden=\"true\">←</span> 返回</button></div></section>";return;}document.title=`${routes[page][0]} · 质序 Verity`;document.getElementById('projectIcon').innerHTML=icon('box');document.getElementById('helpIcon').innerHTML=icon('info');document.getElementById('projectCurrentName').textContent=P().name;document.getElementById('projectCurrentName').title=P().name;document.getElementById('projectOptions').innerHTML=visibleProjects().map(p=>`<button type="button" class="project-option ${P().id===p.id?'selected':''}" data-action="select-project" data-id="${esc(p.id)}" ${P().id===p.id?'aria-current="true"':''} title="${esc(p.name)}"><span>${esc(p.name)}</span><span class="project-selected-mark" aria-hidden="true">${P().id===p.id?'✓':''}</span></button>`).join('');document.getElementById('roleSelect').value=S.role;document.getElementById('roleLabel').textContent=S.role;document.getElementById('accountSidebarRole').textContent=S.role;document.getElementById('crumbProject').textContent=P().name;document.getElementById('crumbPage').textContent=routes[page][0];
 const navItem=k=>`<button class="nav-item ${page===k?'active':''}" data-action="nav" data-id="${k}" title="${esc(routes[k][0])}" aria-label="${esc(routes[k][0])}" ${page===k?'aria-current="page"':''}>${icon(routes[k][1])}<span class="nav-text">${routes[k][0]}</span></button>`;
 document.getElementById('nav').innerHTML=navItem('overview')+'<div class="nav-label">项目资料</div>'+['documents','prototypes','cases'].map(navItem).join('')+'<div class="nav-label">AI 分析工作台</div>'+modules.map(m=>navItem(m[0])).join('')+'<div class="nav-label">配置与管理</div>'+['skills','ai-acceptance','project','platform'].filter(k=>k!=='ai-acceptance'||admin()).map(navItem).join('');
 const views={overview:viewOverview,documents:viewDocuments,prototypes:viewPrototypes,requirements:viewRequirements,cases:viewCases,generate:viewGenerate,coverage:viewCoverage,code:viewCode,changes:viewChanges,skills:viewSkills,'ai-acceptance':viewAIAcceptance,project:viewProject,platform:viewPlatform};const main=document.getElementById('main');
@@ -5730,7 +5807,7 @@ function cgSingleConfirmOpen(key,sequence=null) {
  const item=preview.items[0],decision={action:item.duplicates.length?'reuse':'apply',case_id:item.duplicates.length===1?item.duplicates[0].id:'',reason:''},target=item.duplicates.find(c=>c.id===decision.case_id);
  const problem=item.problem||(item.duplicates.length&&!target?'请选择要复用的用例。':target?.lifecycle==='RETIRED'?'该用例已停用，请先明确恢复。':'');
  modalContext={type:'cg-single-confirm',project:P().id,record:r.id,key,preview,decisions:{[key]:decision},sequence,problem,detailContext:modalContext};
- const dialog=document.createElement('dialog');dialog.id='cg-single-dialog';dialog.className='modal';dialog.setAttribute('aria-label','确认入库');
+ const dialog=document.createElement('dialog');dialog.id='cg-single-dialog';dialog.setAttribute('closedby','any');dialog.className='modal';dialog.setAttribute('aria-label','确认入库');
  dialog.innerHTML=`<header class="modal-header"><h2>确认入库</h2>${btn('×','cg-single-cancel',key,'ghost small')}</header><div class="modal-body"><p>确认将本条用例审核入库？</p>${problem?`<p class="form-error">${esc(problem)}请先在详情或批量审核中处理。</p>`:item.duplicates.length?'<p class="hint">已存在相同用例，将关联复用并追加本次审核，保留原设计和测试记录。</p>':''}<p id="cgSingleError" class="form-error" role="alert"></p></div><footer class="modal-footer">${btn('取消','cg-single-cancel',key)}<button type="button" class="primary" data-action="cg-single-confirm" data-id="${esc(key)}" ${problem?'disabled':''}>确认</button></footer>`;
  dialog.addEventListener('cancel',event=>{event.preventDefault();cgSingleConfirmCancel(key);});document.body.append(dialog);dialog.showModal();
 }
@@ -9088,7 +9165,7 @@ function viewProject(){const p=P();return header('项目设置','')+`<div class=
 function projectSection(){const p=P();if(sub==='local-code')return localCodeSection();if(sub==='repos')return `<div class="between mb"><h2>关联 GitHub 仓库</h2>${manage()?btn(icon('plus')+'添加仓库','add-repo','','small'):''}</div>${p.repos.map((r,i)=>`<div class="provider mb">${icon('github')}<div class="grow"><h3>${esc(r.name)}</h3><p class="hint">${esc(r.url||'https://github.com/'+r.name)}</p><p class="hint">${esc(r.kind)} · ${esc(r.branch)} · ${esc(r.commit)}</p></div>${manage()?'<div class="row">'+btn('编辑','edit-repo',i,'small')+btn(icon('trash')+'删除','remove-repo',i,'small danger')+'</div>':''}</div>`).join('')||empty('尚未关联仓库','一个项目可以关联多个后端、前端、移动端或其他代码仓库。')}<p class="hint mt">项目成员读取仓库时使用各自连接。</p>`;
 if(sub==='members')return `<div class="between mb"><h2>项目成员</h2>${manage()?btn('添加成员','add-member','','small'):''}</div>${table(['成员','权限角色','职责','操作'],p.members.map((m,i)=>tr([esc(m.name),tag(m.role),esc(m.duty),manage()&&m.name!=='林晓'?btn('调整','edit-member',i,'link'):'—'])))}<div class="mt">${note('管理员管理平台配置；项目负责人管理项目和确认基准；成员可提交资料、编辑用例、发起分析和处理发现。原型角色切换用于体验，不代表真实鉴权。')}</div>`;
 return `<form id="projectForm" class="stack project-settings-form"><div class="between project-settings-heading"><h2>基本信息</h2>${manage()?btn('保存项目','save-project','','primary'):''}</div><div class="form-grid">${label('项目名称',inp('name',p.name,'', 'text',true),'span2')}${label('项目负责人',select('owner',p.members.map(m=>m.name),p.details?.owner||'周宁'))}${label('项目说明','<textarea name="description">'+esc(p.details?.description||(p.sample?'面向门店订单核销的需求、用例与实现一致性分析。':''))+'</textarea>','span2')}</div></form><div class="divider"></div><h3>项目数据</h3><p class="hint mt">${p.docs.length} 份附件 · ${p.rules.length} 个验收点 · ${p.cases.length} 条用例 · ${p.tasks.length} 个任务。新项目数据相互独立。</p>${canDeleteProject(p)?`<section class="project-delete-section" aria-labelledby="project-delete-heading"><div><h3 id="project-delete-heading">删除项目</h3><p>删除后项目将从列表中隐藏，关联资料和历史记录会保留。</p></div>${btn('删除项目','project-delete',p.id,'danger')}</section>`:''}`;}
-function viewPlatform(){return header('平台设置','')+((admin()||sub==='general'||sub==='github')?`<div class="settings-layout"><nav class="settings-nav" aria-label="平台设置分类">${[['general','AI 服务'],['github','GitHub 连接']].map(([id,n])=>`<button class="${sub===id?'active':''}" data-action="sub" data-id="${id}">${n}</button>`).join('')}<a class="prototype-page-link" href="file:///D:/Project/test-verity/docs/prototypes/auth-accounts.html#accounts">账号管理</a></nav><section class="panel panel-pad">${platformSection()}</section></div>`:empty('仅平台管理员可配置','可在顶部切换体验角色，查看管理员设置页面。'));}
+function viewPlatform(){return header('平台设置','')+((admin()||sub==='general'||sub==='github')?`<div class="settings-layout"><nav class="settings-nav" aria-label="平台设置分类">${[['general','AI 服务'],['github','GitHub 连接']].map(([id,n])=>`<button class="${sub===id?'active':''}" data-action="sub" data-id="${id}">${n}</button>`).join('')}<a class="prototype-page-link" href="file:///D:/Project/test-verity/docs/prototypes/auth-accounts.html#accounts">账号管理</a></nav><section class="panel panel-pad">${platformSection()}</section></div>`:empty('仅平台管理员可配置','可在顶部切换体验角色，查看管理员设置页面。','','ask'));}
 
 // GitHub connection prototype: metadata only, no token storage or external requests.
 let ghDraft=null,ghDraftRole='',ghMessage='',ghTested=false,ghRepos=[],ghQuery='';

@@ -66,6 +66,7 @@ export function CaseDialog({
   );
   return (
     <dialog
+      {...{ closedby: 'any' }}
       ref={ref}
       className={`account-dialog case-dialog${wide ? ' wide' : ''} ${className}${confirmation ? ' owl-confirmation' : ''}`}
       aria-label={title}

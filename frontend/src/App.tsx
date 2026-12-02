@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, NavLink, Navigate, Route, Routes, matchPath, useLocation } from 'react-router-dom';
+import { NotFound } from './NotFound';
 import { AuthStatus, Login, useAuth } from './Auth';
 import type { User } from './Auth';
 import { platformRoleLabels } from './accountRoles';
@@ -113,6 +114,19 @@ function Pending({ name }: { name: string }) {
   );
 }
 export function App() {
+  const { pathname } = useLocation();
+  const paths = [
+    ...modules.map(([path]) => path),
+    '/login',
+    '/requirements/chat/:reportId',
+    '/interfaces',
+    '/projects',
+    '/settings',
+  ];
+  return paths.some((path) => matchPath(path, pathname)) ? <AuthenticatedApp /> : <NotFound />;
+}
+
+function AuthenticatedApp() {
   const { pathname } = useLocation();
   const auth = useAuth(pathname);
   const [passwordChanged, setPasswordChanged] = useState(false);
@@ -930,7 +944,7 @@ function Workspace({
               <Route path="/interfaces" element={<Navigate to="/documents" replace />} />
               <Route path="/projects" element={<Navigate to="/project" replace />} />
               <Route path="/settings" element={<Navigate to="/platform" replace />} />
-              <Route path="*" element={<Pending name="页面不存在" />} />
+              <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
         </main>

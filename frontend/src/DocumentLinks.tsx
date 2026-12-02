@@ -249,6 +249,7 @@ function LinkPicker({
   }
   return (
     <dialog
+      {...{ closedby: 'any' }}
       ref={dialog}
       className="account-dialog document-dialog link-picker"
       aria-label="关联平台附件"

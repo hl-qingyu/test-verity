@@ -1,0 +1,75 @@
+.verity-not-found {
+  min-height: 100svh;
+  color: var(--ink);
+  background: radial-gradient(ellipse at 50% 42%, #eee4ff, transparent 67%), #fcfaff;
+}
+
+.verity-not-found > header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.verity-not-found > header span {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.09em;
+}
+
+.not-found-content {
+  display: grid;
+  justify-items: center;
+  padding: clamp(23px, 9vh, 100px) 16px 36px;
+  text-align: center;
+}
+
+.not-found-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 2vw, 18px);
+  inline-size: min(100%, 420px);
+  block-size: 182px;
+}
+
+.not-found-number {
+  color: #dbc9f4;
+  font-size: clamp(72px, 22vw, 160px);
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.08em;
+}
+
+.not-found-art > .owl-host {
+  filter: drop-shadow(0 10px 12px #6e56cf40);
+}
+
+.not-found-art .owl {
+  width: clamp(74px, 23vw, 146px);
+  height: auto;
+}
+
+.not-found-content h1 {
+  margin: 6px 0 8px;
+  font-size: clamp(25px, 6vw, 34px);
+}
+
+.not-found-content p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.not-found-content .button-link {
+  justify-content: center;
+  min-inline-size: 104px;
+  padding-inline: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 23px;
+  min-height: 42px;
+}

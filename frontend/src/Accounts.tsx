@@ -344,6 +344,7 @@ function AccountDialog({
 
   return (
     <dialog
+      {...{ closedby: 'any' }}
       ref={dialog}
       className="account-dialog"
       aria-labelledby="account-dialog-title"

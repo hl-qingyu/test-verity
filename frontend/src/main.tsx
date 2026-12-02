@@ -1,6 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import {
+  createBrowserRouter,
+  isRouteErrorResponse,
+  RouterProvider,
+  useRouteError,
+} from 'react-router-dom';
+import { NotFound } from './NotFound';
 import './prototype-directory.css';
 import './analysis-acceptance.css';
 import './cli-workspace.css';
@@ -18,20 +24,27 @@ import './style.css';
 import './dialog-scroll.css';
 import './soft-theme.css';
 import './owl.css';
+import './not-found.css';
 import { App } from './App';
+
+function RouteError() {
+  const error = useRouteError();
+  if (isRouteErrorResponse(error) && error.status === 404) return <NotFound />;
+  return (
+    <main className="panel empty" role="alert">
+      <h1>页面加载失败</h1>
+      <button className="primary" type="button" onClick={() => window.location.reload()}>
+        重新加载页面
+      </button>
+    </main>
+  );
+}
 
 const router = createBrowserRouter([
   {
     path: '*',
     element: <App />,
-    errorElement: (
-      <main className="panel empty" role="alert">
-        <h1>页面加载失败</h1>
-        <button className="primary" type="button" onClick={() => window.location.reload()}>
-          重新加载页面
-        </button>
-      </main>
-    ),
+    errorElement: <RouteError />,
   },
 ]);
 

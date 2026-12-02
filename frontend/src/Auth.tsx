@@ -1,4 +1,5 @@
 import { Form } from './Form';
+import { Owl } from './Owl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { postEncrypted } from './passwordTransport';
@@ -135,7 +136,7 @@ export function Login({ onLogin, notice }: { onLogin: (user: User) => void; noti
     <main className="login-page">
       <section className="panel login-card" aria-labelledby="login-heading">
         <div className="brand login-brand">
-          <div className="brand-mark">v</div>
+          <Owl size={36} />
           <div>
             <strong>质序</strong>
             <small>VERITY / AI QUALITY</small>

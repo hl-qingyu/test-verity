@@ -300,35 +300,15 @@ export function CreateProjectDialog({
   onSessionEnd: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const backdropPressed = useRef(false);
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
   return (
     <dialog
+      {...{ closedby: 'any' }}
       ref={dialog}
       className="account-dialog"
       onCancel={onClose}
-      onPointerDown={(event) => {
-        const bounds = event.currentTarget.getBoundingClientRect();
-        backdropPressed.current =
-          event.target === event.currentTarget &&
-          (event.clientX < bounds.left ||
-            event.clientX > bounds.right ||
-            event.clientY < bounds.top ||
-            event.clientY > bounds.bottom);
-      }}
-      onClick={(event) => {
-        const bounds = event.currentTarget.getBoundingClientRect();
-        const outside =
-          event.target === event.currentTarget &&
-          (event.clientX < bounds.left ||
-            event.clientX > bounds.right ||
-            event.clientY < bounds.top ||
-            event.clientY > bounds.bottom);
-        if (backdropPressed.current && outside) onClose();
-        backdropPressed.current = false;
-      }}
       aria-labelledby="new-project-title"
     >
       <header className="doc-dialog-head">
@@ -905,6 +885,7 @@ function RepositoryDialog({
   }, []);
   return (
     <dialog
+      {...{ closedby: 'any' }}
       ref={dialog}
       className="account-dialog"
       aria-labelledby="repo-title"
