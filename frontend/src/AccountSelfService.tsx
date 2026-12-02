@@ -200,7 +200,7 @@ export function ProfileDialog({
           </p>
         )}
         <label className="form-field">
-          账号
+          <span className="field-caption">账号</span>
           <input
             name="login_name"
             value={loginName}
@@ -214,7 +214,7 @@ export function ProfileDialog({
           />
         </label>
         <label className="form-field">
-          显示名
+          <span className="field-caption">显示名</span>
           <input
             name="display_name"
             value={displayName}
@@ -300,7 +300,7 @@ export function ChangePasswordDialog({
         onSubmitCapture={() => setError('')}
       >
         <label className="form-field">
-          当前密码
+          <span className="field-caption">当前密码</span>
           <input
             name="current_password"
             type="password"
@@ -311,7 +311,7 @@ export function ChangePasswordDialog({
           />
         </label>
         <label className="form-field">
-          新密码
+          <span className="field-caption">新密码</span>
           <input
             name="password"
             type="password"
@@ -323,7 +323,7 @@ export function ChangePasswordDialog({
           />
         </label>
         <label className="form-field">
-          确认新密码
+          <span className="field-caption">确认新密码</span>
           <input
             name="confirm_password"
             type="password"

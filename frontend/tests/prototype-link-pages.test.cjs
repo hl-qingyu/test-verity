@@ -23,6 +23,7 @@ for (const [filename, root] of [
   ['page-1.html', 'https://prototype.geekuat.com/p/Test123'],
   ['order-detail.html', 'https://prototype.geekuat.com/p/Test123'],
   ['admin/settings-store-edit.html', 'http://127.0.0.1:4173'],
+  ['admin-app/index.html#/session/detail?id=123', 'http://127.0.0.1:4173'],
   ['admin/docs/rules.html', 'http://127.0.0.1:4173'],
 ]) {
   test(`link picker reads and selects a project-owned ${filename} catalog`, async () => {

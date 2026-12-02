@@ -5,7 +5,11 @@ from html.parser import HTMLParser
 
 from app.integrations.prototype_data import RegistryReader, reject
 
-PAGE_PATH = re.compile(r"(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.html\Z")
+PAGE_PATH = re.compile(
+    r"(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.html"
+    r"(?:#/(?:[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*)?"
+    r"(?:\?[A-Za-z0-9_-]+=[A-Za-z0-9_-]+(?:&[A-Za-z0-9_-]+=[A-Za-z0-9_-]+)*)?)?\Z"
+)
 
 
 class ProjectScripts(HTMLParser):

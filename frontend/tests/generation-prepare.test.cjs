@@ -50,6 +50,7 @@ function harness() {
     evaluateModule(
       js,
       (dep) => {
+        if (dep.endsWith('.css')) return {};
         if (dep === 'react') return react;
         const stubs = {
           './CaseDialog': { CaseDialog: 'dialog' },

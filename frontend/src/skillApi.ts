@@ -236,9 +236,11 @@ export async function skillSave(
   if (result.key !== key) throw Error('invalid_response');
   return result;
 }
-export async function skillHistory(key: string, before?: number) {
+export async function skillHistory(key: string, before?: number, signal?: AbortSignal) {
   const h = parseHistory(
-    await apiRequest<unknown>(`/api/skills/${key}/chat${before ? `?before=${before}` : ''}`),
+    await apiRequest<unknown>(`/api/skills/${key}/chat${before ? `?before=${before}` : ''}`, {
+      signal,
+    }),
   );
   if (h.items.some((t) => t.skill_key !== key)) throw Error('invalid_response');
   return h;

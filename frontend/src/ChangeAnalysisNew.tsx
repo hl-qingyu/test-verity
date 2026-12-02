@@ -1,3 +1,4 @@
+import { AnalysisSteps } from './AnalysisSteps';
 import { callModeName } from './aiConfiguration';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { User } from './Auth';
@@ -471,6 +472,12 @@ export function ChangeAnalysisNew({
   const formId = useId();
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
+    if (step < 3) {
+      setError('');
+      setStep(step + 1);
+      return;
+    }
     if (submitting.current || problem) {
       setError(problem);
       return;
@@ -538,6 +545,7 @@ export function ChangeAnalysisNew({
       if (!submitController.current.signal.aborted) setBusy(false);
     }
   }
+  const [step, setStep] = useState(0);
   return (
     <CaseDialog
       iconName="zap"
@@ -552,468 +560,511 @@ export function ChangeAnalysisNew({
           <button type="button" disabled={busy} onClick={onClose}>
             取消
           </button>
+          {step > 0 && (
+            <button type="button" disabled={busy} onClick={() => setStep(step - 1)}>
+              上一步
+            </button>
+          )}
           <button
             type="submit"
             form={formId}
             className="primary"
-            disabled={busy || !!problem || !title.trim() || !!options.ai?.error_code}
+            disabled={
+              busy || (step === 3 && (!!problem || !title.trim() || !!options.ai?.error_code))
+            }
           >
-            {busy ? '提交中…' : '开始分析'}
+            {busy ? '提交中…' : step < 3 ? '下一步' : '开始分析'}
           </button>
         </footer>
       }
     >
       <Form id={formId} onSubmit={(e) => void submit(e)}>
-        <p className="notice">所选资料将发送至你的AI服务。</p>
-        <label className="form-field">
-          分析名称
-          <input
-            required
-            maxLength={200}
-            placeholder="例如：核销门店规则补充"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-        </label>
-        <section>
-          <h3>变更方式</h3>
-          <div className="row mt">
-            {Object.entries(changeModes).map(([key, name]) => (
-              <button
-                type="button"
-                key={key}
-                className={mode === key ? 'primary' : 'ghost'}
-                aria-pressed={mode === key}
-                onClick={() => {
-                  setMode(key as ChangeMode);
-                  setTargets(
-                    key === 'REQUIREMENT_CHANGE'
-                      ? ['业务变化与功能影响']
-                      : key === 'PROTOTYPE_CHANGE'
-                        ? ['原型行为变化与功能影响']
-                        : ['代码Bug'],
-                  );
-                  setConfirmed(false);
-                  setCodePairs({});
-                  setPrototypePairs([]);
-                }}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-        </section>
-        <fieldset className="change-analysis-targets">
-          <legend>分析目标</legend>
-          {goalNames.map((name) => (
-            <label className="check-label" key={name}>
-              <input
-                type="checkbox"
-                checked={targets.includes(name)}
-                onChange={(e) =>
-                  setTargets((old) =>
-                    e.target.checked ? [...old, name] : old.filter((x) => x !== name),
-                  )
-                }
-              />
-              {name}
-            </label>
-          ))}
-        </fieldset>
-        {mode === 'REQUIREMENT_CHANGE' ? (
+        <AnalysisSteps labels={['名称与目标', '新旧范围', '补充依据', '确认']} step={step} />
+        <fieldset
+          className="analysis-step-fields"
+          hidden={step !== 0}
+          disabled={busy || step !== 0}
+        >
+          <p className="notice">所选资料将发送至你的AI服务。</p>
+          <label className="form-field">
+            <span className="field-caption">分析名称</span>
+            <input
+              required
+              maxLength={200}
+              placeholder="例如：核销门店规则补充"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </label>
           <section>
-            <div className="between">
-              <h3>资料配对 · 固定版本</h3>
-              <button
-                type="button"
-                className="small"
-                onClick={() => {
-                  setConfirmed(false);
-                  setGroups((old) => [
-                    ...old,
-                    {
-                      key: crypto.randomUUID(),
-                      comparison: 'SUPPLEMENT',
-                      beforeDoc: 0,
-                      beforeVersion: 0,
-                      afterDoc: 0,
-                      afterVersion: 0,
-                      update: '增量补充',
-                    },
-                  ]);
-                }}
-              >
-                添加补充文件配对
-              </button>
-            </div>
-            <p className="hint mt">选择旧基准与新目标；无旧版时留空。</p>
-            <div className="change-version-list mt">
-              {materials
-                .filter((m) => m.purpose === 'REQUIREMENT')
-                .map((m) => {
-                  const g = groups.find(
-                    (row) => row.comparison === 'VERSION' && row.beforeDoc === m.id,
-                  );
-                  return (
-                    <section className="change-version-row" key={m.id}>
-                      <label className="check-label">
-                        <input
-                          type="checkbox"
-                          checked={!!g}
-                          onChange={(e) => {
-                            setConfirmed(false);
-                            setGroups((old) =>
-                              e.target.checked
-                                ? [
-                                    ...old,
-                                    {
-                                      key: crypto.randomUUID(),
-                                      comparison: 'VERSION',
-                                      beforeDoc: m.id,
-                                      beforeVersion: m.versions[1]?.id || 0,
-                                      afterDoc: m.id,
-                                      afterVersion: m.versions[0].id,
-                                      update: '完整替换',
-                                    },
-                                  ]
-                                : old.filter(
-                                    (row) => row.comparison !== 'VERSION' || row.beforeDoc !== m.id,
-                                  ),
-                            );
-                          }}
-                        />
-                        <span>{materialName(m)}</span>
-                      </label>
-                      {g && (
-                        <div className="change-version-pair">
-                          <div className="form-grid">
-                            <FormSelect
-                              label="旧基准"
-                              value={String(g.beforeVersion || '')}
-                              options={versionOptions(m)}
-                              onChange={(v) => updateGroup(g.key, { beforeVersion: Number(v) })}
-                            />
-                            <FormSelect
-                              label="新目标"
-                              value={String(g.afterVersion || '')}
-                              options={versionOptions(m)}
-                              onChange={(v) => updateGroup(g.key, { afterVersion: Number(v) })}
-                            />
-                          </div>
-                          <FormSelect
-                            label="本组更新方式"
-                            value={g.update}
-                            options={['完整替换', '增量补充'].map((x) => ({ value: x, label: x }))}
-                            onChange={(v) => updateGroup(g.key, { update: v })}
-                          />
-                          {m.versions.length < 2 && (
-                            <p className="hint">尚无旧版本；请先登记旧资料，或使用两份文件配对。</p>
-                          )}
-                          {g.beforeVersion && g.beforeVersion === g.afterVersion ? (
-                            <p className="form-error" role="alert">
-                              旧基准与新目标不能是同一个版本。
-                            </p>
-                          ) : null}
-                          {g.update === '增量补充' && (
-                            <p className="hint">未提及的旧规则继续适用，不单列为变化项。</p>
-                          )}
-                        </div>
-                      )}
-                    </section>
-                  );
-                })}
-            </div>
-            {groups
-              .filter((g) => g.comparison === 'SUPPLEMENT')
-              .map((g, i) => (
-                <section className="evidence change-supplement-pair" key={g.key}>
-                  <div className="between">
-                    <strong>两份文件配对 {i + 1}</strong>
-                    <button
-                      type="button"
-                      className="ghost small"
-                      onClick={() => {
-                        setConfirmed(false);
-                        setGroups((old) => old.filter((row) => row.key !== g.key));
-                      }}
-                    >
-                      移除配对
-                    </button>
-                  </div>
-                  <p className="hint">新版补充未提及的旧规则继续适用。</p>
-                  <div className="form-grid mt">
-                    {(['before', 'after'] as const).map((side) => (
-                      <div className="stack" key={side}>
-                        <strong>{side === 'before' ? '旧基准文件' : '新版补充文件'}</strong>
-                        <div className="change-material-list">
-                          {materials
-                            .filter((m) => m.purpose === 'REQUIREMENT')
-                            .map((m) => {
-                              const checked =
-                                g[side === 'before' ? 'beforeDoc' : 'afterDoc'] === m.id;
-                              return (
-                                <label className="check-label" key={m.id}>
-                                  <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    onChange={(e) =>
-                                      updateGroup(
-                                        g.key,
-                                        side === 'before'
-                                          ? {
-                                              beforeDoc: e.target.checked ? m.id : 0,
-                                              beforeVersion: e.target.checked
-                                                ? m.versions[0].id
-                                                : 0,
-                                            }
-                                          : {
-                                              afterDoc: e.target.checked ? m.id : 0,
-                                              afterVersion: e.target.checked ? m.versions[0].id : 0,
-                                            },
-                                      )
-                                    }
-                                  />
-                                  <span>{materialName(m)}</span>
-                                </label>
-                              );
-                            })}
-                        </div>
-                        {!!g[side === 'before' ? 'beforeDoc' : 'afterDoc'] && (
-                          <FormSelect
-                            label={side === 'before' ? '旧基准版本' : '补充文件版本'}
-                            value={String(
-                              g[side === 'before' ? 'beforeVersion' : 'afterVersion'] || '',
-                            )}
-                            options={versionOptions(
-                              materials.find(
-                                (m) => m.id === g[side === 'before' ? 'beforeDoc' : 'afterDoc'],
-                              ),
-                            )}
-                            onChange={(v) =>
-                              updateGroup(
-                                g.key,
-                                side === 'before'
-                                  ? { beforeVersion: Number(v) }
-                                  : { afterVersion: Number(v) },
-                              )
-                            }
-                          />
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                  {g.beforeDoc && g.beforeDoc === g.afterDoc ? (
-                    <p className="form-error" role="alert">
-                      请选择不同文件；同一资料使用旧、新版本对比。
-                    </p>
-                  ) : null}
-                </section>
+            <h3>变更方式</h3>
+            <div className="row mt">
+              {Object.entries(changeModes).map(([key, name]) => (
+                <button
+                  type="button"
+                  key={key}
+                  className={mode === key ? 'primary' : 'ghost'}
+                  aria-pressed={mode === key}
+                  onClick={() => {
+                    setMode(key as ChangeMode);
+                    setTargets(
+                      key === 'REQUIREMENT_CHANGE'
+                        ? ['业务变化与功能影响']
+                        : key === 'PROTOTYPE_CHANGE'
+                          ? ['原型行为变化与功能影响']
+                          : ['代码Bug'],
+                    );
+                    setConfirmed(false);
+                    setCodePairs({});
+                    setPrototypePairs([]);
+                  }}
+                >
+                  {name}
+                </button>
               ))}
-            {!materials.length && (
-              <p className="hint">暂无已有文件版本，请先登记需求或原型资料。</p>
-            )}
-            <p className="hint mt">GitHub和链接原型请选“原型变更”。</p>
+            </div>
           </section>
-        ) : mode === 'PROTOTYPE_CHANGE' ? (
-          <ChangePrototypeSources
-            projectId={projectId}
-            onSessionEnd={onSessionEnd}
-            onChange={(pairs) => {
-              setPrototypePairs(pairs);
-              setConfirmed(false);
-            }}
-          />
-        ) : (
-          <section>
-            <h3>代码来源与新旧范围</h3>
-            <FormSelect
-              label="来源方式"
-              value={source}
-              options={[
-                { value: 'GITHUB', label: 'GitHub 仓库代码' },
-                { value: 'LOCAL', label: '本地双快照' },
-              ]}
-              onChange={(v) => {
-                setSource(v === 'LOCAL' ? 'LOCAL' : 'GITHUB');
-                setCodePairs({});
+          <fieldset className="change-analysis-targets">
+            <legend>分析目标</legend>
+            {goalNames.map((name) => (
+              <label className="check-label" key={name}>
+                <input
+                  type="checkbox"
+                  checked={targets.includes(name)}
+                  onChange={(e) =>
+                    setTargets((old) =>
+                      e.target.checked ? [...old, name] : old.filter((x) => x !== name),
+                    )
+                  }
+                />
+                {name}
+              </label>
+            ))}
+          </fieldset>
+        </fieldset>
+        <fieldset
+          className="analysis-step-fields"
+          hidden={step !== 1}
+          disabled={busy || step !== 1}
+        >
+          {mode === 'REQUIREMENT_CHANGE' ? (
+            <section>
+              <div className="between">
+                <h3>资料配对 · 固定版本</h3>
+                <button
+                  type="button"
+                  className="small"
+                  onClick={() => {
+                    setConfirmed(false);
+                    setGroups((old) => [
+                      ...old,
+                      {
+                        key: crypto.randomUUID(),
+                        comparison: 'SUPPLEMENT',
+                        beforeDoc: 0,
+                        beforeVersion: 0,
+                        afterDoc: 0,
+                        afterVersion: 0,
+                        update: '增量补充',
+                      },
+                    ]);
+                  }}
+                >
+                  添加补充文件配对
+                </button>
+              </div>
+              <p className="hint mt">选择旧基准与新目标；无旧版时留空。</p>
+              <div className="change-version-list mt">
+                {materials
+                  .filter((m) => m.purpose === 'REQUIREMENT')
+                  .map((m) => {
+                    const g = groups.find(
+                      (row) => row.comparison === 'VERSION' && row.beforeDoc === m.id,
+                    );
+                    return (
+                      <section className="change-version-row" key={m.id}>
+                        <label className="check-label">
+                          <input
+                            type="checkbox"
+                            checked={!!g}
+                            onChange={(e) => {
+                              setConfirmed(false);
+                              setGroups((old) =>
+                                e.target.checked
+                                  ? [
+                                      ...old,
+                                      {
+                                        key: crypto.randomUUID(),
+                                        comparison: 'VERSION',
+                                        beforeDoc: m.id,
+                                        beforeVersion: m.versions[1]?.id || 0,
+                                        afterDoc: m.id,
+                                        afterVersion: m.versions[0].id,
+                                        update: '完整替换',
+                                      },
+                                    ]
+                                  : old.filter(
+                                      (row) =>
+                                        row.comparison !== 'VERSION' || row.beforeDoc !== m.id,
+                                    ),
+                              );
+                            }}
+                          />
+                          <span>{materialName(m)}</span>
+                        </label>
+                        {g && (
+                          <div className="change-version-pair">
+                            <div className="form-grid">
+                              <FormSelect
+                                label="旧基准"
+                                value={String(g.beforeVersion || '')}
+                                options={versionOptions(m)}
+                                onChange={(v) => updateGroup(g.key, { beforeVersion: Number(v) })}
+                              />
+                              <FormSelect
+                                label="新目标"
+                                value={String(g.afterVersion || '')}
+                                options={versionOptions(m)}
+                                onChange={(v) => updateGroup(g.key, { afterVersion: Number(v) })}
+                              />
+                            </div>
+                            <FormSelect
+                              label="本组更新方式"
+                              value={g.update}
+                              options={['完整替换', '增量补充'].map((x) => ({
+                                value: x,
+                                label: x,
+                              }))}
+                              onChange={(v) => updateGroup(g.key, { update: v })}
+                            />
+                            {m.versions.length < 2 && (
+                              <p className="hint">
+                                尚无旧版本；请先登记旧资料，或使用两份文件配对。
+                              </p>
+                            )}
+                            {g.beforeVersion && g.beforeVersion === g.afterVersion ? (
+                              <p className="form-error" role="alert">
+                                旧基准与新目标不能是同一个版本。
+                              </p>
+                            ) : null}
+                            {g.update === '增量补充' && (
+                              <p className="hint">未提及的旧规则继续适用，不单列为变化项。</p>
+                            )}
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })}
+              </div>
+              {groups
+                .filter((g) => g.comparison === 'SUPPLEMENT')
+                .map((g, i) => (
+                  <section className="evidence change-supplement-pair" key={g.key}>
+                    <div className="between">
+                      <strong>两份文件配对 {i + 1}</strong>
+                      <button
+                        type="button"
+                        className="ghost small"
+                        onClick={() => {
+                          setConfirmed(false);
+                          setGroups((old) => old.filter((row) => row.key !== g.key));
+                        }}
+                      >
+                        移除配对
+                      </button>
+                    </div>
+                    <p className="hint">新版补充未提及的旧规则继续适用。</p>
+                    <div className="form-grid mt">
+                      {(['before', 'after'] as const).map((side) => (
+                        <div className="stack" key={side}>
+                          <strong>{side === 'before' ? '旧基准文件' : '新版补充文件'}</strong>
+                          <div className="change-material-list">
+                            {materials
+                              .filter((m) => m.purpose === 'REQUIREMENT')
+                              .map((m) => {
+                                const checked =
+                                  g[side === 'before' ? 'beforeDoc' : 'afterDoc'] === m.id;
+                                return (
+                                  <label className="check-label" key={m.id}>
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={(e) =>
+                                        updateGroup(
+                                          g.key,
+                                          side === 'before'
+                                            ? {
+                                                beforeDoc: e.target.checked ? m.id : 0,
+                                                beforeVersion: e.target.checked
+                                                  ? m.versions[0].id
+                                                  : 0,
+                                              }
+                                            : {
+                                                afterDoc: e.target.checked ? m.id : 0,
+                                                afterVersion: e.target.checked
+                                                  ? m.versions[0].id
+                                                  : 0,
+                                              },
+                                        )
+                                      }
+                                    />
+                                    <span>{materialName(m)}</span>
+                                  </label>
+                                );
+                              })}
+                          </div>
+                          {!!g[side === 'before' ? 'beforeDoc' : 'afterDoc'] && (
+                            <FormSelect
+                              label={side === 'before' ? '旧基准版本' : '补充文件版本'}
+                              value={String(
+                                g[side === 'before' ? 'beforeVersion' : 'afterVersion'] || '',
+                              )}
+                              options={versionOptions(
+                                materials.find(
+                                  (m) => m.id === g[side === 'before' ? 'beforeDoc' : 'afterDoc'],
+                                ),
+                              )}
+                              onChange={(v) =>
+                                updateGroup(
+                                  g.key,
+                                  side === 'before'
+                                    ? { beforeVersion: Number(v) }
+                                    : { afterVersion: Number(v) },
+                                )
+                              }
+                            />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    {g.beforeDoc && g.beforeDoc === g.afterDoc ? (
+                      <p className="form-error" role="alert">
+                        请选择不同文件；同一资料使用旧、新版本对比。
+                      </p>
+                    ) : null}
+                  </section>
+                ))}
+              {!materials.length && (
+                <p className="hint">暂无已有文件版本，请先登记需求或原型资料。</p>
+              )}
+              <p className="hint mt">GitHub和链接原型请选“原型变更”。</p>
+            </section>
+          ) : mode === 'PROTOTYPE_CHANGE' ? (
+            <ChangePrototypeSources
+              projectId={projectId}
+              onSessionEnd={onSessionEnd}
+              onChange={(pairs) => {
+                setPrototypePairs(pairs);
                 setConfirmed(false);
               }}
             />
-            {repos
-              .filter((r) => r.kind !== 'PROTOTYPE')
-              .map((repo) => (
-                <CodeComparison
-                  key={`${source}:${repo.id}`}
-                  repo={repo}
-                  source={source}
-                  options={options}
-                  projectId={projectId}
-                  user={user}
-                  onSessionEnd={onSessionEnd}
-                  onChange={(pair) => {
-                    setConfirmed(false);
-                    setCodePairs((old) => {
-                      const next = { ...old };
-                      if (pair) next[repo.id] = pair;
-                      else delete next[repo.id];
-                      return next;
-                    });
-                  }}
-                />
-              ))}
-            {!repos.length && (
-              <p className="hint">暂无可用来源，请先到项目设置关联仓库或本地目录。</p>
-            )}
-          </section>
-        )}
-        <section>
-          <h3>补充依据与固定引用</h3>
-          <div className="stack mt">
-            <details className="evidence">
-              <summary>指定当前代码快照</summary>
+          ) : (
+            <section>
+              <h3>代码来源与新旧范围</h3>
               <FormSelect
-                label="代码来源方式"
-                value={contextMode}
-                disabled={busy}
+                label="来源方式"
+                value={source}
                 options={[
-                  { value: 'GITHUB', label: 'GitHub' },
-                  { value: 'LOCAL', label: '本地目录' },
+                  { value: 'GITHUB', label: 'GitHub 仓库代码' },
+                  { value: 'LOCAL', label: '本地双快照' },
                 ]}
                 onChange={(v) => {
-                  setContextMode(v as 'GITHUB' | 'LOCAL');
-                  setContextSources({});
+                  setSource(v === 'LOCAL' ? 'LOCAL' : 'GITHUB');
+                  setCodePairs({});
+                  setConfirmed(false);
                 }}
               />
-              {(contextMode === 'GITHUB'
-                ? options.repositories.map((r) => ({ ...r, name: r.full_name }))
-                : options.local_sources
-              ).map((repo) => (
-                <SourcePicker
-                  key={`${contextMode}:${repo.id}`}
-                  repo={repo}
-                  mode={contextMode}
-                  base={`/api/projects/${projectId}/code-analysis`}
-                  projectId={projectId}
-                  user={user}
-                  connections={options.connections}
+              {repos
+                .filter((r) => r.kind !== 'PROTOTYPE')
+                .map((repo) => (
+                  <CodeComparison
+                    key={`${source}:${repo.id}`}
+                    repo={repo}
+                    source={source}
+                    options={options}
+                    projectId={projectId}
+                    user={user}
+                    onSessionEnd={onSessionEnd}
+                    onChange={(pair) => {
+                      setConfirmed(false);
+                      setCodePairs((old) => {
+                        const next = { ...old };
+                        if (pair) next[repo.id] = pair;
+                        else delete next[repo.id];
+                        return next;
+                      });
+                    }}
+                  />
+                ))}
+              {!repos.length && (
+                <p className="hint">暂无可用来源，请先到项目设置关联仓库或本地目录。</p>
+              )}
+            </section>
+          )}
+        </fieldset>
+        <fieldset
+          className="analysis-step-fields"
+          hidden={step !== 2}
+          disabled={busy || step !== 2}
+        >
+          <section>
+            <h3>补充依据与固定引用</h3>
+            <div className="stack mt">
+              <details className="evidence">
+                <summary>指定当前代码快照</summary>
+                <FormSelect
+                  label="代码来源方式"
+                  value={contextMode}
                   disabled={busy}
-                  onSessionEnd={onSessionEnd}
-                  onChange={(value) =>
-                    setContextSources((old) => {
-                      const next = { ...old };
-                      if (value) next[String(repo.id)] = value;
-                      else delete next[String(repo.id)];
-                      return next;
-                    })
-                  }
+                  options={[
+                    { value: 'GITHUB', label: 'GitHub' },
+                    { value: 'LOCAL', label: '本地目录' },
+                  ]}
+                  onChange={(v) => {
+                    setContextMode(v as 'GITHUB' | 'LOCAL');
+                    setContextSources({});
+                  }}
                 />
-              ))}
-            </details>
-            <div className="change-material-versions">
-              {contextMaterials.map((m) => {
-                const picked = context.find((x) => x.startsWith(`${m.id}:`));
-                const version = m.versions.find((v) => picked?.startsWith(`${m.id}:${v.id} · `));
-                const reference = (v: Material['versions'][number]) =>
-                  `${m.id}:${v.id} · ${v.filename} @ v${v.number}`;
-                return (
-                  <div className="change-material-row" key={m.id}>
-                    <label className="check-label">
-                      <input
-                        type="checkbox"
-                        checked={!!picked}
-                        onChange={(e) => {
-                          setContextPaths((old) => ({ ...old, [m.id]: [] }));
-                          setConfirmed(false);
-                          setContext((old) => [
-                            ...old.filter((x) => !x.startsWith(`${m.id}:`)),
-                            ...(e.target.checked ? [reference(m.versions[0])] : []),
-                          ]);
-                        }}
-                      />
-                      <span>{materialName(m, version?.id)}</span>
-                    </label>
-                    {picked && (
-                      <FormSelect
-                        label="固定版本"
-                        value={picked}
-                        options={m.versions.map((v) => ({
-                          value: reference(v),
-                          label: `${v.filename} @ v${v.number}`,
-                        }))}
-                        onChange={(v) => {
-                          setContext((old) => [...old.filter((x) => !x.startsWith(`${m.id}:`)), v]);
-                          setContextPaths((old) => ({ ...old, [m.id]: [] }));
-                          setConfirmed(false);
-                        }}
-                      />
-                    )}
-                    {picked && m.kind === 'DIRECTORY' && version && (
-                      <PrototypeDirectoryFiles
-                        key={`${m.id}:${version.id}`}
-                        projectId={projectId}
-                        documentId={m.id}
-                        versionId={version.id}
-                        value={contextPaths[m.id] || []}
-                        onChange={(paths) => {
-                          setContextPaths((old) => ({ ...old, [m.id]: paths }));
-                          setConfirmed(false);
-                        }}
-                        onSessionEnd={onSessionEnd}
-                        disabled={busy}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-              {!contextMaterials.length && <p className="hint">暂无可选需求／原型文件。</p>}
+                {(contextMode === 'GITHUB'
+                  ? options.repositories.map((r) => ({ ...r, name: r.full_name }))
+                  : options.local_sources
+                ).map((repo) => (
+                  <SourcePicker
+                    key={`${contextMode}:${repo.id}`}
+                    repo={repo}
+                    mode={contextMode}
+                    base={`/api/projects/${projectId}/code-analysis`}
+                    projectId={projectId}
+                    user={user}
+                    connections={options.connections}
+                    disabled={busy}
+                    onSessionEnd={onSessionEnd}
+                    onChange={(value) =>
+                      setContextSources((old) => {
+                        const next = { ...old };
+                        if (value) next[String(repo.id)] = value;
+                        else delete next[String(repo.id)];
+                        return next;
+                      })
+                    }
+                  />
+                ))}
+              </details>
+              <div className="change-material-versions">
+                {contextMaterials.map((m) => {
+                  const picked = context.find((x) => x.startsWith(`${m.id}:`));
+                  const version = m.versions.find((v) => picked?.startsWith(`${m.id}:${v.id} · `));
+                  const reference = (v: Material['versions'][number]) =>
+                    `${m.id}:${v.id} · ${v.filename} @ v${v.number}`;
+                  return (
+                    <div className="change-material-row" key={m.id}>
+                      <label className="check-label">
+                        <input
+                          type="checkbox"
+                          checked={!!picked}
+                          onChange={(e) => {
+                            setContextPaths((old) => ({ ...old, [m.id]: [] }));
+                            setConfirmed(false);
+                            setContext((old) => [
+                              ...old.filter((x) => !x.startsWith(`${m.id}:`)),
+                              ...(e.target.checked ? [reference(m.versions[0])] : []),
+                            ]);
+                          }}
+                        />
+                        <span>{materialName(m, version?.id)}</span>
+                      </label>
+                      {picked && (
+                        <FormSelect
+                          label="固定版本"
+                          value={picked}
+                          options={m.versions.map((v) => ({
+                            value: reference(v),
+                            label: `${v.filename} @ v${v.number}`,
+                          }))}
+                          onChange={(v) => {
+                            setContext((old) => [
+                              ...old.filter((x) => !x.startsWith(`${m.id}:`)),
+                              v,
+                            ]);
+                            setContextPaths((old) => ({ ...old, [m.id]: [] }));
+                            setConfirmed(false);
+                          }}
+                        />
+                      )}
+                      {picked && m.kind === 'DIRECTORY' && version && (
+                        <PrototypeDirectoryFiles
+                          key={`${m.id}:${version.id}`}
+                          projectId={projectId}
+                          documentId={m.id}
+                          versionId={version.id}
+                          value={contextPaths[m.id] || []}
+                          onChange={(paths) => {
+                            setContextPaths((old) => ({ ...old, [m.id]: paths }));
+                            setConfirmed(false);
+                          }}
+                          onSessionEnd={onSessionEnd}
+                          disabled={busy}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+                {!contextMaterials.length && <p className="hint">暂无可选需求／原型文件。</p>}
+              </div>
+              <ChangeContext
+                projectId={projectId}
+                onCases={(ids, versions) => {
+                  setCaseIds(ids);
+                  setCaseVersions(versions);
+                }}
+                onHistory={setHistoryItems}
+                onSessionEnd={onSessionEnd}
+              />
             </div>
-            <ChangeContext
-              projectId={projectId}
-              onCases={(ids, versions) => {
-                setCaseIds(ids);
-                setCaseVersions(versions);
-              }}
-              onHistory={setHistoryItems}
-              onSessionEnd={onSessionEnd}
+          </section>
+        </fieldset>
+        <fieldset
+          className="analysis-step-fields"
+          hidden={step !== 3}
+          disabled={busy || step !== 3}
+        >
+          <label className="check-label">
+            <input
+              type="checkbox"
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
             />
+            已核对新旧范围对应关系
+          </label>
+          <div className="evidence" role="status">
+            {problem || '范围选择条件满足，开始后固定正文并进行后台分析。'}
+            {targets.includes('代码实现跟进') && (
+              <p className="hint">缺少实现依据的目标将标记为待核对。</p>
+            )}
+            {targets.includes('用例维护与回归建议') && (
+              <p className="hint">分析用例影响需带入用例。</p>
+            )}
           </div>
-        </section>
-        <label className="check-label">
-          <input
-            type="checkbox"
-            checked={confirmed}
-            onChange={(e) => setConfirmed(e.target.checked)}
-          />
-          已核对新旧范围对应关系
-        </label>
-        <div className="evidence" role="status">
-          {problem || '范围选择条件满足，开始后固定正文并进行后台分析。'}
-          {targets.includes('代码实现跟进') && (
-            <p className="hint">缺少实现依据的目标将标记为待核对。</p>
-          )}
-          {targets.includes('用例维护与回归建议') && (
-            <p className="hint">分析用例影响需带入用例。</p>
-          )}
-        </div>
-        <label className="form-field">
-          补充关注点
-          <textarea
-            rows={3}
-            maxLength={4000}
-            placeholder="例如：重点核对门店权限和重复提交"
-            value={focus}
-            onChange={(e) => setFocus(e.target.value)}
-          />
-        </label>
-        <section className="evidence">
-          <strong>本人AI配置</strong>
+          <label className="form-field">
+            补充关注点
+            <textarea
+              rows={3}
+              maxLength={4000}
+              placeholder="例如：重点核对门店权限和重复提交"
+              value={focus}
+              onChange={(e) => setFocus(e.target.value)}
+            />
+          </label>
+          <section className="evidence">
+            <strong>本人AI配置</strong>
 
-          <p className="hint">
-            {options.ai?.error_code
-              ? codeError(new Error(options.ai.error_code), onSessionEnd)
-              : `${callModeName(options.ai?.call_mode)} · ${options.ai?.name || '本人AI'} · ${options.ai?.model || ''}；仅使用你的配置，不回退平台密钥。`}
-          </p>
-        </section>
+            <p className="hint">
+              {options.ai?.error_code
+                ? codeError(new Error(options.ai.error_code), onSessionEnd)
+                : `${callModeName(options.ai?.call_mode)} · ${options.ai?.name || '本人AI'} · ${options.ai?.model || ''}；仅使用你的配置，不回退平台密钥。`}
+            </p>
+          </section>
+        </fieldset>
         {error && (
           <p className="form-error" role="alert">
             {error}

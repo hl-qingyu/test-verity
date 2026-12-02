@@ -430,7 +430,7 @@ export function CaseGenerationNew({
           className="generation-prepare-fields"
         >
           <label className="form-field">
-            名称
+            <span className="field-caption">名称</span>
             <input
               required
               maxLength={200}
@@ -731,7 +731,7 @@ export function CaseGenerationNew({
           </div>
           {scope === '指定功能' && (
             <label className="form-field">
-              功能及范围说明
+              <span className="field-caption">功能及范围说明</span>
               <textarea
                 required
                 maxLength={2000}

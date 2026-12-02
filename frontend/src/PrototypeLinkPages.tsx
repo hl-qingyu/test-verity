@@ -19,11 +19,13 @@ function parseCatalog(value: unknown): { snapshot: string; pages: Page[] } {
     const page = item as Record<string, unknown>;
     if (
       typeof page.file !== 'string' ||
-      !/^(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.html$/.test(page.file) ||
+      !/^(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.html(?:#\/(?:[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*)?(?:\?[A-Za-z0-9_-]+=[A-Za-z0-9_-]+(?:&[A-Za-z0-9_-]+=[A-Za-z0-9_-]+)*)?)?$/.test(
+        page.file,
+      ) ||
       typeof page.path !== 'string' ||
       typeof page.url !== 'string' ||
-      !/^(?:https:\/\/prototype\.geekuat\.com\/p\/[A-Za-z0-9]+|http:\/\/127\.0\.0\.1:4173)\/pages\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.html$/.test(
-        page.url,
+      !/^(?:https:\/\/prototype\.geekuat\.com\/p\/[A-Za-z0-9]+|http:\/\/127\.0\.0\.1:4173)$/.test(
+        page.url.slice(0, -`/pages/${page.file}`.length),
       ) ||
       !page.url.endsWith(`/pages/${page.file}`)
     )
@@ -79,7 +81,7 @@ export function PrototypeLinkPages({
       }
       setError(
         reason instanceof Error && reason.message === 'prototype_link_unsupported'
-          ? '未识别到支持的静态原型页面目录，请检查链接或目录格式。'
+          ? '未识别到支持的静态页面目录。请到「原型资料」核对这条链接，再重新读取。'
           : '页面读取失败，请检查链接或稍后重试。',
       );
     } finally {
@@ -104,19 +106,20 @@ export function PrototypeLinkPages({
   }
   return (
     <div className="code-file-picker prototype-page-picker">
+      {error && (
+        <div className="dialog-submit-alert prototype-read-error" role="alert">
+          <strong>原型页面读取失败</strong>
+          <span>{error}</span>
+        </div>
+      )}
       <button
         type="button"
         className="small"
         disabled={disabled || loading}
         onClick={() => void read()}
       >
-        {loading ? '读取中…' : catalog ? '重新读取页面' : '读取页面'}
+        {loading ? '读取中…' : catalog || error ? '重新读取页面' : '读取页面'}
       </button>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
       {catalog && (
         <>
           <label className="form-field">

@@ -1,3 +1,5 @@
+import { taskCountsChanged } from './taskCountsChanged';
+import { usePolling } from './usePolling';
 import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
 import { AnalysisCandidateReview } from './AnalysisCandidateReview';
@@ -18,7 +20,7 @@ import { CaseDialog } from './CaseDialog';
 import { Owl } from './Owl';
 import { Form } from './Form';
 import { FormSelect } from './FormSelect';
-import { FilePicker } from './FilePicker';
+import { AnalysisImportDialog, PairedImportFiles, type ImportPart } from './PairedImportFiles';
 import { CaseAnalysisNew } from './CaseAnalysisNew';
 import { AnalysisCliHistory, useHistoryButton } from './AnalysisCliHistory';
 import { DESIGN_FIELDS, CASE_COLUMNS, blankDesign } from './caseApi';
@@ -29,7 +31,6 @@ import { parsePrototypeLibrary } from './prototypeApi';
 import type { PrototypeSource } from './prototypeApi';
 import { apiRequest } from './api/http';
 import { generationCaseSnapshot } from './generationRead';
-import { downloadGeneration, caseDesignXlsx } from './generationExport';
 import {
   allReviewFindings,
   parseReview,
@@ -45,10 +46,16 @@ import {
   reviewDiagnostics,
 } from './caseAnalysisApi';
 import type { ReviewRecord, ReviewFinding, ReviewSummary, ReviewPreview } from './caseAnalysisApi';
+import { ReviewChat } from './CaseReviewChat';
 import './code-analysis.css';
 import './change-analysis.css';
 import './case-generation.css';
 import './case-analysis.css';
+
+function reviewActive(record: ReviewRecord) {
+  const working = (item: { status: string }) => ['QUEUED', 'RUNNING'].includes(item.status);
+  return working(record) || record.chat.some(working) || record.applications.some(working);
+}
 
 type Props = {
   pageCache?: PageViewCache;
@@ -97,7 +104,6 @@ function ReviewWorkspace({
   const [recordsOpen, setRecordsOpen] = useCachedView(pageCache, 'recordsOpen', true);
   const [scopeOpen, setScopeOpen] = useCachedView(pageCache, 'scopeOpen', false);
   const [create, setCreate] = useState(false),
-    [parent, setParent] = useState<number | undefined>(),
     [options, setOptions] = useState<CodeOptions | null>(null),
     [prototypes, setPrototypes] = useState<PrototypeSource[]>([]),
     [snapshot, setSnapshot] = useState<CaseList | null>(null),
@@ -111,7 +117,6 @@ function ReviewWorkspace({
     [fixedCase, setFixedCase] = useState<CaseRow | null>(null);
   const lock = useRef(false),
     alive = useRef(true),
-    epoch = useRef(0),
     selection = useRef(selected),
     currentRecord = useRef(record);
   const chatOpen = tab === 'chat';
@@ -184,45 +189,42 @@ function ReviewWorkspace({
     return () => c.abort();
   }, [load, onSessionEnd]);
   useEffect(() => {
-    if (!project || !selected) return;
-    const c = new AbortController(),
-      version = ++epoch.current;
-    setRecord(null);
+    setRecord((previous) => (previous?.id === selected ? previous : null));
     setError('');
-    let running = false;
-    async function refresh() {
-      if (running) return;
-      running = true;
+  }, [selected]);
+  usePolling({
+    enabled: !!project && !!selected,
+    active: !!record && record.id === selected && reviewActive(record),
+    interval: 3000,
+    refreshKey: selected,
+    load: async (signal) => {
+      if (!project) return;
       try {
         const current = currentRecord.current;
-        if (current?.id === selected) {
+        if (current?.id === selected && !reviewActive(current)) {
           const stamp = await reviewRequest(
-            project!.id,
+            project.id,
             `/${selected}?summary=true`,
             parseReviewSummary,
             undefined,
-            c.signal,
+            signal,
           );
-          const working =
-            ['QUEUED', 'RUNNING'].includes(current.status) ||
-            current.chat.some((t) => ['QUEUED', 'RUNNING'].includes(t.status)) ||
-            current.applications.some((a) => ['QUEUED', 'RUNNING'].includes(a.status));
           if (
-            !working &&
-            stamp.updated_at === current.updated_at &&
-            stamp.revision === current.revision &&
-            stamp.status === current.status
+            signal.aborted ||
+            (stamp.updated_at === current.updated_at &&
+              stamp.revision === current.revision &&
+              stamp.status === current.status)
           )
             return;
         }
         const value = await reviewRequest(
-          project!.id,
+          project.id,
           `/${selected}`,
           parseReview,
           undefined,
-          c.signal,
+          signal,
         );
-        if (!c.signal.aborted && epoch.current === version) {
+        if (!signal.aborted) {
           const current = currentRecord.current;
           if (
             current?.id === value.id &&
@@ -234,25 +236,17 @@ function ReviewWorkspace({
         }
       } catch (e) {
         if (
-          !c.signal.aborted &&
+          !signal.aborted &&
           e instanceof Error &&
           ['not_authenticated', 'project_not_found'].includes(e.message)
         ) {
           setRows([]);
           setRecord(null);
         }
-        if (!c.signal.aborted) setError(reviewError(e, onSessionEnd));
-      } finally {
-        running = false;
+        if (!signal.aborted) setError(reviewError(e, onSessionEnd));
       }
-    }
-    void refresh();
-    const timer = setInterval(() => void refresh(), 3000);
-    return () => {
-      c.abort();
-      clearInterval(timer);
-    };
-  }, [project, selected, onSessionEnd]);
+    },
+  });
   async function action(path: string, body?: unknown) {
     if (!project || lock.current) return null;
     lock.current = true;
@@ -262,6 +256,7 @@ function ReviewWorkspace({
     try {
       const value = await reviewRequest(project.id, path, parseReview, body);
       if (alive.current) {
+        if (path.endsWith('/start') || path.includes('/retry')) taskCountsChanged(project.id);
         if (
           selection.current === current ||
           path === '/prepare' ||
@@ -286,7 +281,7 @@ function ReviewWorkspace({
       if (alive.current) setBusy(false);
     }
   }
-  async function newAnalysis(parentId?: number) {
+  async function newAnalysis() {
     if (!project || lock.current) return;
     setBusy(true);
     setError('');
@@ -305,7 +300,6 @@ function ReviewWorkspace({
       setOptions(o);
       setPrototypes(p.sources);
       setSnapshot(s);
-      setParent(parentId);
       setCreate(true);
     } catch (e) {
       setError(reviewError(e, onSessionEnd));
@@ -341,42 +335,6 @@ function ReviewWorkspace({
     cases = record?.input.cases || [],
     complete = record?.status === 'COMPLETED',
     diagnostics = record ? reviewDiagnostics(record) : null;
-  function exportRecord() {
-    if (!record) return;
-    const designs = Object.values(record.handling)
-      .filter((h) => h.draft)
-      .map((h) => h.draft!);
-    if (designs.length) downloadGeneration(record.title + '-候选.xlsx', caseDesignXlsx(designs));
-    downloadGeneration(record.title + '-input.json', JSON.stringify(record.input, null, 2), true);
-    if (!complete) {
-      downloadGeneration(
-        record.title + '-执行诊断.json',
-        JSON.stringify(record.attempts, null, 2),
-        true,
-      );
-      return;
-    }
-    downloadGeneration(record.title + '-report.json', JSON.stringify(record.report, null, 2), true);
-    downloadGeneration(
-      record.title + '-处理审计.json',
-      JSON.stringify(
-        { handling: record.handling, applications: record.applications, chat: record.chat },
-        null,
-        2,
-      ),
-      true,
-    );
-    downloadGeneration(
-      record.title + '.md',
-      `# ${record.title}\n\n固定范围${cases.length}条；${record.outcome || record.status}；AI声明不代表测试通过。\n\n` +
-        findings
-          .map(
-            (f) =>
-              `## ${f.key} ${reviewText(f.title)}\n\n${reviewText(f.description)}\n\n影响：${reviewText(f.impact)}\n\n建议：${reviewText(f.suggestion)}\n\n${f.evidence.map((e) => `${e.source}：${e.quote}`).join('\n')}\n\n人工处理：${record.handling[f.key]?.state || '待确认'} ${record.handling[f.key]?.comment || ''}\n`,
-          )
-          .join('\n'),
-    );
-  }
   return (
     <div className="change-analysis-page case-review-page">
       <div className="page-head">
@@ -419,14 +377,6 @@ function ReviewWorkspace({
               >
                 <Icon name="message" />
                 历史对话
-              </button>
-              <button disabled={!record} onClick={exportRecord}>
-                <Icon name="external" />
-                导出
-              </button>
-              <button disabled={!complete || busy} onClick={() => void newAnalysis(record?.id)}>
-                <Icon name="link" />
-                关联复核
               </button>
               <Link className="action" to="/cases">
                 <Icon name="list" />
@@ -954,7 +904,6 @@ function ReviewWorkspace({
       {create && options && snapshot && (
         <CaseAnalysisNew
           projectId={project.id}
-          parentId={parent}
           options={options}
           prototypes={prototypes}
           snapshot={snapshot}
@@ -1150,7 +1099,7 @@ function Evidence({ record, finding }: { record: ReviewRecord; finding: ReviewFi
     </>
   );
 }
-function ReviewDetail({
+export function ReviewDetail({
   record,
   finding,
   sequence,
@@ -1277,7 +1226,7 @@ function ReviewDetail({
           onChange={setState}
         />
         <label className="field-label">
-          人工说明
+          <span className="field-caption">人工说明</span>
           <textarea
             required={state !== '待确认'}
             value={comment}
@@ -1411,13 +1360,15 @@ function ReviewDraft({
                   className={`field-label ${['steps', 'expected', 'preconditions', 'remark'].includes(k) ? 'span2' : ''}`}
                   key={k}
                 >
-                  {CASE_COLUMNS.find(([f]) => f === k)?.[1] ||
-                    (
-                      { data_requirements: '测试数据要求', cleanup: '清理要求' } as Record<
-                        string,
-                        string
-                      >
-                    )[k]}
+                  <span className="field-caption">
+                    {CASE_COLUMNS.find(([f]) => f === k)?.[1] ||
+                      (
+                        { data_requirements: '测试数据要求', cleanup: '清理要求' } as Record<
+                          string,
+                          string
+                        >
+                      )[k]}
+                  </span>
                   <textarea
                     value={design[k]}
                     required={['title', 'steps', 'expected'].includes(k)}
@@ -1716,105 +1667,6 @@ function ReviewAudit({
     </ReviewDialog>
   );
 }
-function ReviewChat({
-  record,
-  functionKey,
-  setFunctionKey,
-  reference,
-  setReference,
-  busy,
-  onSend,
-  onManual,
-}: {
-  record: ReviewRecord;
-  functionKey: string;
-  setFunctionKey: (v: string) => void;
-  reference: string;
-  setReference: (v: string) => void;
-  busy: boolean;
-  onSend: (v: unknown) => Promise<unknown>;
-  onManual: (v: number) => void;
-}) {
-  const [text, setText] = useState('');
-  return (
-    <div className="panel-pad review-chat-panel">
-      <FormSelect
-        label="独立对话范围"
-        value={functionKey}
-        options={[
-          { value: '', label: '本记录整体' },
-          ...Array.from(new Set(record.input.cases.map((c) => c.module).filter(Boolean))).map(
-            (v) => ({ value: v, label: v }),
-          ),
-        ]}
-        onChange={setFunctionKey}
-      />
-      {reference && (
-        <section className="evidence">
-          引用：{allReviewFindings(record).find((f) => f.key === reference)?.title}
-          <button className="link" onClick={() => setReference('')}>
-            移除引用
-          </button>
-        </section>
-      )}
-      <div className="review-chat">
-        {record.chat
-          .filter((t) => t.function_key === functionKey)
-          .map((t) => (
-            <article className="evidence" key={t.id}>
-              <strong>提问</strong>
-              <p className="review-text">{t.question}</p>
-              <strong>{taskStates[t.status]}</strong>
-              <p className="review-text">
-                {t.answer
-                  ? reviewText(t.answer)
-                  : t.error_code
-                    ? reviewErrors[t.error_code] || '回复未完成，请重新核对。'
-                    : '等待本人AI回复…'}
-              </p>
-              {t.status === 'COMPLETED' && (
-                <button onClick={() => onManual(t.id)}>添加为待确认事项</button>
-              )}
-            </article>
-          ))}
-      </div>
-      <Form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void onSend({
-            request_id: crypto.randomUUID(),
-            question: text,
-            finding_key: reference,
-            function_key: functionKey,
-          }).then((v) => {
-            if (v) setText('');
-          });
-        }}
-      >
-        <label className="field-label">
-          提问
-          <textarea
-            value={text}
-            required
-            maxLength={10000}
-            onChange={(e) => setText(e.target.value)}
-          />
-        </label>
-        <button
-          className="primary"
-          disabled={
-            busy ||
-            record.chat.some(
-              (t) => t.function_key === functionKey && ['RUNNING', 'QUEUED'].includes(t.status),
-            )
-          }
-        >
-          使用本人AI发送
-        </button>
-      </Form>
-    </div>
-  );
-}
 function ReviewImport({
   busy,
   error,
@@ -1826,43 +1678,85 @@ function ReviewImport({
   onClose: () => void;
   onImport: (v: unknown) => Promise<void>;
 }) {
-  const [input, setInput] = useState<unknown>(),
-    [report, setReport] = useState<unknown>(),
-    [localError, setError] = useState('');
-  async function read(file: File | undefined, set: (v: unknown) => void) {
-    if (!file) return;
+  const [files, setFiles] = useState<
+    Partial<Record<ImportPart, { name: string; data?: unknown; error?: string }>>
+  >({});
+  const reads = useRef({ input: 0, report: 0 });
+  async function read(kind: ImportPart, file: File) {
+    const version = ++reads.current[kind];
+    const name = file.name;
+    setFiles((old) => ({ ...old, [kind]: { name } }));
     try {
-      if (file.size > 16 * 1024 * 1024) throw Error('文件超过16MiB限制');
-      set(JSON.parse(await file.text()));
+      if (file.size > 16 * 1024 * 1024) throw Error('文件超过 16 MiB 限制。');
+      const data = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
+      if (!data) throw Error('请选择有效的配对 JSON 文件。');
+      if (version === reads.current[kind]) setFiles((old) => ({ ...old, [kind]: { name, data } }));
     } catch (e) {
-      setError(String(e));
+      const message =
+        e instanceof SyntaxError
+          ? 'JSON 格式无效，请重新选择。'
+          : e instanceof Error
+            ? e.message
+            : '文件读取失败。';
+      if (version === reads.current[kind])
+        setFiles((old) => ({ ...old, [kind]: { name, error: message } }));
     }
   }
+  function status(kind: ImportPart) {
+    const file = files[kind];
+    if (!file) return '';
+    return file.error || file.data ? file.name : file.name + ' · 读取中…';
+  }
+  const input = files.input?.data,
+    report = files.report?.data;
   return (
-    <ReviewDialog
-      title="导入固定配对结果"
-      size="md"
-      iconName="upload"
+    <AnalysisImportDialog
+      menu="用例分析"
       busy={busy}
       onClose={onClose}
-      footer={
-        <>
-          <button onClick={onClose}>取消</button>
-          <button
-            className="primary"
-            disabled={busy || !input || !report}
-            onClick={() => void onImport({ input, report })}
-          >
-            核对并导入
-          </button>
-        </>
+      action={
+        <button
+          className="primary"
+          disabled={busy || !input || !report}
+          type="submit"
+          form="case-result-import"
+        >
+          核对并导入
+        </button>
       }
     >
-      <p>配对导入本项目准备记录的 input.json 与 report.json；不支持旧覆盖率报告。</p>
-      <FilePicker accept=".json" onChange={(files) => void read(files[0], setInput)} />
-      <FilePicker accept=".json" onChange={(files) => void read(files[0], setReport)} />
-      {(error || localError) && <p className="inline-error">{error || localError}</p>}
-    </ReviewDialog>
+      <Form
+        id="case-result-import"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!busy && input && report) void onImport({ input, report });
+        }}
+      >
+        <PairedImportFiles
+          notice="配对导入本项目准备记录的 input.json 与 report.json；不支持旧覆盖率报告。"
+          disabled={busy}
+          status={{ input: status('input'), report: status('report') }}
+          onPick={read}
+        />
+        <label className="form-field">
+          <span className="field-caption">记录名称</span>
+          <input readOnly placeholder="沿用配对的准备记录名称" />
+        </label>
+        {(['input', 'report'] as const).map(
+          (kind) =>
+            files[kind]?.error && (
+              <p key={kind} className="form-error" role="alert">
+                {kind}.json · {files[kind]?.error}
+              </p>
+            ),
+        )}
+        {error && (
+          <p className="inline-error" role="alert">
+            {error}
+          </p>
+        )}
+      </Form>
+    </AnalysisImportDialog>
   );
 }
 function ReviewManual({
@@ -1931,7 +1825,7 @@ function ReviewManual({
         }}
       >
         <label className="field-label">
-          标题
+          <span className="field-caption">标题</span>
           <input
             required
             value={title}
@@ -1956,7 +1850,7 @@ function ReviewManual({
           onChange={setSeverity}
         />
         <label className="field-label">
-          说明
+          <span className="field-caption">说明</span>
           <textarea
             required
             value={description}
@@ -1965,7 +1859,7 @@ function ReviewManual({
           />
         </label>
         <label className="field-label">
-          建议
+          <span className="field-caption">建议</span>
           <textarea
             required
             value={suggestion}

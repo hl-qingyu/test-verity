@@ -1,3 +1,4 @@
+import { AnalysisSteps } from './AnalysisSteps';
 import { callModeName } from './aiConfiguration';
 import { PrototypeDirectoryFiles } from './PrototypeDirectoryFiles';
 import { CodeFileTree } from './CodeFileTree';
@@ -395,6 +396,12 @@ export function NewCodeAnalysis({
     );
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
+    if (step < 3) {
+      setError('');
+      setStep(step + 1);
+      return;
+    }
     if (pending.current) return;
     if (preflight.blocking) {
       setError(preflight.blocking);
@@ -457,6 +464,7 @@ export function NewCodeAnalysis({
       if (!controller.current.signal.aborted) setBusy(false);
     }
   }
+  const [step, setStep] = useState(0);
   return (
     <CaseDialog
       iconName="git"
@@ -471,277 +479,314 @@ export function NewCodeAnalysis({
           <button type="button" disabled={busy} onClick={onClose}>
             取消
           </button>
+          {step > 0 && (
+            <button type="button" disabled={busy} onClick={() => setStep(step - 1)}>
+              上一步
+            </button>
+          )}
           <button
             type="submit"
             form="code-analysis-new-form"
             className="primary"
-            disabled={busy || !!preflight.blocking || !!options.ai.error_code}
+            disabled={busy || (step === 3 && (!!preflight.blocking || !!options.ai.error_code))}
           >
-            {busy ? '正在提交…' : '开始分析'}
+            {busy ? '正在提交…' : step < 3 ? '下一步' : '开始分析'}
           </button>
         </footer>
       }
     >
       <Form id="code-analysis-new-form" onSubmit={(event) => void submit(event)}>
-        <label className="form-field">
-          分析名称
-          <input
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            required
-            maxLength={200}
-            disabled={busy}
-          />
-        </label>
-        <fieldset className="code-analysis-targets">
-          <legend>检查目标</legend>
-          {(Object.entries(codeTargets) as [CodeTarget, string][]).map(([key, name]) => (
-            <label className={`check-label ${targets.includes(key) ? 'selected' : ''}`} key={key}>
-              <input
-                type="checkbox"
-                checked={targets.includes(key)}
-                disabled={busy}
-                onChange={() =>
-                  setTargets((old) =>
-                    old.includes(key) ? old.filter((t) => t !== key) : [...old, key],
-                  )
-                }
-              />
-              {name}
-            </label>
-          ))}
-        </fieldset>
-        <section>
-          <h3>代码来源与文件范围</h3>
-          <FormSelect
-            label="代码来源方式"
-            className="code-source-mode"
-            value={mode}
-            options={[
-              { value: 'GITHUB', label: 'GitHub 仓库代码' },
-              { value: 'LOCAL', label: '本地代码工作区' },
-            ]}
-            disabled={busy}
-            onChange={(value) => {
-              setMode(value === 'LOCAL' ? 'LOCAL' : 'GITHUB');
-              setSelectedSources({});
-            }}
-          />
-          <p className="hint">可选择多个来源；切换来源方式会清空代码选择。</p>
-          {repositories
-            .filter((repo) => repo.kind !== 'PROTOTYPE')
-            .map((repo) => (
-              <SourcePicker
-                key={`${mode}:${repo.id}`}
-                repo={repo}
-                mode={mode}
-                projectId={projectId}
-                user={user}
-                base={base}
-                connections={options.connections}
-                disabled={busy}
-                onSessionEnd={onSessionEnd}
-                displayCodeTypes
-                onChange={(value) =>
-                  setSelectedSources((old) => {
-                    const next = { ...old };
-                    if (value) next[String(repo.id)] = value;
-                    else delete next[String(repo.id)];
-                    return next;
-                  })
-                }
-              />
-            ))}
-          {!repositories.filter((repo) => repo.kind !== 'PROTOTYPE').length && (
-            <p className="hint">暂无可用来源，请先在项目设置关联仓库或本地目录。</p>
-          )}
-        </section>
-        <section className="code-material-picker">
-          <h3>需求与原型依据</h3>
-          <p className="hint">
-            {targets.includes('REQUIREMENT_DEVIATION')
-              ? '需求符合性需要至少一份固定版本依据；原型链接需先读取并选择页面。'
-              : '可选补充依据，不会自动开启未勾选目标。'}
-          </p>
-          <div className="tabs">
-            {[
-              ['REQUIREMENT', '需求资料'],
-              ['PROTOTYPE', '原型资料'],
-            ].map(([key, name]) => (
-              <button
-                type="button"
-                key={key}
-                className={tab === key ? 'selected' : ''}
-                onClick={() => setTab(key)}
-              >
+        <AnalysisSteps labels={['名称与目标', '代码范围', '需求与原型', '确认']} step={step} />
+        <fieldset
+          className="analysis-step-fields"
+          hidden={step !== 0}
+          disabled={busy || step !== 0}
+        >
+          <label className="form-field">
+            <span className="field-caption">分析名称</span>
+            <input
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              required
+              maxLength={200}
+              disabled={busy}
+            />
+          </label>
+          <fieldset className="code-analysis-targets">
+            <legend>检查目标</legend>
+            {(Object.entries(codeTargets) as [CodeTarget, string][]).map(([key, name]) => (
+              <label className={`check-label ${targets.includes(key) ? 'selected' : ''}`} key={key}>
+                <input
+                  type="checkbox"
+                  checked={targets.includes(key)}
+                  disabled={busy}
+                  onChange={() =>
+                    setTargets((old) =>
+                      old.includes(key) ? old.filter((t) => t !== key) : [...old, key],
+                    )
+                  }
+                />
                 {name}
-              </button>
+              </label>
             ))}
-          </div>
-          {options.materials
-            .filter((m) => m.purpose === tab)
-            .map((material) => {
-              const picked = materials.find((m) => m.document_id === material.id),
-                displayName =
-                  material.kind === 'FILE'
-                    ? material.versions.find(
-                        (version) =>
-                          version.id === (picked?.version_id ?? material.versions[0]?.id),
-                      )?.filename || material.name
-                    : material.name,
-                available = ['FILE', 'DIRECTORY'].includes(material.kind)
-                  ? material.versions.length > 0
-                  : material.kind === 'LINK' ||
-                    (material.kind === 'GITHUB' && !!material.commit && material.files.length > 0);
-              return (
-                <div className="evidence" key={material.id}>
-                  <label className="check-label">
-                    <input
-                      type="checkbox"
-                      disabled={busy || !available}
-                      checked={!!picked}
-                      onChange={(event) =>
-                        setMaterials((old) =>
-                          event.target.checked
-                            ? [
-                                ...old,
-                                {
-                                  document_id: material.id,
-                                  version_id: material.versions[0]?.id || null,
-                                  commit: material.commit,
-                                  paths: [],
-                                  snapshot: '',
-                                  url: material.url,
-                                },
-                              ]
-                            : old.filter((m) => m.document_id !== material.id),
-                        )
-                      }
-                    />
-                    {displayName}
-                    <span className="hint">
-                      {material.kind === 'LINK'
-                        ? '读取页面后选择范围'
-                        : material.kind === 'GITHUB'
-                          ? 'GitHub固定资料'
-                          : '固定文件版本'}
-                    </span>
-                  </label>
-                  {picked && ['FILE', 'DIRECTORY'].includes(material.kind) && (
-                    <FormSelect
-                      label="资料版本"
-                      value={String(picked.version_id || '')}
-                      disabled={busy}
-                      options={material.versions.map((v) => ({
-                        value: String(v.id),
-                        label: `v${v.number} · ${v.filename}`,
-                      }))}
-                      onChange={(value) =>
-                        setMaterial(material.id, {
-                          version_id: Number(value),
-                          ...(material.kind === 'DIRECTORY' ? { paths: [] } : {}),
-                        })
-                      }
-                    />
-                  )}
-                  {picked && material.kind === 'DIRECTORY' && picked.version_id && (
-                    <PrototypeDirectoryFiles
-                      key={`${material.id}:${picked.version_id}`}
-                      projectId={projectId}
-                      documentId={material.id}
-                      versionId={picked.version_id}
-                      value={picked.paths}
-                      onChange={(paths) => setMaterial(material.id, { paths })}
-                      onSessionEnd={onSessionEnd}
-                      disabled={busy}
-                    />
-                  )}
-                  {picked && material.kind === 'GITHUB' && (
-                    <>
-                      <p className="hint mono">{material.commit}</p>
-                      <CodeFileTree
-                        paths={material.files.map((f) => f.path)}
-                        selected={picked.paths}
-                        disabled={busy}
-                        onChange={(paths) => setMaterial(material.id, { paths })}
-                      />
-                    </>
-                  )}
-                  {picked && material.kind === 'LINK' && (
-                    <PrototypeLinkPages
-                      projectId={projectId}
-                      documentId={material.id}
-                      value={{ paths: picked.paths, snapshot: picked.snapshot }}
-                      onChange={(value) => setMaterial(material.id, value)}
-                      onSessionEnd={onSessionEnd}
-                      disabled={busy}
-                    />
-                  )}
-                </div>
-              );
-            })}
-          {!options.materials.some((m) => m.purpose === tab) && <p className="hint">暂无资料。</p>}
-        </section>
-        <section className="evidence">
-          <h3>本次检查范围确认</h3>
-          {preflight.goals.map((goal) => (
-            <div className="code-goal-row" key={goal.target}>
-              <strong>{codeTargets[goal.target]}</strong>
-              <span className={`badge ${goal.ready ? 'green' : 'orange'}`}>
-                {goal.ready ? '输入条件已满足' : '依据不足'}
-              </span>
-              <p className="hint">{goal.reason}</p>
-            </div>
-          ))}
-          {!!codeCounts.size && (
+          </fieldset>
+        </fieldset>
+        <fieldset
+          className="analysis-step-fields"
+          hidden={step !== 1}
+          disabled={busy || step !== 1}
+        >
+          <section>
+            <h3>代码来源与文件范围</h3>
+            <FormSelect
+              label="代码来源方式"
+              className="code-source-mode"
+              value={mode}
+              options={[
+                { value: 'GITHUB', label: 'GitHub 仓库代码' },
+                { value: 'LOCAL', label: '本地代码工作区' },
+              ]}
+              disabled={busy}
+              onChange={(value) => {
+                setMode(value === 'LOCAL' ? 'LOCAL' : 'GITHUB');
+                setSelectedSources({});
+              }}
+            />
+            <p className="hint">可选择多个来源；切换来源方式会清空代码选择。</p>
+            {repositories
+              .filter((repo) => repo.kind !== 'PROTOTYPE')
+              .map((repo) => (
+                <SourcePicker
+                  key={`${mode}:${repo.id}`}
+                  repo={repo}
+                  mode={mode}
+                  projectId={projectId}
+                  user={user}
+                  base={base}
+                  connections={options.connections}
+                  disabled={busy}
+                  onSessionEnd={onSessionEnd}
+                  displayCodeTypes
+                  onChange={(value) =>
+                    setSelectedSources((old) => {
+                      const next = { ...old };
+                      if (value) next[String(repo.id)] = value;
+                      else delete next[String(repo.id)];
+                      return next;
+                    })
+                  }
+                />
+              ))}
+            {!repositories.filter((repo) => repo.kind !== 'PROTOTYPE').length && (
+              <p className="hint">暂无可用来源，请先在项目设置关联仓库或本地目录。</p>
+            )}
+          </section>
+        </fieldset>
+        <fieldset
+          className="analysis-step-fields"
+          hidden={step !== 2}
+          disabled={busy || step !== 2}
+        >
+          <section className="code-material-picker">
+            <h3>需求与原型依据</h3>
             <p className="hint">
-              已选代码类型 ·{' '}
-              {[...codeCounts]
-                .map(([kind, count]) => `${codeTypeLabels[kind]} ${count} 个文件`)
-                .join(' · ')}
+              {targets.includes('REQUIREMENT_DEVIATION')
+                ? '需求符合性需要至少一份固定版本依据；原型链接需先读取并选择页面。'
+                : '可选补充依据，不会自动开启未勾选目标。'}
             </p>
-          )}
-          {!!unmatchedPaths.length && (
-            <details className="code-directory-notice">
-              <summary>未匹配代码类型的文件（{unmatchedPaths.length}）</summary>
-              <ul>
-                {unmatchedPaths.map((path) => (
-                  <li key={path}>{path}</li>
-                ))}
-              </ul>
-            </details>
-          )}
-          <p className="hint">
-            实际发送：{chosen.length}个代码来源、
-            {chosen.reduce((sum, s) => sum + s.selection.files.length, 0)}个文件、{materials.length}
-            份资料。切换目标保留选择。
-          </p>
-          {preflight.blocking && (
-            <p className="form-error" role="alert">
-              {preflight.blocking}
+            <div className="tabs">
+              {[
+                ['REQUIREMENT', '需求资料'],
+                ['PROTOTYPE', '原型资料'],
+              ].map(([key, name]) => (
+                <button
+                  type="button"
+                  key={key}
+                  className={tab === key ? 'selected' : ''}
+                  onClick={() => setTab(key)}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            {options.materials
+              .filter((m) => m.purpose === tab)
+              .map((material) => {
+                const picked = materials.find((m) => m.document_id === material.id),
+                  displayName =
+                    material.kind === 'FILE'
+                      ? material.versions.find(
+                          (version) =>
+                            version.id === (picked?.version_id ?? material.versions[0]?.id),
+                        )?.filename || material.name
+                      : material.name,
+                  available = ['FILE', 'DIRECTORY'].includes(material.kind)
+                    ? material.versions.length > 0
+                    : material.kind === 'LINK' ||
+                      (material.kind === 'GITHUB' &&
+                        !!material.commit &&
+                        material.files.length > 0);
+                return (
+                  <div className="evidence" key={material.id}>
+                    <label className="check-label">
+                      <input
+                        type="checkbox"
+                        disabled={busy || !available}
+                        checked={!!picked}
+                        onChange={(event) =>
+                          setMaterials((old) =>
+                            event.target.checked
+                              ? [
+                                  ...old,
+                                  {
+                                    document_id: material.id,
+                                    version_id: material.versions[0]?.id || null,
+                                    commit: material.commit,
+                                    paths: [],
+                                    snapshot: '',
+                                    url: material.url,
+                                  },
+                                ]
+                              : old.filter((m) => m.document_id !== material.id),
+                          )
+                        }
+                      />
+                      {displayName}
+                      <span className="hint">
+                        {material.kind === 'LINK'
+                          ? '读取页面后选择范围'
+                          : material.kind === 'GITHUB'
+                            ? 'GitHub固定资料'
+                            : '固定文件版本'}
+                      </span>
+                    </label>
+                    {picked && ['FILE', 'DIRECTORY'].includes(material.kind) && (
+                      <FormSelect
+                        label="资料版本"
+                        value={String(picked.version_id || '')}
+                        disabled={busy}
+                        options={material.versions.map((v) => ({
+                          value: String(v.id),
+                          label: `v${v.number} · ${v.filename}`,
+                        }))}
+                        onChange={(value) =>
+                          setMaterial(material.id, {
+                            version_id: Number(value),
+                            ...(material.kind === 'DIRECTORY' ? { paths: [] } : {}),
+                          })
+                        }
+                      />
+                    )}
+                    {picked && material.kind === 'DIRECTORY' && picked.version_id && (
+                      <PrototypeDirectoryFiles
+                        key={`${material.id}:${picked.version_id}`}
+                        projectId={projectId}
+                        documentId={material.id}
+                        versionId={picked.version_id}
+                        value={picked.paths}
+                        onChange={(paths) => setMaterial(material.id, { paths })}
+                        onSessionEnd={onSessionEnd}
+                        disabled={busy}
+                      />
+                    )}
+                    {picked && material.kind === 'GITHUB' && (
+                      <>
+                        <p className="hint mono">{material.commit}</p>
+                        <CodeFileTree
+                          paths={material.files.map((f) => f.path)}
+                          selected={picked.paths}
+                          disabled={busy}
+                          onChange={(paths) => setMaterial(material.id, { paths })}
+                        />
+                      </>
+                    )}
+                    {picked && material.kind === 'LINK' && (
+                      <PrototypeLinkPages
+                        projectId={projectId}
+                        documentId={material.id}
+                        value={{ paths: picked.paths, snapshot: picked.snapshot }}
+                        onChange={(value) => setMaterial(material.id, value)}
+                        onSessionEnd={onSessionEnd}
+                        disabled={busy}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            {!options.materials.some((m) => m.purpose === tab) && (
+              <p className="hint">暂无资料。</p>
+            )}
+          </section>
+        </fieldset>
+        <fieldset
+          className="analysis-step-fields"
+          hidden={step !== 3}
+          disabled={busy || step !== 3}
+        >
+          <section className="evidence">
+            <h3>本次检查范围确认</h3>
+            {preflight.goals.map((goal) => (
+              <div className="code-goal-row" key={goal.target}>
+                <strong>{codeTargets[goal.target]}</strong>
+                <span className={`badge ${goal.ready ? 'green' : 'orange'}`}>
+                  {goal.ready ? '输入条件已满足' : '依据不足'}
+                </span>
+                <p className="hint">{goal.reason}</p>
+              </div>
+            ))}
+            {!!codeCounts.size && (
+              <p className="hint">
+                已选代码类型 ·{' '}
+                {[...codeCounts]
+                  .map(([kind, count]) => `${codeTypeLabels[kind]} ${count} 个文件`)
+                  .join(' · ')}
+              </p>
+            )}
+            {!!unmatchedPaths.length && (
+              <details className="code-directory-notice">
+                <summary>未匹配代码类型的文件（{unmatchedPaths.length}）</summary>
+                <ul>
+                  {unmatchedPaths.map((path) => (
+                    <li key={path}>{path}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            <p className="hint">
+              实际发送：{chosen.length}个代码来源、
+              {chosen.reduce((sum, s) => sum + s.selection.files.length, 0)}个文件、
+              {materials.length}
+              份资料。切换目标保留选择。
             </p>
-          )}
-        </section>
-        <label className="form-field">
-          补充关注点
-          <textarea
-            value={focus}
-            onChange={(event) => setFocus(event.target.value)}
-            maxLength={10000}
-            disabled={busy}
-            placeholder="例如：重点检查重复提交、门店归属或状态字段"
-          />
-        </label>
-        <section className="evidence">
-          <strong>执行配置</strong>
-          <p className="hint">
-            {callModeName(options.ai.call_mode)} · {options.ai.name} · {options.ai.model}
-          </p>
-          <p className="hint">
-            所选代码和资料将发送至你的AI服务，并在项目内共享。任务可在后台继续。
-          </p>
-          {options.ai.error_code && <p className="form-error">请先在平台设置配置自己的AI服务。</p>}
-        </section>
+            {preflight.blocking && (
+              <p className="form-error" role="alert">
+                {preflight.blocking}
+              </p>
+            )}
+          </section>
+          <label className="form-field">
+            补充关注点
+            <textarea
+              value={focus}
+              onChange={(event) => setFocus(event.target.value)}
+              maxLength={10000}
+              disabled={busy}
+              placeholder="例如：重点检查重复提交、门店归属或状态字段"
+            />
+          </label>
+          <section className="evidence">
+            <strong>执行配置</strong>
+            <p className="hint">
+              {callModeName(options.ai.call_mode)} · {options.ai.name} · {options.ai.model}
+            </p>
+            <p className="hint">
+              所选代码和资料将发送至你的AI服务，并在项目内共享。任务可在后台继续。
+            </p>
+            {options.ai.error_code && (
+              <p className="form-error">请先在平台设置配置自己的AI服务。</p>
+            )}
+          </section>
+        </fieldset>
         {error && (
           <p className="form-error" role="alert">
             {error}

@@ -1,3 +1,4 @@
+import { downloadBlob } from './downloadBlob';
 import { EmptyState } from './EmptyState';
 import { Owl } from './Owl';
 import { PageJump } from './PageJump';
@@ -29,7 +30,7 @@ import type {
   Condition,
 } from './caseApi';
 
-const firstCondition = (): Condition => ({ field: 'title', operator: 'contains', value: '' });
+const emptyCondition: Condition = { field: 'title', operator: 'contains', value: '' };
 export function Cases({
   project,
   onSessionEnd,
@@ -52,8 +53,12 @@ export function Cases({
     category_id: null,
     conditions: [],
   });
-  const [draft, setDraft] = useState<Condition[]>(
-      search.conditions.length ? search.conditions : [firstCondition()],
+  const nextConditionId = useRef(Math.max(1, search.conditions.length));
+  const [draft, setDraft] = useState(() =>
+      (search.conditions.length ? search.conditions : [emptyCondition]).map((row, id) => ({
+        ...row,
+        id,
+      })),
     ),
     [selected, setSelected] = useState<number[]>([]);
   const [keyword, setKeyword] = useState(search.keyword || '');
@@ -238,12 +243,7 @@ export function Cases({
           timeoutMs: 180000,
         });
       }
-      const url = URL.createObjectURL(blob),
-        anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = selectedOnly ? '所选测试用例.xlsx' : '测试用例.xlsx';
-      anchor.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadBlob(selectedOnly ? '所选测试用例.xlsx' : '测试用例.xlsx', blob);
     } catch (e) {
       if (alive.current) setError(caseError(e, onSessionEnd));
     } finally {
@@ -434,7 +434,11 @@ export function Cases({
           className="case-search-panel"
           onSubmit={(e) => {
             e.preventDefault();
-            setSearch((q) => ({ ...q, page: 1, conditions: draft.map((c) => ({ ...c })) }));
+            setSearch((q) => ({
+              ...q,
+              page: 1,
+              conditions: draft.map(({ field, operator, value }) => ({ field, operator, value })),
+            }));
           }}
         >
           <div className="between">
@@ -442,7 +446,7 @@ export function Cases({
             <span className="hint">多个条件同时满足</span>
           </div>
           {draft.map((q, i) => (
-            <div className="case-query-row" key={i}>
+            <div className="case-query-row" key={q.id}>
               <Select
                 aria-label={`搜索字段 ${i + 1}`}
                 value={q.field}
@@ -489,7 +493,9 @@ export function Cases({
                 aria-label={`删除搜索条件 ${i + 1}`}
                 onClick={() =>
                   setDraft((rows) =>
-                    rows.length === 1 ? [firstCondition()] : rows.filter((_, n) => n !== i),
+                    rows.length === 1
+                      ? [{ ...emptyCondition, id: q.id }]
+                      : rows.filter((row) => row.id !== q.id),
                   )
                 }
               >
@@ -502,7 +508,10 @@ export function Cases({
               type="button"
               className="small"
               disabled={draft.length >= 20}
-              onClick={() => setDraft((v) => [...v, { ...firstCondition(), field: 'module' }])}
+              onClick={() => {
+                const id = nextConditionId.current++;
+                setDraft((rows) => [...rows, { ...emptyCondition, id, field: 'module' }]);
+              }}
             >
               <Icon name="plus" />
               添加条件
@@ -514,7 +523,7 @@ export function Cases({
               type="button"
               className="small"
               onClick={() => {
-                setDraft([firstCondition()]);
+                setDraft([{ ...emptyCondition, id: nextConditionId.current++ }]);
                 setSearch((q) => ({ ...q, page: 1, category_id: null, conditions: [] }));
               }}
             >
@@ -1026,7 +1035,7 @@ export function Cases({
               }}
             >
               <label className="form-field">
-                分类名称
+                <span className="field-caption">分类名称</span>
                 <input
                   required
                   maxLength={80}

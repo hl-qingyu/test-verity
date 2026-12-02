@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CaseDialog } from './CaseDialog';
-import { FilePicker } from './FilePicker';
+import { AnalysisImportDialog, PairedImportFiles } from './PairedImportFiles';
 import { Form } from './Form';
 import { FormSelect } from './FormSelect';
 import {
@@ -45,8 +44,7 @@ export function ImportCodeAnalysis({
     controller.current = c;
     return () => c.abort();
   }, []);
-  async function pick(kind: 'input' | 'report', files: File[]) {
-    const file = files[0];
+  async function pick(kind: 'input' | 'report', file: File) {
     if (!file || pending.current) return;
     const generation = ++generations.current[kind];
     setReading((old) => ({ ...old, [kind]: true }));
@@ -121,36 +119,33 @@ export function ImportCodeAnalysis({
     }
   }
   return (
-    <CaseDialog
-      iconName="upload"
-      title="导入代码分析结果"
-      size="md"
+    <AnalysisImportDialog
+      menu="代码分析"
       busy={busy}
       onClose={onClose}
-      wide
-      className="code-analysis-dialog requirement-ui"
+      action={
+        <button
+          className="primary"
+          type="submit"
+          form="code-result-import"
+          disabled={busy || reading.input || reading.report || !matched}
+        >
+          {busy ? '校验并导入中…' : '校验并导入'}
+        </button>
+      }
     >
-      <Form onSubmit={(event) => void submit(event)}>
-        <p className="doc-note">选择同一次分析的 input.json 与 report.json，每份最大 16 MB。</p>
-        <div className="risk-import-files">
-          {(['input', 'report'] as const).map((kind) => (
-            <section className="evidence" key={kind}>
-              <h3>{kind === 'input' ? '分析输入 · input.json' : '分析结果 · report.json'}</h3>
-              <FilePicker
-                accept=".json"
-                disabled={busy}
-                onChange={(files) => void pick(kind, files)}
-              />
-              <p className="hint">
-                {reading[kind]
-                  ? '读取中…'
-                  : (kind === 'input' ? input?.filename : report?.filename) || '尚未选择'}
-              </p>
-            </section>
-          ))}
-        </div>
+      <Form id="code-result-import" onSubmit={(event) => void submit(event)}>
+        <PairedImportFiles
+          notice="选择同一次分析的 input.json 与 report.json，每份最大 16 MB。"
+          disabled={busy}
+          status={{
+            input: reading.input ? '读取中…' : input?.filename || '',
+            report: reading.report ? '读取中…' : report?.filename || '',
+          }}
+          onPick={pick}
+        />
         <label className="form-field">
-          报告名称
+          <span className="field-caption">报告名称</span>
           <input
             required
             maxLength={200}
@@ -266,18 +261,7 @@ export function ImportCodeAnalysis({
             {error}
           </p>
         )}
-        <footer className="prototype-editor-footer">
-          <button type="button" disabled={busy} onClick={onClose}>
-            取消
-          </button>
-          <button
-            className="primary"
-            disabled={busy || reading.input || reading.report || !matched}
-          >
-            {busy ? '校验并导入中…' : '校验并导入'}
-          </button>
-        </footer>
       </Form>
-    </CaseDialog>
+    </AnalysisImportDialog>
   );
 }

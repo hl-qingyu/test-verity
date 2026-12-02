@@ -444,7 +444,7 @@ test('new generation prepares complete scope without asking users to accept batc
 });
 
 test('generation activity shows live loading and explicit safe failure diagnostics without fake progress', () => {
-  const { GenerationActivity } = load(src('CaseGeneration.tsx'));
+  const { GenerationActivity } = load(src('GenerationActivity.tsx'));
   const base = {
     key: 'b1',
     function: 'scope',
@@ -505,7 +505,7 @@ test('generation activity shows live loading and explicit safe failure diagnosti
 });
 
 test('saved CLI rounds suppress the activity card until a newer generation needs attention', () => {
-  const { GenerationActivity } = load(src('CaseGeneration.tsx'));
+  const { GenerationActivity } = load(src('GenerationActivity.tsx'));
   const original = {
       id: 9,
       key: 'B1',

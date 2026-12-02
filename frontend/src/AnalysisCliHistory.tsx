@@ -1,7 +1,10 @@
+import { usePolling } from './usePolling';
 import { useEffect, useRef, useState } from 'react';
 import { apiRequest } from './api/http';
 import { FormSelect } from './FormSelect';
 import { CachedNativeCliWorkspace } from './CachedNativeCliWorkspace';
+
+import type { NativeSession } from './nativeTerminalApi';
 
 type Kind = 'requirements' | 'code' | 'changes' | 'coverage';
 const names: Record<Kind, string> = {
@@ -74,7 +77,9 @@ export function AnalysisCliHistory({
       onClose={onClose}
       open={open}
       reference={reference}
-      renderResults={<CandidateRounds base={base} visible={open} errorMessage={explain} />}
+      renderResults={(session) => (
+        <CandidateRounds base={base} visible={open} errorMessage={explain} session={session} />
+      )}
     />
   );
 }
@@ -131,41 +136,42 @@ function parsePreview(value: unknown, id: string): Preview {
 function CandidateRounds({
   base,
   visible,
+  session,
   errorMessage,
 }: {
   base: string;
   visible: boolean;
+  session: NativeSession | null;
   errorMessage: (error: unknown) => string;
 }) {
   const [rounds, setRounds] = useState<Round[] | null>(null),
     [selected, setSelected] = useState(''),
     [preview, setPreview] = useState<Preview | null>(null),
+    [listError, setListError] = useState(''),
     [error, setError] = useState('');
   const explain = useRef(errorMessage);
   explain.current = errorMessage;
-  useEffect(() => {
-    if (!visible) return;
-    const c = new AbortController();
-    let timer: number;
-    async function load() {
+  usePolling({
+    enabled: visible,
+    active:
+      !!session &&
+      ['QUEUED', 'RUNNING'].includes(session.status) &&
+      (!session.turn_status || session.turn_status === 'running'),
+    interval: 4000,
+    refreshKey: `${base}:${session?.id}:${session?.epoch}:${session?.status}:${session?.turn_status}`,
+    load: async (signal) => {
       try {
-        const values = parseRounds(await apiRequest(`${base}/results`, { signal: c.signal }));
-        if (!c.signal.aborted) {
+        const values = parseRounds(await apiRequest(`${base}/results`, { signal }));
+        if (!signal.aborted) {
+          setListError('');
           setRounds(values);
           setSelected((old) => (values.some((item) => item.id === old) ? old : ''));
         }
       } catch (e) {
-        if (!c.signal.aborted) setError(explain.current(e));
-      } finally {
-        if (!c.signal.aborted) timer = window.setTimeout(load, 4000);
+        if (!signal.aborted) setListError(explain.current(e));
       }
-    }
-    void load();
-    return () => {
-      c.abort();
-      window.clearTimeout(timer);
-    };
-  }, [base, visible]);
+    },
+  });
   useEffect(() => {
     if (!selected || !visible) return;
     const c = new AbortController();
@@ -201,9 +207,9 @@ function CandidateRounds({
           {rounds ? '暂无续聊候选。' : '正在读取候选轮次…'}
         </p>
       )}
-      {error && (
+      {(error || listError) && (
         <p className="form-error" role="alert">
-          {error}
+          {error || listError}
         </p>
       )}
       {selected && !preview && !error && <p role="status">正在校验候选…</p>}

@@ -1,3 +1,4 @@
+import { downloadBlob } from './downloadBlob';
 import { CASE_COLUMNS } from './caseApi';
 import type { CaseRow, Design } from './caseApi';
 import { currentHandling } from './generationPage';
@@ -10,12 +11,7 @@ export function downloadGeneration(name: string, content: string | Blob, json = 
           type: json ? 'application/json;charset=utf-8' : 'text/markdown;charset=utf-8',
         })
       : content;
-  const url = URL.createObjectURL(blob),
-    a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadBlob(name, blob);
 }
 const xml = (s: string) =>
   s

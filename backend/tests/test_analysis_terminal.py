@@ -180,8 +180,8 @@ class AnalysisTerminalTests(unittest.TestCase):
                 self.assertEqual(session["turn_status"], "completed")
                 self.assertTrue(session["resumable"])
                 history = self.client.get(base + "/history").json()["items"]
-                self.assertEqual(history[-1]["text"], raw)
-                self.assertEqual(history[-1]["role"], "assistant")
+                replies = [item for item in history if item["role"] == "assistant"]
+                self.assertEqual(replies[-1]["text"], raw)
                 self.assertFalse(any("<environment_context>" in item["text"] for item in history))
                 self.assertEqual(self.client.get(base + "/results").json()["items"], [])
 

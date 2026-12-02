@@ -1,3 +1,5 @@
+import { taskCountsEvent } from './taskCountsChanged';
+import { usePolling } from './usePolling';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Owl } from './Owl';
@@ -11,36 +13,31 @@ export function OverviewTaskLink({
   onCounts: (projectId: number, counts: { queued: number; running: number } | null) => void;
 }) {
   const [counts, setCounts] = useState<{ queued: number; running: number } | null>(null);
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
-    const controller = new AbortController();
-    let loading = false;
-    async function refresh() {
-      if (loading || document.hidden || controller.signal.aborted) return;
-      loading = true;
-      try {
-        const counts = await readActiveTaskCounts(projectId, controller.signal);
-        if (!controller.signal.aborted) {
-          setCounts(counts);
-          onCounts(projectId, counts);
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          setCounts(null);
-          onCounts(projectId, null);
-        }
-      } finally {
-        loading = false;
-      }
-    }
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), 15000);
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', refresh);
+    const refresh = (event: Event) => {
+      if ((event as CustomEvent<number>).detail === projectId) setRevision((v) => v + 1);
     };
-  }, [projectId, onCounts]);
+    window.addEventListener(taskCountsEvent, refresh);
+    return () => window.removeEventListener(taskCountsEvent, refresh);
+  }, [projectId]);
+  usePolling({
+    active: !!(counts?.queued || counts?.running),
+    interval: 15000,
+    refreshKey: `${projectId}:${revision}`,
+    load: async (signal) => {
+      try {
+        const next = await readActiveTaskCounts(projectId, signal);
+        if (signal.aborted) return;
+        setCounts(next);
+        onCounts(projectId, next);
+      } catch {
+        if (signal.aborted) return;
+        setCounts(null);
+        onCounts(projectId, null);
+      }
+    },
+  });
   if (!counts || (!counts.queued && !counts.running)) return null;
   const label = `${counts.queued + counts.running} 个分析执行中`;
   return (

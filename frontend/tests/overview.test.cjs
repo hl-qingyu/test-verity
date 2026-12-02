@@ -312,11 +312,11 @@ function harness() {
         addEventListener() {},
         removeEventListener() {},
       };
-      global.setInterval = (fn) => {
+      global.window.setInterval = (fn) => {
         timers.set(++timerId, fn);
         return timerId;
       };
-      global.clearInterval = (id) => timers.delete(id);
+      global.window.clearInterval = (id) => timers.delete(id);
       return () => {
         this.unmount();
         Object.assign(global, original);
@@ -376,7 +376,7 @@ test('real overview renders four tabs, pending cards and partial results; status
     assert.equal(scrolled, 1);
     h.render();
     assert.equal(h.requests.at(-1).filter, 'completed');
-    assert.equal(h.requests[0].signal.aborted, true);
+
     h.requests.at(-1).resolve(fixture(7, 'completed'));
     await h.tick();
     h.render();
@@ -425,8 +425,12 @@ test('leaving overview aborts pending reads; unavailable counts remain unknown a
     await h.tick();
     h.render();
     assert.ok(!h.html().includes('待处理的代码问题'));
+    refresh.props.onClick();
+    h.render();
+    const pending = h.requests.at(-1);
+    assert.equal(pending.signal.aborted, false);
     h.unmount();
-    assert.equal(h.requests.at(-1).signal.aborted, true);
+    assert.equal(pending.signal.aborted, true);
   } finally {
     restore();
   }

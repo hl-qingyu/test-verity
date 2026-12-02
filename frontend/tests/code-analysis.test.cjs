@@ -192,6 +192,7 @@ test('a full-stack GitHub repository is ready only when selected paths cover bot
       'REQUIREMENT',
       false,
       '',
+      3,
     ];
     const { NewCodeAnalysis } = load(source('CodeAnalysisNew.tsx'), {
       react: {
@@ -213,10 +214,16 @@ test('a full-stack GitHub repository is ready only when selected paths cover bot
   const incomplete = renderSelection([paths[0], paths[2]]);
   assert.match(renderToStaticMarkup(incomplete), /缺少前端或移动端文件/);
   assert.match(renderToStaticMarkup(incomplete), /未匹配代码类型的文件/);
-  assert.equal(incomplete.props.footer.props.children[1].props.disabled, true);
+  assert.equal(
+    incomplete.props.footer.props.children.find((n) => n?.props?.type === 'submit').props.disabled,
+    true,
+  );
   const complete = renderSelection(paths);
   assert.match(renderToStaticMarkup(complete), /移动端／小程序 1 个文件/);
-  assert.equal(complete.props.footer.props.children[1].props.disabled, false);
+  assert.equal(
+    complete.props.footer.props.children.find((n) => n?.props?.type === 'submit').props.disabled,
+    false,
+  );
 });
 
 test('v2 API parsing preserves goal views and rejects old/malformed structures', () => {
@@ -452,7 +459,7 @@ test('production layout follows prototype columns, statuses, scroll and narrow-s
     ),
   );
   assert.match(markup, /新建代码分析/);
-  assert.match(markup, /导入代码分析/);
+  assert.match(markup, /导入分析结果/);
   assert.match(markup, /分析记录/);
   assert.match(markup, /本记录范围/);
 });

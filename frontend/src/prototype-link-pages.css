@@ -49,3 +49,18 @@
   height: 340px;
   margin-top: 10px;
 }
+
+.prototype-page-picker .prototype-read-error {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 10px 14px;
+  border-inline-start: 4px solid var(--red);
+  background: var(--danger-tint);
+  color: var(--red);
+  overflow-wrap: anywhere;
+}
+.prototype-read-error span {
+  font-size: 13px;
+  font-weight: 400;
+}

@@ -10,7 +10,6 @@ const { renderToStaticMarkup } = require('react-dom/server');
 function load(file, react = React, overrides = {}) {
   const source = fs
     .readFileSync(file, 'utf8')
-    .replace(/^function StartAnalysis\(/m, 'export function StartAnalysis(')
     .replace(/^function ScopeDialog\(/m, 'export function ScopeDialog(')
     .replace(/^function RiskCoverage\(/m, 'export function RiskCoverage(')
     .replace(/^function CatalogRiskDialog\(/m, 'export function CatalogRiskDialog(');
@@ -509,9 +508,9 @@ test('analysis material groups preserve prototype-only selections and fixed vers
   ];
   const requests = [];
   let index = 0;
-  const values = [options, { 7: 9 }, {}, '原型检查', '', false, '', '个人AI'];
+  const values = [options, { 7: 9 }, {}, '原型检查', '', false, '', '个人AI', null, 2];
   const component = load(
-    path.resolve(__dirname, '../src/RiskReports.tsx'),
+    path.resolve(__dirname, '../src/StartRiskAnalysis.tsx'),
     {
       ...React,
       useState: (initial) => [index < values.length ? values[index++] : initial, () => {}],
@@ -538,7 +537,7 @@ test('analysis material groups preserve prototype-only selections and fixed vers
     if (Array.isArray(node)) return node.flatMap(nodes);
     return node?.props ? [node, ...nodes(node.props.children)] : [];
   }
-  const groups = nodes(tree).filter((node) => node.type === 'fieldset');
+  const groups = nodes(tree).filter((node) => node.props.className === 'risk-source-group');
   assert.equal(groups.length, 2);
   assert.equal(nodes(groups[0]).filter((node) => node.type === 'input').length, 1);
   const prototypeInputs = nodes(groups[1]).filter((node) => node.type === 'input');
@@ -606,9 +605,11 @@ test('retry submits only stored selection fields, without report source IDs', as
     false,
     '',
     '个人AI',
+    null,
+    2,
   ];
   const component = load(
-    path.resolve(__dirname, '../src/RiskReports.tsx'),
+    path.resolve(__dirname, '../src/StartRiskAnalysis.tsx'),
     {
       ...React,
       useState: (initial) => [index < values.length ? values[index++] : initial, () => {}],

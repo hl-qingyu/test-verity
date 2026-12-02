@@ -1,0 +1,151 @@
+/* Shared by the five analysis creation forms and their approved prototype. */
+dialog:has(.generation-steps) {
+  font-family: inherit;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+
+  & :is(.doc-dialog-head, .modal-header) h2 {
+    font-size: 20px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+  & .generation-steps {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 5px;
+    margin: 0 0 18px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--table-head);
+  }
+  & .generation-steps li {
+    min-width: 0;
+    padding: 7px 9px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  & .generation-steps li[aria-current='step'] {
+    background: var(--accent-tint);
+    color: var(--accent-hover);
+  }
+  & .generation-steps li > span {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+  }
+  & .generation-steps li[data-done='true'] > span {
+    background: var(--soft);
+    color: var(--accent-hover);
+    border-color: var(--accent-border);
+  }
+  & .generation-steps + h3 {
+    margin: 0 0 14px;
+    font-size: 17px;
+    line-height: 1.5;
+  }
+  & :is(.form-field, .field-label, .field-caption) {
+    color: var(--ink-secondary);
+    font-size: 13px;
+    font-weight: 550;
+  }
+  &
+    :is(
+      input:not([type]),
+      input[type='text'],
+      input[type='search'],
+      textarea,
+      .req-select-trigger
+    ) {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 38px;
+    border-radius: var(--radius-control);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 400;
+  }
+  & :is(input, textarea)::placeholder {
+    color: var(--muted);
+  }
+  & :is(.hint, .generation-choice-cards small) {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  & .generation-choice-cards {
+    gap: 10px;
+  }
+  & .generation-choice-cards label {
+    padding: 12px 16px;
+    border-radius: var(--radius-control);
+  }
+  & .generation-choice-cards strong {
+    font-size: 14px;
+    color: var(--ink);
+  }
+  & :is(.check-label, .check):has(input[type='checkbox']) {
+    gap: 8px;
+    font-size: 13px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  &
+    :is(
+      .code-source-card,
+      .review-source-card,
+      .generation-source,
+      .risk-source-group .evidence,
+      .change-supplement-pair
+    ) {
+    min-width: 0;
+    padding: 12px 14px;
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+  }
+  & :is(.review-source-card, .generation-source, .code-source-card):has(> label input:checked) {
+    border-color: var(--accent-border);
+    background: var(--surface-hover);
+  }
+  & :is(.check-label, .generation-choice-cards label):has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  & :is(th, td, .generation-step-review dl > div) {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line-subtle);
+    text-align: start;
+    font-size: 13px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  & th {
+    background: var(--table-head);
+    font-weight: 600;
+    color: var(--ink-secondary);
+  }
+  & .generation-step-review dt {
+    color: var(--muted);
+  }
+  & .generation-step-review dd {
+    margin: 0;
+    color: var(--ink);
+  }
+  & :is(.change-dialog-footer, .prototype-editor-footer, .modal-footer) {
+    background: var(--table-head);
+    border-top: 1px solid var(--line);
+    gap: 8px;
+  }
+}
+@media (max-width: 620px) {
+  dialog:has(.generation-steps) .generation-steps {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  dialog:has(.generation-steps) .generation-steps li {
+    padding: 6px;
+  }
+}

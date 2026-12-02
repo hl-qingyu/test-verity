@@ -698,7 +698,7 @@ function ManualRiskDialog({
           options={detail.report.functions.map((item) => ({ value: item.key, label: item.name }))}
         />
         <label className="form-field">
-          风险标题
+          <span className="field-caption">风险标题</span>
           <input name="title" required maxLength={500} disabled={busy} />
         </label>
         <div className="form-grid">
@@ -718,7 +718,7 @@ function ManualRiskDialog({
           />
         </div>
         <label className="form-field">
-          问题描述
+          <span className="field-caption">问题描述</span>
           <textarea name="description" required maxLength={10000} rows={3} disabled={busy} />
         </label>
         <div className="form-grid">
@@ -757,19 +757,19 @@ function ManualRiskDialog({
           <textarea name="observation" maxLength={10000} rows={2} disabled={busy} />
         </label>
         <label className="form-field">
-          可能影响
+          <span className="field-caption">可能影响</span>
           <textarea name="impact" required maxLength={10000} rows={2} disabled={busy} />
         </label>
         <label className="form-field">
-          待确认问题
+          <span className="field-caption">待确认问题</span>
           <textarea name="question" required maxLength={10000} rows={2} disabled={busy} />
         </label>
         <label className="form-field">
-          完善建议
+          <span className="field-caption">完善建议</span>
           <textarea name="proposal" required maxLength={10000} rows={2} disabled={busy} />
         </label>
         <label className="form-field">
-          建议理由
+          <span className="field-caption">建议理由</span>
           <textarea name="rationale" required maxLength={10000} rows={2} disabled={busy} />
         </label>
         <label className="form-field">

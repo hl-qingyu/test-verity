@@ -311,7 +311,7 @@ function ConnectionEditor({
       <h3>{id ? '修改连接' : '新增连接'}</h3>
       <div className="ai-form-grid mt">
         <label className="form-field ai-full">
-          连接名称
+          <span className="field-caption">连接名称</span>
           <input
             value={name}
             required
@@ -346,7 +346,7 @@ function ConnectionEditor({
           <input value="https://api.github.com" readOnly />
         </label>
         <label className="form-field ai-full">
-          访问凭据
+          <span className="field-caption">访问凭据</span>
           <input
             required={!hasToken || savedTokenType !== tokenType}
             type="password"

@@ -219,6 +219,11 @@ test('case review submits only chosen directory files, retains its display name 
   assert.equal(find(tree, 'directory-files').props.versionId, 101);
   find(tree, 'directory-files').props.onChange(['页面/订单.html']);
   tree = render();
+  for (let i = 0; i < 2; i++) {
+    find(tree, 'form').props.onSubmit({ preventDefault() {} });
+    tree = render();
+    assert.equal(submitted, undefined);
+  }
   find(tree, 'form').props.onSubmit({ preventDefault() {} });
   await new Promise(setImmediate);
   assert.equal(submitted.materials[0].version, '101');

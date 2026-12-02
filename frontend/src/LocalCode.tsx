@@ -421,7 +421,7 @@ function LocalEditor({
       >
         <div className="account-form-grid">
           <label className="form-field">
-            来源名称
+            <span className="field-caption">来源名称</span>
             <input
               required
               maxLength={80}

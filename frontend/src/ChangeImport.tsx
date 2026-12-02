@@ -1,8 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { CaseDialog } from './CaseDialog';
 import { Form } from './Form';
 import { FormSelect } from './FormSelect';
-import { FilePicker } from './FilePicker';
+import { AnalysisImportDialog, PairedImportFiles } from './PairedImportFiles';
 import { codeRequest, parseCodeOptions, singleCodeType } from './codeAnalysisApi';
 import type { CodeOptions } from './codeAnalysisApi';
 import {
@@ -58,8 +57,7 @@ export function ChangeImport({
       });
     return () => c.abort();
   }, [projectId, onSessionEnd]);
-  async function pick(kind: 'input' | 'report', files: File[]) {
-    const f = files[0];
+  async function pick(kind: 'input' | 'report', f: File) {
     if (!f || busy) return;
     setBusy(true);
     setError('');
@@ -155,52 +153,35 @@ export function ChangeImport({
     }
   }
   return (
-    <CaseDialog
-      iconName="upload"
-      title="导入变更分析结果"
-      size="md"
+    <AnalysisImportDialog
+      menu="变更分析"
       busy={busy}
-      wide
       onClose={onClose}
-      className="code-analysis-dialog change-analysis-dialog"
-      footer={
-        <footer className="change-dialog-footer">
-          <button type="button" disabled={busy} onClick={onClose}>
-            取消
-          </button>
-          <button
-            type="submit"
-            form={formId}
-            className="primary"
-            disabled={
-              busy ||
-              !preview ||
-              !title.trim() ||
-              snapshots.some((s) => !bindings[string(s.snapshot_ref)])
-            }
-          >
-            校验并导入
-          </button>
-        </footer>
+      action={
+        <button
+          type="submit"
+          form={formId}
+          className="primary"
+          disabled={
+            busy ||
+            !preview ||
+            !title.trim() ||
+            snapshots.some((s) => !bindings[string(s.snapshot_ref)])
+          }
+        >
+          校验并导入
+        </button>
       }
     >
       <Form id={formId} onSubmit={(e) => void submit(e)}>
-        <p className="notice">导入快照尚未与真实仓库比对。</p>
-        <div className="form-grid">
-          {(['input', 'report'] as const).map((kind) => (
-            <section className="evidence" key={kind}>
-              <h3>{kind}.json</h3>
-              <FilePicker
-                accept=".json"
-                disabled={busy}
-                onChange={(files) => void pick(kind, files)}
-              />
-              <p className="hint">{(kind === 'input' ? input : report)?.name || '尚未选择'}</p>
-            </section>
-          ))}
-        </div>
+        <PairedImportFiles
+          notice="导入快照尚未与真实仓库比对。"
+          disabled={busy}
+          status={{ input: input?.name || '', report: report?.name || '' }}
+          onPick={pick}
+        />
         <label className="form-field">
-          记录名称
+          <span className="field-caption">记录名称</span>
           <input
             required
             maxLength={200}
@@ -359,6 +340,6 @@ export function ChangeImport({
           </p>
         )}
       </Form>
-    </CaseDialog>
+    </AnalysisImportDialog>
   );
 }

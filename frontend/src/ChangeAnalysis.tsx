@@ -1,3 +1,4 @@
+import { taskCountsChanged } from './taskCountsChanged';
 import { EmptyState } from './EmptyState';
 import { usePolling } from './usePolling';
 import { AnalysisCandidateReview } from './AnalysisCandidateReview';
@@ -390,6 +391,7 @@ function ChangeWorkspace({
       setRows((old) => [next, ...old.filter((r) => r.id !== next.id)]);
       setSelected(next.id);
       setDetail(null);
+      if (action === 'retry' || action === 'cancel') taskCountsChanged(project.id);
       if (action === 'retry' && next.terminal_available) {
         setReference('');
         setChat(true);
@@ -467,6 +469,7 @@ function ChangeWorkspace({
     }
   }
   function add(row: PageChangeRecord) {
+    if (project) taskCountsChanged(project.id);
     onChange([row, ...rows]);
     choose(row.id);
     setNewOpen(false);

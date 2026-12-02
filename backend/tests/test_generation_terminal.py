@@ -205,8 +205,15 @@ class RealGenerationTerminalTests(unittest.TestCase):
                     root / "output" / "9.conversation.enc.jsonl", 0
                 )
                 self.assertEqual(answer, '{"cases":[],"notes":[],"complete":true}')
-                self.assertEqual(output["chunks"][-1]["text"], answer)
-                self.assertEqual(output["chunks"][-1]["role"], "assistant")
+                events = list(output["chunks"])
+                while output["has_more"]:
+                    output = cli_conversation.read_events(
+                        root / "output" / "9.conversation.enc.jsonl", output["next_cursor"]
+                    )
+                    events.extend(output["chunks"])
+                replies = [item for item in events if item["role"] == "assistant"]
+                self.assertEqual(replies[-1]["text"], answer)
+                self.assertEqual(output["chunks"][-1]["text"], "本轮执行完成")
                 self.assertEqual(codex_terminal.output(identity, 9)["chunks"], [])
                 self.assertEqual(stats["cli_terminal_id"], identity)
                 self.assertEqual(stats["output_characters"], len(answer))

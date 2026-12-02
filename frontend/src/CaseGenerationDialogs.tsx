@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { CaseDialog } from './CaseDialog';
 import { Form } from './Form';
 import { FormSelect } from './FormSelect';
-import { FilePicker } from './FilePicker';
+import { AnalysisImportDialog, PairedImportFiles } from './PairedImportFiles';
 import { GenerationEvidence } from './GenerationEvidence';
 import { CASE_COLUMNS, CASE_TYPES, DESIGN_FIELDS, PRIORITIES } from './caseApi';
 import type { Design, CaseRow, CaseCategory } from './caseApi';
@@ -127,12 +127,16 @@ export function GenerationImport({
       problem = '请选择当前项目的用例生成v2/v3输入；v1原型展示文件不能冒充正式报告。';
     }
   }
+  const [filenames, setFilenames] = useState({ input: '', report: '' });
   async function pick(kind: 'input' | 'report', file: File) {
     if (pending.current) return;
     pending.current = true;
     setBusy(true);
     setError('');
     setConfirmed(false);
+    if (kind === 'input') setInput('');
+    else setReport('');
+    setFilenames((old) => ({ ...old, [kind]: '' }));
     try {
       if (file.size > 16 * 1024 * 1024 || !file.name.toLowerCase().endsWith('.json'))
         throw Error('generation_input_too_large');
@@ -156,6 +160,7 @@ export function GenerationImport({
           ),
         );
       } else setReport(raw);
+      setFilenames((old) => ({ ...old, [kind]: file.name }));
       if (!title) setTitle(file.name.replace(/\.json$/i, ''));
     } catch (e) {
       if (alive.current) setError(generationError(e, onSessionEnd));
@@ -165,28 +170,19 @@ export function GenerationImport({
     }
   }
   return (
-    <CaseDialog
-      iconName="upload"
-      title="导入用例生成结果"
-      size="md"
+    <AnalysisImportDialog
+      menu="用例生成"
       busy={busy}
       onClose={onClose}
-      wide
-      className="code-analysis-dialog change-analysis-dialog generation-dialog"
-      footer={
-        <footer className="change-dialog-footer">
-          <button type="button" disabled={busy} onClick={onClose}>
-            取消
-          </button>
-          <button
-            className="primary"
-            type="submit"
-            form={id}
-            disabled={busy || !input || !report || !!problem}
-          >
-            确认绑定并保存
-          </button>
-        </footer>
+      action={
+        <button
+          className="primary"
+          type="submit"
+          form={id}
+          disabled={busy || !input || !report || !!problem}
+        >
+          确认绑定并保存
+        </button>
       }
     >
       <Form
@@ -231,24 +227,14 @@ export function GenerationImport({
             });
         }}
       >
-        <p className="notice">配对导入 input.json 与 report.json，导入后仍需审核。</p>
-        <div className="form-grid">
-          {(['input', 'report'] as const).map((kind) => (
-            <section className="evidence" key={kind}>
-              <h3>{kind}.json</h3>
-              <FilePicker
-                accept=".json"
-                disabled={busy}
-                onChange={(files) => void pick(kind, files[0])}
-              />
-              <p className="hint">
-                {(kind === 'input' ? input : report) ? '已读取文件' : '尚未选择'}
-              </p>
-            </section>
-          ))}
-        </div>
+        <PairedImportFiles
+          notice="配对导入 input.json 与 report.json，导入后仍需审核。"
+          disabled={busy}
+          status={filenames}
+          onPick={pick}
+        />
         <label className="form-field">
-          记录名称
+          <span className="field-caption">记录名称</span>
           <input
             required
             maxLength={200}
@@ -307,21 +293,23 @@ export function GenerationImport({
             </section>
           );
         })}
-        <label className="check-label">
-          <input
-            type="checkbox"
-            checked={confirmed}
-            onChange={(e) => setConfirmed(e.target.checked)}
-          />
-          已核对原件、固定版本及内部用例引用；内部ID不授予写权限
-        </label>
+        {input && report && (
+          <label className="check-label">
+            <input
+              type="checkbox"
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
+            />
+            已核对原件、固定版本及内部用例引用；内部ID不授予写权限
+          </label>
+        )}
         {(error || problem) && (
           <p className="form-error" role="alert">
             {error || problem}
           </p>
         )}
       </Form>
-    </CaseDialog>
+    </AnalysisImportDialog>
   );
 }
 export function GenerationDetail({
@@ -706,7 +694,7 @@ export function GenerationDetail({
                 key={f}
                 className={`form-field ${['preconditions', 'steps', 'expected', 'remark'].includes(f) ? 'span2' : ''}`}
               >
-                {label(f)}
+                <span className="field-caption">{label(f)}</span>
                 <textarea
                   aria-label={label(f)}
                   aria-invalid={!!fieldIssue(f)}
@@ -746,7 +734,7 @@ export function GenerationDetail({
           )}
         </div>
         <label className="form-field">
-          人工处理说明
+          <span className="field-caption">人工处理说明</span>
           <textarea
             aria-label="人工处理说明"
             required={!!noteRequired}
@@ -898,7 +886,7 @@ export function GenerationClarification({
         }}
       >
         <label className="form-field">
-          业务结论
+          <span className="field-caption">业务结论</span>
           <textarea
             disabled={busy}
             required
@@ -911,7 +899,7 @@ export function GenerationClarification({
           />
         </label>
         <label className="form-field">
-          依据与资料版本
+          <span className="field-caption">依据与资料版本</span>
           <textarea
             disabled={busy}
             required
@@ -924,7 +912,7 @@ export function GenerationClarification({
           />
         </label>
         <label className="form-field">
-          受影响功能/场景范围
+          <span className="field-caption">受影响功能/场景范围</span>
           <input
             disabled={busy}
             required

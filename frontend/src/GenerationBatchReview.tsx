@@ -227,7 +227,7 @@ export function GenerationDuplicateResolution({
         )}
         {needsReason && (
           <label className="form-field">
-            原因
+            <span className="field-caption">原因</span>
             <textarea
               value={reason}
               required

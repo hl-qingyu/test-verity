@@ -1,3 +1,4 @@
+import './cli-workspace.css';
 import { EmptyState } from './EmptyState';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
@@ -14,7 +15,7 @@ import {
 import type { NativeSession } from './nativeTerminalApi';
 import type { NativeCliWorkspace } from './NativeCliWorkspace';
 
-type Message = { id: string; turn: string; role: 'user' | 'assistant'; text: string };
+type Message = { id: string; turn: string; role: 'user' | 'assistant' | 'activity'; text: string };
 type MessageEvent = Message & { append: boolean };
 const { obj } = createGuards('generation_response_invalid');
 const messagesError = '暂时无法读取 CLI 对话。';
@@ -35,7 +36,7 @@ function message(value: unknown): Message {
     typeof id !== 'string' ||
     typeof turn !== 'string' ||
     typeof text !== 'string' ||
-    (role !== 'assistant' && role !== 'user')
+    (role !== 'assistant' && role !== 'user' && role !== 'activity')
   )
     throw Error('generation_response_invalid');
   return { id, turn, role, text };
@@ -439,7 +440,9 @@ export function CliConversation({
             className={`code-chat-message${item.role === 'user' ? ' mine' : ''}`}
             key={item.id}
           >
-            <strong>{item.role === 'user' ? '你' : 'Codex'}</strong>
+            <strong>
+              {item.role === 'user' ? '你' : item.role === 'activity' ? 'CLI 执行过程' : 'Codex'}
+            </strong>
             <p>{item.text}</p>
           </article>
         ))}
@@ -456,7 +459,7 @@ export function CliConversation({
           onToggle={(event) => setReview(event.currentTarget.open)}
         >
           <summary>{reviewLabel}</summary>
-          {review && renderResults}
+          {review && renderResults(session)}
         </details>
       )}
       <Form

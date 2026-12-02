@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import re
 
 from sqlalchemy import select
 
@@ -16,6 +15,7 @@ from app.db.models import (
     SourceDocument,
 )
 from app.integrations import github
+from app.integrations.prototype_project import PAGE_PATH
 from app.modules.code_analysis import contract
 from app.modules.documents import service as documents
 from app.modules.github.service import own_connection, saved_token
@@ -131,11 +131,7 @@ def material_authorization(project_id, selection, actor, db):
             or selection.get("commit")
             or not paths
             or not selection.get("snapshot")
-            or any(
-                not isinstance(p, str)
-                or not re.fullmatch(r"(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.html", p)
-                for p in paths
-            )
+            or any(not isinstance(p, str) or not PAGE_PATH.fullmatch(p) for p in paths)
         ):
             raise AppError(422, "code_material_files_required")
         if selection.get("url") != row.url:

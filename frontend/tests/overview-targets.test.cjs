@@ -45,7 +45,7 @@ function harness(file, component, targetType, { riskTask, candidateDownload } = 
     setInterval: global.setInterval,
     clearInterval: global.clearInterval,
   };
-  global.window = { setInterval: () => 1, clearInterval() {} };
+  global.window = Object.assign(new EventTarget(), { setInterval: () => 1, clearInterval() {} });
   global.setInterval = () => 1;
   global.clearInterval = () => {};
   const old = {

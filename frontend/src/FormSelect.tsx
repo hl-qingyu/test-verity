@@ -118,7 +118,7 @@ export function FormSelect({
       }}
     >
       {label && (
-        <span id={`${id}-label`} className={hideLabel ? 'screen-reader' : undefined}>
+        <span id={`${id}-label`} className={hideLabel ? 'screen-reader' : 'field-caption'}>
           {label}
         </span>
       )}

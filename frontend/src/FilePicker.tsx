@@ -22,6 +22,7 @@ export function FilePicker({
   multiple,
   disabled,
   onChange,
+  label,
   directory = false,
 }: {
   accept: string;
@@ -29,6 +30,7 @@ export function FilePicker({
   disabled?: boolean;
   onChange: (files: File[]) => void;
   directory?: boolean;
+  label?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -50,7 +52,12 @@ export function FilePicker({
           if (files.length) onChange(files);
         }}
       />
-      <button type="button" disabled={disabled} onClick={() => input.current?.click()}>
+      <button
+        type="button"
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => input.current?.click()}
+      >
         <Icon name="upload" />
         {directory ? '选择目录' : '选择文件'}
       </button>

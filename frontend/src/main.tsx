@@ -7,23 +7,19 @@ import {
   useRouteError,
 } from 'react-router-dom';
 import { NotFound } from './NotFound';
-import './prototype-directory.css';
-import './analysis-acceptance.css';
-import './cli-workspace.css';
-import './prototype-link-pages.css';
 import './risk-reports.css';
 import './requirement-ui.css';
 import './code-analysis.css';
 import './change-analysis.css';
 import './case-generation.css';
 import './case-analysis.css';
-import './skills.css';
 import './project-overview.css';
 import './requirement-chat.css';
 import './style.css';
 import './dialog-scroll.css';
 import './soft-theme.css';
 import './owl.css';
+import './analysis-wizard.css';
 import './not-found.css';
 import { App } from './App';
 

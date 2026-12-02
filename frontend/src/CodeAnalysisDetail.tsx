@@ -309,7 +309,7 @@ export function CodeFindingDetail({
                 onChange={(value) => setStatus(value as CodeHandlingState)}
               />
               <label className="form-field">
-                处理说明
+                <span className="field-caption">处理说明</span>
                 <textarea
                   value={note}
                   maxLength={10000}

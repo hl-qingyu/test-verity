@@ -493,11 +493,12 @@ test('a late response from another Skill cannot overwrite the current preview', 
   }
 });
 test('AI comparison only applies after a fresh file check and still needs an explicit save', async () => {
+  let intervals = 0;
   global.window = {
     addEventListener() {},
     removeEventListener() {},
     setInterval() {
-      return 1;
+      return ++intervals;
     },
     clearInterval() {},
   };
@@ -508,6 +509,8 @@ test('AI comparison only applies after a fresh file check and still needs an exp
     tree = h.draw();
     await h.effects();
     tree = h.draw();
+    await h.effects();
+    assert.equal(intervals, 0, 'completed history must not start a poll');
     assert.match(nodeText(tree), /my-model/);
     h.button(tree, '查看修改对照').props.onClick();
     tree = h.draw();

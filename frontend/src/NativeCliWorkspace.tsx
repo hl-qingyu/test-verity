@@ -28,7 +28,7 @@ type Props = {
   label?: string;
   reference?: string;
   reviewLabel?: string;
-  renderResults?: ReactNode;
+  renderResults?: (session: NativeSession | null) => ReactNode;
   cancelResume?: (id: number) => string;
 };
 
@@ -409,7 +409,7 @@ export function NativeCliWorkspace({
             </button>
           )}
         </div>
-        {reviewResult && renderResults}
+        {reviewResult && renderResults?.(session)}
         <div
           className={`native-cli-container${replaying ? ' is-restoring' : ''}`}
           aria-busy={replaying}

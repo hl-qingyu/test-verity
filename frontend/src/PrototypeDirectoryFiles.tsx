@@ -1,3 +1,4 @@
+import './prototype-directory.css';
 import { useEffect, useState } from 'react';
 import { apiRequest } from './api/http';
 import { CodeFileTree } from './CodeFileTree';

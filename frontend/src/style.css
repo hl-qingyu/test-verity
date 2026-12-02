@@ -216,27 +216,8 @@ small,
   gap: 5px;
   white-space: nowrap;
   padding: 4px 8px;
-  border-radius: 5px;
   font-size: 11px;
-  background: var(--surface-hover);
-  color: var(--accent-hover);
   font-weight: 500;
-}
-.badge.green {
-  background: var(--success-tint);
-  color: var(--success-ink);
-}
-.badge.orange {
-  background: #faf0d9;
-  color: #926f24;
-}
-.badge.red {
-  background: #f9eae6;
-  color: #ab5145;
-}
-.badge.blue {
-  background: #edf1f8;
-  color: #567096;
 }
 .dot {
   width: 6px;
@@ -287,12 +268,6 @@ aside.sidebar {
 .brand-mark {
   display: grid;
   place-items: center;
-  background: var(--accent-hover);
-  color: var(--accent-tint);
-  width: 34px;
-  height: 36px;
-  clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%);
-  font-size: 23px;
   font-weight: 650;
 }
 .brand strong {
@@ -497,8 +472,6 @@ aside.sidebar {
   font-size: 13px;
 }
 .nav-item.active {
-  background: var(--soft);
-  color: var(--ink-secondary);
   font-weight: 650;
 }
 .nav-item:hover {
@@ -533,7 +506,6 @@ aside.sidebar {
 }
 .breadcrumb {
   font-size: 12px;
-  color: var(--muted);
   display: flex;
   gap: 10px;
   align-items: center;
@@ -600,9 +572,6 @@ aside.sidebar {
   gap: 12px;
   flex-wrap: wrap;
   border-bottom: 1px solid var(--line);
-}
-.panel-head h2 {
-  font-size: 15px;
 }
 .grid2 {
   display: grid;

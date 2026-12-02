@@ -82,27 +82,75 @@ test('form validation blocks missing required selections with application text',
   });
   const form = Form({ onSubmit: () => submissions++, children: null });
   assert.equal(form.props.noValidate, true);
-  const originalElement = global.HTMLElement;
-  global.HTMLElement = class {};
+  const originalButton = global.HTMLButtonElement;
   const originalInput = global.HTMLInputElement,
     originalText = global.HTMLTextAreaElement;
   global.HTMLInputElement = class {};
   global.HTMLTextAreaElement = class {};
+  global.HTMLButtonElement = class {
+    matches() {
+      return true;
+    }
+    focus() {
+      focused++;
+    }
+  };
   try {
     form.props.onSubmit({
       preventDefault: () => prevented++,
-      currentTarget: { elements: [], querySelector: () => ({ focus: () => focused++ }) },
+      currentTarget: { elements: [new global.HTMLButtonElement()], closest: () => null },
     });
     assert.equal(submissions, 0);
     assert.equal(prevented, 1);
     assert.equal(focused, 1);
     assert.match(message, /必填/);
-    form.props.onSubmit({ currentTarget: { elements: [], querySelector: () => null } });
+    form.props.onSubmit({ currentTarget: { elements: [] } });
     assert.equal(submissions, 1);
   } finally {
-    global.HTMLElement = originalElement;
     global.HTMLInputElement = originalInput;
     global.HTMLTextAreaElement = originalText;
+    global.HTMLButtonElement = originalButton;
+  }
+});
+
+test('dialog submission collects every editable error in field order, including themed selections', () => {
+  const globals = {
+    HTMLInputElement: global.HTMLInputElement,
+    HTMLTextAreaElement: global.HTMLTextAreaElement,
+    HTMLButtonElement: global.HTMLButtonElement,
+  };
+  const updates = [];
+  const { Form } = load('Form.tsx', { useState: () => [null, (value) => updates.push(value)] });
+  global.HTMLInputElement = class {
+    validity = { valid: false, valueMissing: true };
+    willValidate = true;
+  };
+  global.HTMLTextAreaElement = class extends global.HTMLInputElement {};
+  global.HTMLButtonElement = class {
+    matches() {
+      return true;
+    }
+  };
+  try {
+    const select = new global.HTMLButtonElement();
+    const input = new global.HTMLInputElement();
+    const disabled = new global.HTMLInputElement();
+    disabled.willValidate = false;
+    const form = { elements: [select, disabled, input], closest: () => ({}) };
+    let prevented = false;
+    const component = Form({
+      onSubmit: () => assert.fail('invalid data reached the business handler'),
+    });
+    component.props.onSubmit({
+      currentTarget: form,
+      preventDefault: () => {
+        prevented = true;
+      },
+    });
+    assert.equal(prevented, true);
+    assert.deepEqual(updates.at(-1).fields, [select, input]);
+  } finally {
+    Object.assign(global, globals);
   }
 });
 
@@ -135,7 +183,7 @@ test('a form can customize invalid input feedback while preserving validation an
     assert.equal(form.props.validationMessage, undefined, 'custom props must not reach the DOM');
     const event = {
       preventDefault() {},
-      currentTarget: { elements: [input], querySelector: () => null },
+      currentTarget: { elements: [input], closest: () => null },
     };
     form.props.onSubmit(event);
     assert.equal(message, '登录校验提示');

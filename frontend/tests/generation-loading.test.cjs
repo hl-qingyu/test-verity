@@ -280,6 +280,7 @@ function harness(mode = 'remote', pageCache) {
   const previousWindow = global.window;
   const events = new EventTarget();
   global.window = {
+    dispatchEvent: events.dispatchEvent.bind(events),
     addEventListener: events.addEventListener.bind(events),
     removeEventListener: events.removeEventListener.bind(events),
     setInterval: (fn) => {

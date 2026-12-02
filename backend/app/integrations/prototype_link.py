@@ -310,15 +310,38 @@ def read_pages(url: str, selected: list[str], snapshot: str) -> dict:
                 seen.add(target)
                 pending.append(target)
 
+    route_entries = set()
     # ponytail: sequential GETs; use bounded concurrency if large selections stall the worker.
     for file in selected:
-        raw = fetch(allowed[file]["url"])
+        page_url, _, route = allowed[file]["url"].partition("#")
+        if route:
+            route_text = (
+                f"目录路由：#{route}。此页面由浏览器动态渲染，仅固定目录信息及共享入口 HTML。"
+            )
+            segments.append({"location": allowed[file]["path"] + " · 路由", "text": route_text})
+            hashes.append(hashlib.sha256(file.encode()).hexdigest())
+            total += len(route_text.encode())
+            if page_url in route_entries:
+                if total > MAX_INPUT:
+                    raise AppError(413, "prototype_link_too_large")
+                continue
+            route_entries.add(page_url)
+        raw = fetch(page_url)
         hashes.append(hashlib.sha256(raw).hexdigest())
         text = decode(raw)
         total += len(raw)
-        segments.append({"location": allowed[file]["path"] + " · HTML原文", "text": text})
+        segments.append(
+            {
+                "location": (
+                    page_url + " · 共享入口 HTML"
+                    if route
+                    else allowed[file]["path"] + " · HTML原文"
+                ),
+                "text": text,
+            }
+        )
         blocks = {}
-        if index.get("page_annotations"):
+        if index.get("page_annotations") and not route:
             annotation_url = allowed[file]["url"].removesuffix(".html") + ".annotations.js"
             raw_notes = fetch(annotation_url)
             hashes.append(hashlib.sha256(annotation_url.encode() + raw_notes).hexdigest())

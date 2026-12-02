@@ -855,7 +855,7 @@ export function Documents({
               }}
             >
               <label className="form-field">
-                分组名称
+                <span className="field-caption">分组名称</span>
                 <input
                   autoFocus
                   required

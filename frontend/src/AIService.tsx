@@ -382,7 +382,7 @@ function ConnectionForm({
     >
       <div className="ai-form-grid">
         <label className="form-field ai-full">
-          配置名称
+          <span className="field-caption">配置名称</span>
           <input
             required
             maxLength={80}
@@ -392,7 +392,7 @@ function ConnectionForm({
           />
         </label>
         <label className="form-field ai-full">
-          服务地址
+          <span className="field-caption">服务地址</span>
           <input
             required
             type="url"
@@ -407,7 +407,7 @@ function ConnectionForm({
           />
         </label>
         <label className="form-field">
-          模型名称
+          <span className="field-caption">模型名称</span>
           <span className="ai-model-control">
             <FormSelect
               hideLabel
@@ -467,7 +467,7 @@ function ConnectionForm({
           </Select>
         </label>
         <label className="form-field ai-full">
-          API Key
+          <span className="field-caption">API Key</span>
           <input
             required={!configuration?.has_key}
             type="password"

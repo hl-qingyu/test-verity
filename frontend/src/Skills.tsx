@@ -1,3 +1,4 @@
+import { usePolling } from './usePolling';
 import { EmptyState } from './EmptyState';
 import { callModeName, readSelectedAI } from './aiConfiguration';
 import { useCachedView } from './pageViewCache';
@@ -552,25 +553,28 @@ export function SkillEditor({
   useEffect(() => {
     if (blocker.state === 'blocked') setConfirm('discard');
   }, [blocker.state]);
-  const refreshChat = useCallback(async () => {
-    const epoch = ++chatEpoch.current;
-    const h = await skillHistory(record.key);
-    if (alive.current && epoch === chatEpoch.current) {
-      setHistory((old) => mergeTurns(old, h.items));
-      setMore((old) => old || h.has_more);
-      setChatLoaded(true);
-      const completed = h.items.find((t) => t.id === awaitedTurn.current);
-      if (completed?.status === 'COMPLETED') {
-        setCandidate({
-          before: completed.base_body,
-          after: completed.candidate_body,
-          token: completed.base_token,
-        });
-        awaitedTurn.current = 0;
-      } else if (completed && ['FAILED', 'CANCELLED'].includes(completed.status))
-        awaitedTurn.current = 0;
-    }
-  }, [record.key]);
+  const refreshChat = useCallback(
+    async (signal?: AbortSignal) => {
+      const epoch = ++chatEpoch.current;
+      const h = await skillHistory(record.key, undefined, signal);
+      if (!signal?.aborted && alive.current && epoch === chatEpoch.current) {
+        setHistory((old) => mergeTurns(old, h.items));
+        setMore((old) => old || h.has_more);
+        setChatLoaded(true);
+        const completed = h.items.find((t) => t.id === awaitedTurn.current);
+        if (completed?.status === 'COMPLETED') {
+          setCandidate({
+            before: completed.base_body,
+            after: completed.candidate_body,
+            token: completed.base_token,
+          });
+          awaitedTurn.current = 0;
+        } else if (completed && ['FAILED', 'CANCELLED'].includes(completed.status))
+          awaitedTurn.current = 0;
+      }
+    },
+    [record.key],
+  );
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -586,20 +590,22 @@ export function SkillEditor({
     window.addEventListener('beforeunload', guard);
     return () => window.removeEventListener('beforeunload', guard);
   }, [dirty]);
+  usePolling({
+    enabled: assistant,
+    active: !!active || awaitedTurn.current !== 0,
+    interval: 3000,
+    refreshKey: record.key,
+    load: async (signal) => {
+      try {
+        await refreshChat(signal);
+      } catch (e) {
+        if (!signal.aborted) setError(skillError(e, onSessionEnd));
+      }
+    },
+  });
   useEffect(() => {
     if (!assistant) return;
     let stopped = false;
-    const poll = async () => {
-      try {
-        await refreshChat();
-      } catch (e) {
-        if (!stopped) setError(skillError(e, onSessionEnd));
-      }
-    };
-    void poll();
-    const timer = window.setInterval(() => {
-      void poll();
-    }, 3000);
     readSelectedAI()
       .then((v) => {
         if (stopped) return;
@@ -618,9 +624,8 @@ export function SkillEditor({
       });
     return () => {
       stopped = true;
-      window.clearInterval(timer);
     };
-  }, [assistant, refreshChat, onSessionEnd]);
+  }, [assistant, record.key, onSessionEnd]);
   function close() {
     if (busy || active) return;
     if (dirty) setConfirm('discard');
@@ -864,7 +869,7 @@ export function SkillEditor({
               {tab === 'editor' ? (
                 <Form onSubmit={(e) => e.preventDefault()}>
                   <label className="field-label">
-                    Markdown正文
+                    <span className="field-caption">Markdown正文</span>
                     <textarea
                       id="skEditor"
                       rows={16}
@@ -1058,7 +1063,7 @@ export function SkillEditor({
                   }}
                 >
                   <label className="field-label">
-                    修改要求
+                    <span className="field-caption">修改要求</span>
                     <textarea
                       id="skAIQuestion"
                       rows={3}

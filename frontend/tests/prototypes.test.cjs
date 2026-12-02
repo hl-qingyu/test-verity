@@ -1,43 +1,12 @@
-const { compileModule, evaluateModule } = require('./helpers/load.cjs');
+const { load: loadModule } = require('./helpers/load.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
-const ts = require('typescript');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
+
 function load(file, react = React, overrides = {}) {
-  const code = compileModule(fs.readFileSync(file, 'utf8'), {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      jsx: ts.JsxEmit.ReactJSX,
-    },
-  }).outputText;
-  const exports = {};
-  evaluateModule(
-    code,
-    (name) =>
-      overrides[name]
-        ? overrides[name]
-        : name === 'react'
-          ? react
-          : name.startsWith('.')
-            ? load(
-                path.resolve(
-                  path.dirname(file),
-                  name +
-                    (fs.existsSync(path.resolve(path.dirname(file), name + '.ts'))
-                      ? '.ts'
-                      : '.tsx'),
-                ),
-                react,
-                overrides,
-              )
-            : require(name),
-    exports,
-  );
-  return exports;
+  return loadModule(file, { react, ...overrides });
 }
 const api = load(path.resolve(__dirname, '../src/prototypeApi.ts'));
 

@@ -132,7 +132,7 @@ export function CandidateIssueDialog({
             />
           </label>
           <label className="form-field mt">
-            处理说明
+            <span className="field-caption">处理说明</span>
             <textarea
               required
               rows={3}

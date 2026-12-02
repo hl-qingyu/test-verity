@@ -227,7 +227,7 @@ function CandidateWorkspace({
                 {data.canEdit && (
                   <>
                     <label className="form-field mt">
-                      处理说明
+                      <span className="field-caption">处理说明</span>
                       <textarea
                         required
                         maxLength={10000}

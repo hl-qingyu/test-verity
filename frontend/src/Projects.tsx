@@ -142,7 +142,7 @@ function PersonPicker({
   return (
     <div className="stack">
       <label className="form-field">
-        {label}
+        <span className="field-caption">{label}</span>
         <Select
           required
           search={search}
@@ -235,7 +235,7 @@ function ProjectForm({
         </div>
       )}
       <label className="form-field">
-        项目名称（必填）
+        <span className="field-caption">项目名称{project && '（必填）'}</span>
         <input
           required
           maxLength={80}
@@ -244,7 +244,7 @@ function ProjectForm({
           onChange={(e) => setName(e.target.value)}
         />
       </label>
-      <div className="form-field">项目负责人（必填）</div>
+      <div className="form-field">项目负责人{project && '（必填）'}</div>
       {user.platform_role === 'ADMIN' ? (
         <PersonPicker
           value={owner}
@@ -933,7 +933,7 @@ function RepositoryDialog({
             <p className="hint">请先在平台设置 → GitHub 连接中配置自己的连接。</p>
           )}
           <label className="form-field">
-            GitHub 连接
+            <span className="field-caption">GitHub 连接</span>
             <Select
               required
               value={connectionId || ''}
@@ -953,7 +953,7 @@ function RepositoryDialog({
             </Select>
           </label>
           <label className="form-field">
-            仓库
+            <span className="field-caption">仓库</span>
             <Select
               required
               value={githubId || ''}
@@ -993,7 +993,7 @@ function RepositoryDialog({
               </Select>
             </label>
             <label className="form-field">
-              默认分支
+              <span className="field-caption">默认分支</span>
               <input
                 value={branch}
                 required

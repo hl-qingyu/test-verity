@@ -1,3 +1,4 @@
+import { downloadBlob } from './downloadBlob';
 export const changeModes = {
   REQUIREMENT_CHANGE: '需求变更',
   CODE_CHANGE: '代码变更',
@@ -179,14 +180,10 @@ export function changeScopeError(
   return '';
 }
 export function downloadChange(name: string, content: string, json = false) {
-  const url = URL.createObjectURL(
+  downloadBlob(
+    name,
     new Blob([content], {
       type: json ? 'application/json;charset=utf-8' : 'text/markdown;charset=utf-8',
     }),
   );
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

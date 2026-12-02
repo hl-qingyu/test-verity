@@ -1,3 +1,4 @@
+import './prototype-directory.css';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiRequest } from './api/http';
@@ -280,7 +281,7 @@ export function PrototypeEditor({
             <legend>资料信息</legend>
             <div className="case-form-grid">
               <label className="form-field">
-                资料名称
+                <span className="field-caption">资料名称</span>
                 <input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -317,7 +318,7 @@ export function PrototypeEditor({
             <fieldset className="prototype-form-section">
               <legend>原型链接</legend>
               <label className="form-field">
-                原型链接
+                <span className="field-caption">原型链接</span>
                 <input
                   type="url"
                   value={url}
@@ -374,7 +375,7 @@ export function PrototypeEditor({
                     }}
                   />
                   <label className="form-field">
-                    跟踪分支
+                    <span className="field-caption">跟踪分支</span>
                     <input
                       value={branch}
                       maxLength={255}

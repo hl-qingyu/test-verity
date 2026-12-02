@@ -41,15 +41,17 @@ export function GenerationCliWorkspace({
       reference={reference}
       reviewLabel="查看或手动保存 CLI 结果"
       renderResults={
-        onSaveResult ? (
-          <NativeResultReview
-            base={terminal}
-            resultRevision={resultRevision}
-            onSessionEnd={onSessionEnd}
-            onSave={onSaveResult}
-            onReview={onReviewResult}
-          />
-        ) : undefined
+        onSaveResult
+          ? () => (
+              <NativeResultReview
+                base={terminal}
+                resultRevision={resultRevision}
+                onSessionEnd={onSessionEnd}
+                onSave={onSaveResult}
+                onReview={onReviewResult}
+              />
+            )
+          : undefined
       }
     />
   );

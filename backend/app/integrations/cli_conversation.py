@@ -27,17 +27,95 @@ def message_event(message):
     if not isinstance(params, dict):
         return None
     turn = params.get("turnId")
+    if method in ("turn/started", "turn/completed"):
+        details = params.get("turn") or {}
+        turn = details.get("id")
+        if isinstance(turn, str) and turn:
+            status = details.get("status")
+            label = {
+                "completed": "本轮执行完成",
+                "failed": "本轮执行失败",
+                "interrupted": "本轮执行中断",
+            }
+            return {
+                "id": method,
+                "turn": turn,
+                "role": "activity",
+                "text": "开始执行"
+                if method == "turn/started"
+                else label.get(status, "本轮执行结束"),
+                "append": False,
+            }
     if not isinstance(turn, str) or not turn:
         return None
     if method == "item/agentMessage/delta":
         item_id, text = params.get("itemId"), params.get("delta")
         role, append = "assistant", True
-    elif method == "item/completed":
+    elif method in (
+        "item/commandExecution/outputDelta",
+        "item/reasoning/summaryTextDelta",
+        "item/plan/delta",
+        "item/fileChange/outputDelta",
+    ):
+        item_id, text = params.get("itemId"), params.get("delta")
+        role, append = "activity", True
+    elif method in ("item/started", "item/completed"):
         item = params.get("item")
         if not isinstance(item, dict):
             return None
         item_id, append = item.get("id"), False
-        if item.get("type") == "userMessage" and isinstance(item.get("content"), list):
+        kind = item.get("type")
+        if kind in (
+            "commandExecution",
+            "mcpToolCall",
+            "dynamicToolCall",
+            "webSearch",
+            "fileChange",
+            "contextCompaction",
+            "plan",
+            "reasoning",
+        ):
+            names = {
+                "commandExecution": "执行命令",
+                "mcpToolCall": "调用工具",
+                "dynamicToolCall": "调用工具",
+                "webSearch": "搜索",
+                "fileChange": "文件变更",
+                "contextCompaction": "整理上下文",
+                "plan": "执行计划",
+                "reasoning": "分析中",
+            }
+            title = names[kind]
+            detail = item.get("command") or item.get("tool") or item.get("query") or ""
+            status = item.get("status") or ("开始" if method == "item/started" else "结束")
+            role = "activity"
+            text = f"{title} · {status}" + (f"\n{detail}" if detail else "")
+            if kind in ("mcpToolCall", "dynamicToolCall") and item.get("arguments") is not None:
+                text += "\n" + json.dumps(item["arguments"], ensure_ascii=False)
+            if method == "item/completed":
+                output = item.get("aggregatedOutput") or item.get("summary")
+                if kind == "plan":
+                    output = item.get("text")
+                if kind in ("mcpToolCall", "dynamicToolCall"):
+                    result = item.get("result") or {}
+                    parts = result.get("content", []) if isinstance(result, dict) else []
+                    output = content_text(
+                        parts or item.get("contentItems") or [], {"text", "inputText"}
+                    )
+                    if item.get("error"):
+                        output = json.dumps(item["error"], ensure_ascii=False)
+                if kind == "fileChange":
+                    output = json.dumps(item.get("changes", []), ensure_ascii=False)
+                if isinstance(output, list):
+                    output = "\n".join(x for x in output if isinstance(x, str))
+                if isinstance(output, str) and output:
+                    text += "\n" + output
+                # Preserve streamed output even when completion only contains a status.
+                elif kind in ("commandExecution", "reasoning", "plan"):
+                    append, text = True, "\n" + text
+        elif method == "item/started":
+            return None
+        elif item.get("type") == "userMessage" and isinstance(item.get("content"), list):
             role, text = "user", content_text(item["content"], {"text"})
         elif item.get("type") == "agentMessage":
             role, text = "assistant", item.get("text")
@@ -107,6 +185,40 @@ def history(root: Path, thread_id: str | None, before: int | None, redact):
                     turn = payload.get("turn_id") or ""
                 if row.get("type") == "event_msg" and kind == "user_message":
                     role, text = "user", payload.get("message")
+                elif row.get("type") == "event_msg" and kind in (
+                    "task_started",
+                    "task_complete",
+                    "turn_aborted",
+                ):
+                    role = "activity"
+                    text = {
+                        "task_started": "开始执行",
+                        "task_complete": "本轮执行结束",
+                        "turn_aborted": "本轮执行中断",
+                    }[kind]
+                elif row.get("type") == "response_item" and kind in (
+                    "function_call",
+                    "custom_tool_call",
+                ):
+                    role, text = "activity", "调用工具 · " + str(payload.get("name") or "")
+                    arguments = payload.get("arguments") or payload.get("input")
+                    if isinstance(arguments, str):
+                        text += "\n" + arguments
+                elif row.get("type") == "response_item" and kind in (
+                    "function_call_output",
+                    "custom_tool_call_output",
+                ):
+                    role, text = "activity", "工具返回结果"
+                    output = payload.get("output")
+                    if isinstance(output, str):
+                        text += "\n" + output
+                    elif isinstance(output, list):
+                        text += "\n" + content_text(output, {"text", "input_text", "output_text"})
+                elif row.get("type") == "response_item" and kind == "reasoning":
+                    role, text = (
+                        "activity",
+                        content_text(payload.get("summary") or [], {"summary_text"}),
+                    )
                 elif (
                     row.get("type") == "response_item"
                     and kind == "message"

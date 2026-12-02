@@ -370,7 +370,7 @@ function AccountDialog({
           {editsFields && (
             <>
               <label className="form-field">
-                账号
+                <span className="field-caption">账号</span>
                 <input
                   name="login_name"
                   defaultValue={account?.login_name || ''}
@@ -385,7 +385,7 @@ function AccountDialog({
                 <span className="hint">3–64位字母、数字、点、下划线或连字符；统一保存为小写。</span>
               </label>
               <label className="form-field">
-                显示名
+                <span className="field-caption">显示名</span>
                 <input
                   name="display_name"
                   defaultValue={account?.display_name || ''}
@@ -438,7 +438,9 @@ function AccountDialog({
           {editsPassword && (
             <>
               <label className="form-field">
-                {action.kind === 'reset' ? '新密码' : '初始密码'}
+                <span className="field-caption">
+                  {action.kind === 'reset' ? '新密码' : '初始密码'}
+                </span>
                 <input
                   name="password"
                   type={showPassword ? 'text' : 'password'}
@@ -451,7 +453,7 @@ function AccountDialog({
                 <span className="hint">8–128个字符，不能全为空格。</span>
               </label>
               <label className="form-field">
-                确认密码
+                <span className="field-caption">确认密码</span>
                 <input
                   name="confirm_password"
                   type={showPassword ? 'text' : 'password'}

@@ -1,3 +1,4 @@
+import './prototype-directory.css';
 import { useEffect, useRef, useState } from 'react';
 import { apiRequest } from './api/http';
 import { FormSelect } from './FormSelect';

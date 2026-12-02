@@ -1,12 +1,11 @@
+import { downloadBlob } from './downloadBlob';
+import { taskCountsChanged } from './taskCountsChanged';
 import { EmptyState } from './EmptyState';
 import { usePolling } from './usePolling';
 import { AnalysisCandidateReview } from './AnalysisCandidateReview';
 import { useCachedView } from './pageViewCache';
 import type { PageViewCache } from './pageViewCache';
-import type { AISelection } from './aiConfiguration';
-import { callModeName, readSelectedAI } from './aiConfiguration';
 import { AIConfigurationSummary } from './AIConfigurationSummary';
-import { PrototypeDirectoryFiles } from './PrototypeDirectoryFiles';
 import { AnalysisRecordDelete } from './AnalysisRecordDelete';
 import { PageJump } from './PageJump';
 import { AcceptancePanel } from './AnalysisAcceptance';
@@ -18,16 +17,13 @@ import type { OverviewTarget } from './OverviewEntry';
 import { apiDownload, apiRequest } from './api/http';
 import { CaseDialog } from './CaseDialog';
 import { Owl } from './Owl';
-import { FilePicker } from './FilePicker';
+import { AnalysisImportDialog, PairedImportFiles } from './PairedImportFiles';
 import { Form } from './Form';
 import { FormSelect } from './FormSelect';
-import { PrototypeLinkPages } from './PrototypeLinkPages';
-import type { LinkSelection } from './PrototypeLinkPages';
 import { Icon } from './Icon';
 import { OriginalPreview } from './Documents';
 import {
   outcomes,
-  parseRiskAnalysisTask,
   parseRiskInput,
   parseRiskImportReport,
   readRiskFile,
@@ -56,6 +52,7 @@ import type {
   RiskCatalog,
   ReviewWarning,
 } from './riskApi';
+import { StartAnalysis } from './StartRiskAnalysis';
 import './risk-reports.css';
 import './requirement-ui.css';
 
@@ -80,14 +77,6 @@ function status(detail: RiskDetail, key: string): RiskState {
 }
 function Badge({ children, tone = '' }: { children: React.ReactNode; tone?: string }) {
   return <span className={`badge risk-badge ${tone}`}>{children}</span>;
-}
-function saveFile(name: string, blob: Blob) {
-  const url = URL.createObjectURL(blob),
-    a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function EvidenceList({
   evidence,
@@ -380,7 +369,7 @@ function RiskWorkspace({
       const blob = await apiDownload(`${base}/${detail.id}/export?kind=${kind}`, {
         signal: abort.current.signal,
       });
-      if (!abort.current.signal.aborted) saveFile(`${kind}.json`, blob);
+      if (!abort.current.signal.aborted) downloadBlob(`${kind}.json`, blob);
     } catch (e) {
       if (!abort.current.signal.aborted) setError(riskError(e, onSessionEnd));
     } finally {
@@ -402,7 +391,7 @@ function RiskWorkspace({
         `/api/projects/${project.id}/requirements/risk-reports-export?${query}`,
         { signal: abort.current.signal },
       );
-      saveFile('需求风险清单.md', blob);
+      downloadBlob('需求风险清单.md', blob);
     } catch (reason) {
       setError(riskError(reason, onSessionEnd));
     } finally {
@@ -438,7 +427,7 @@ function RiskWorkspace({
         { signal: abort.current.signal },
       );
       if (!abort.current.signal.aborted)
-        saveFile(`requirement-analysis-${task.id}-ai-candidate.txt`, blob);
+        downloadBlob(`requirement-analysis-${task.id}-ai-candidate.txt`, blob);
     } catch (reason) {
       if (!abort.current.signal.aborted) setError(riskError(reason, onSessionEnd));
     } finally {
@@ -1498,6 +1487,7 @@ function RiskWorkspace({
           materialSelection={materialIds.join(',')}
           onClose={closeStartAnalysis}
           onStarted={(task) => {
+            taskCountsChanged(project.id);
             closeStartAnalysis();
             setTasks((old) => [task, ...old.filter((item) => item.id !== task.id)]);
             if (task.terminal_available) openCli(task);
@@ -1579,6 +1569,10 @@ function RiskWorkspace({
               <Icon name="plus" />
               新建分析会话
             </button>
+            <button className="ghost" onClick={() => setImporting(true)}>
+              <Icon name="upload" />
+              导入分析结果
+            </button>
             {newestCli ? (
               <button ref={historyButton} className="ghost" onClick={() => openCli(newestCli)}>
                 <Icon name="clock" />
@@ -1595,10 +1589,6 @@ function RiskWorkspace({
                 历史会话
               </button>
             )}
-            <button className="ghost" onClick={() => setImporting(true)}>
-              <Icon name="upload" />
-              导入分析结果
-            </button>
           </div>
         )}
       </header>
@@ -2080,7 +2070,7 @@ export function HandleRisk({
               options={Object.entries(riskStates).map(([value, label]) => ({ value, label }))}
             />
             <label className="form-field mt">
-              处理结论
+              <span className="field-caption">处理结论</span>
               <textarea
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
@@ -2174,8 +2164,7 @@ export function ImportReport({
       });
     return () => c.abort();
   }, [base, onSessionEnd, reload]);
-  async function pick(kind: 'input' | 'report', files: File[]) {
-    const file = files[0];
+  async function pick(kind: 'input' | 'report', file: File) {
     if (!file || pending.current) return;
     const generation = ++generations.current[kind];
     setError('');
@@ -2210,33 +2199,23 @@ export function ImportReport({
       : '';
   const matched = !!input && !!report && !pairingError;
   return (
-    <CaseDialog
-      iconName="upload"
-      title="导入本地分析结果"
-      size="md"
+    <AnalysisImportDialog
+      menu="需求分析"
       busy={busy}
       onClose={onClose}
-      className="prototype-editor-dialog"
-      wide
-      footer={
-        <footer className="row prototype-editor-footer">
-          <button type="button" disabled={busy} onClick={onClose}>
-            取消
-          </button>
-          <button
-            type="submit"
-            form="risk-analysis-import"
-            className="primary"
-            disabled={busy || reading.input || reading.report || !matched || !!sourcesError}
-          >
-            {busy ? '校验并保存中…' : '校验并入库'}
-          </button>
-        </footer>
+      action={
+        <button
+          type="submit"
+          form="risk-analysis-import"
+          className="primary"
+          disabled={busy || reading.input || reading.report || !matched || !!sourcesError}
+        >
+          {busy ? '校验并保存中…' : '校验并入库'}
+        </button>
       }
     >
       <Form
         id="risk-analysis-import"
-        className="prototype-editor-form"
         onSubmit={async (e) => {
           e.preventDefault();
           if (pending.current || !input || !report) return;
@@ -2279,484 +2258,123 @@ export function ImportReport({
           }
         }}
       >
-        <div className="prototype-editor-content">
-          <p className="doc-note">
-            选择 input.json 与结果 JSON（report.json 或 risk-report.json），每份最大16MB。
-          </p>
-          <div className="risk-import-files">
-            {(['input', 'report'] as const).map((kind) => (
-              <section className="evidence" key={kind}>
-                <h3>{kind === 'input' ? '分析输入 · input.json' : '分析结果 · report.json'}</h3>
-                <FilePicker
-                  accept=".json"
-                  disabled={busy}
-                  onChange={(files) => void pick(kind, files)}
-                />
-                <p className="hint">
-                  {reading[kind]
-                    ? '读取中…'
-                    : (kind === 'input' ? input?.filename : report?.filename) || '尚未选择'}
-                </p>
-              </section>
-            ))}
+        <PairedImportFiles
+          notice="选择 input.json 与结果 JSON（report.json 或 risk-report.json），每份最大16MB。"
+          disabled={busy}
+          status={{
+            input: reading.input ? '读取中…' : input?.filename || '',
+            report: reading.report ? '读取中…' : report?.filename || '',
+          }}
+          onPick={pick}
+        />
+        <label className="form-field">
+          <span className="field-caption">报告名称</span>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+            maxLength={200}
+            disabled={busy}
+          />
+        </label>
+        {report && (
+          <div className="evidence">
+            <strong>
+              待校验：{report.parsed.functions.length} 个功能 · {report.parsed.risks.length} 项风险
+            </strong>
+            <p>{report.parsed.summary.conclusion}</p>
           </div>
-          <label className="form-field">
-            报告名称
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-              maxLength={200}
-              disabled={busy}
-            />
-          </label>
-          {report && (
-            <div className="evidence">
-              <strong>
-                待校验：{report.parsed.functions.length} 个功能 · {report.parsed.risks.length}{' '}
-                项风险
-              </strong>
-              <p>{report.parsed.summary.conclusion}</p>
-            </div>
-          )}
-          {pairingError && <p className="form-error">{pairingError}</p>}
-          {input && (
-            <section>
-              <h3>关联系统已有资料</h3>
-              <p className="hint">选择项目中已有原件，无需重复上传。</p>
-              {input.parsed.materials.map((m) => {
-                const b = bindings.find((b) => b.source_id === m.source_id),
-                  option = options.find((o) => o.id === b?.document_id);
-                return (
-                  <div className="evidence" key={m.source_id}>
-                    <strong>
-                      {m.source_id} · {m.name}
-                    </strong>
-                    <p className="hint">
-                      {m.origin === 'PROTOTYPE' ? '原型资料' : '需求资料'} · {m.segments.length}{' '}
-                      个片段 · {m.read_state}
-                    </p>
+        )}
+        {pairingError && <p className="form-error">{pairingError}</p>}
+        {input && (
+          <section>
+            <h3>关联系统已有资料</h3>
+            <p className="hint">选择项目中已有原件，无需重复上传。</p>
+            {input.parsed.materials.map((m) => {
+              const b = bindings.find((b) => b.source_id === m.source_id),
+                option = options.find((o) => o.id === b?.document_id);
+              return (
+                <div className="evidence" key={m.source_id}>
+                  <strong>
+                    {m.source_id} · {m.name}
+                  </strong>
+                  <p className="hint">
+                    {m.origin === 'PROTOTYPE' ? '原型资料' : '需求资料'} · {m.segments.length}{' '}
+                    个片段 · {m.read_state}
+                  </p>
+                  <FormSelect
+                    label="系统资料"
+                    value={String(b?.document_id || '')}
+                    disabled={busy}
+                    required
+                    onChange={(id) =>
+                      setBindings((old) => [
+                        ...old.filter((b) => b.source_id !== m.source_id),
+                        ...(id
+                          ? [
+                              {
+                                source_id: m.source_id,
+                                document_id: Number(id),
+                                version_id: null,
+                              },
+                            ]
+                          : []),
+                      ])
+                    }
+                    options={[
+                      { value: '', label: '请选择对应资料，不按文件名自动匹配' },
+                      ...options
+                        .filter((o) => o.purpose === m.origin)
+                        .map((o) => ({
+                          value: String(o.id),
+                          label: `${o.name} · ${o.kind === 'FILE' ? '文件' : o.kind === 'GITHUB' ? 'GitHub' : '链接'}`,
+                        })),
+                    ]}
+                  />
+                  {option && ['FILE', 'DIRECTORY'].includes(option.kind) && (
                     <FormSelect
-                      label="系统资料"
-                      value={String(b?.document_id || '')}
+                      label="固定文件版本"
+                      value={String(b?.version_id || '')}
                       disabled={busy}
                       required
-                      onChange={(id) =>
-                        setBindings((old) => [
-                          ...old.filter((b) => b.source_id !== m.source_id),
-                          ...(id
-                            ? [
-                                {
-                                  source_id: m.source_id,
-                                  document_id: Number(id),
-                                  version_id: null,
-                                },
-                              ]
-                            : []),
-                        ])
+                      onChange={(v) =>
+                        setBindings((old) =>
+                          old.map((b) =>
+                            b.source_id === m.source_id
+                              ? { ...b, version_id: v ? Number(v) : null }
+                              : b,
+                          ),
+                        )
                       }
                       options={[
-                        { value: '', label: '请选择对应资料，不按文件名自动匹配' },
-                        ...options
-                          .filter((o) => o.purpose === m.origin)
-                          .map((o) => ({
-                            value: String(o.id),
-                            label: `${o.name} · ${o.kind === 'FILE' ? '文件' : o.kind === 'GITHUB' ? 'GitHub' : '链接'}`,
-                          })),
+                        { value: '', label: '请选择实际用于本次分析的版本' },
+                        ...option.versions.map((v) => ({
+                          value: String(v.id),
+                          label: `v${v.number} · ${v.filename} · ${time(v.created_at)}`,
+                        })),
                       ]}
                     />
-                    {option && ['FILE', 'DIRECTORY'].includes(option.kind) && (
-                      <FormSelect
-                        label="固定文件版本"
-                        value={String(b?.version_id || '')}
-                        disabled={busy}
-                        required
-                        onChange={(v) =>
-                          setBindings((old) =>
-                            old.map((b) =>
-                              b.source_id === m.source_id
-                                ? { ...b, version_id: v ? Number(v) : null }
-                                : b,
-                            ),
-                          )
-                        }
-                        options={[
-                          { value: '', label: '请选择实际用于本次分析的版本' },
-                          ...option.versions.map((v) => ({
-                            value: String(v.id),
-                            label: `v${v.number} · ${v.filename} · ${time(v.created_at)}`,
-                          })),
-                        ]}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </section>
-          )}
-          {sourcesError && (
-            <p className="form-error" role="alert">
-              {sourcesError}
-              <button type="button" disabled={busy} onClick={() => setReload((n) => n + 1)}>
-                重新加载资料
-              </button>
-            </p>
-          )}
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
-        </div>
-      </Form>
-    </CaseDialog>
-  );
-}
-
-function StartAnalysis({
-  project,
-  base,
-  retry,
-  materialSelection,
-  onClose,
-  onStarted,
-  onSessionEnd,
-}: {
-  project: number;
-  base: string;
-  retry: RiskAnalysisTask | null;
-  materialSelection: string;
-  onClose: () => void;
-  onStarted: (task: RiskAnalysisTask) => void;
-  onSessionEnd: () => void;
-}) {
-  const [options, setOptions] = useState<MaterialOption[]>([]);
-  const [selected, setSelected] = useState<Record<number, number | null>>(
-    Object.fromEntries(
-      (retry?.selections || []).map((item) => [item.document_id, item.version_id]),
-    ),
-  );
-  const [linkPages, setLinkPages] = useState<Record<number, LinkSelection>>(
-    Object.fromEntries(
-      (retry?.selections || [])
-        .filter((s) => s.paths.length)
-        .map((s) => [s.document_id, { paths: s.paths, snapshot: s.snapshot }]),
-    ),
-  );
-  const [title, setTitle] = useState(retry ? `${retry.title} · 重新分析` : '');
-  const [focus, setFocus] = useState(retry?.focus || '');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [ai, setAi] = useState('正在读取个人AI配置…');
-  const [aiSelection, setAISelection] = useState<AISelection | null>(null);
-  useEffect(() => {
-    const c = new AbortController();
-    riskOptions(`${base}/options`, c.signal)
-      .then((value) => {
-        if (c.signal.aborted) return;
-        setOptions(value);
-        if (materialSelection) {
-          const ids = new Set(materialSelection.split(',').map(Number));
-          const matches = value.filter(
-            (item) => ids.has(item.id) && item.kind === 'FILE' && item.versions.length,
-          );
-          setSelected(Object.fromEntries(matches.map((item) => [item.id, item.versions[0].id])));
-          if (matches.length !== ids.size) setError('部分所选资料已不可用，请核对资料范围。');
-        }
-      })
-      .catch((reason) => {
-        if (!c.signal.aborted) setError(riskError(reason, onSessionEnd));
-      });
-    readSelectedAI(c.signal)
-      .then((value) => {
-        if (!c.signal.aborted) setAISelection(value.personal);
-        if (!c.signal.aborted)
-          setAi(
-            value.personal
-              ? `${callModeName(value.personal.call_mode)} · ${value.personal.name} · ${value.personal.model}`
-              : '个人配置未设置',
-          );
-      })
-      .catch((reason) => {
-        if (!c.signal.aborted) setError(riskError(reason, onSessionEnd));
-      });
-    return () => c.abort();
-  }, [base, materialSelection, onSessionEnd]);
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const selections =
-      retry?.selections ||
-      Object.entries(selected).map(([document_id, version_id]) => {
-        const id = Number(document_id);
-        return {
-          document_id: id,
-          version_id,
-          ...(options.find((o) => o.id === id)?.kind === 'LINK' ||
-          options.find((o) => o.id === id)?.kind === 'DIRECTORY'
-            ? {
-                paths: linkPages[id]?.paths || [],
-                snapshot: linkPages[id]?.snapshot || '',
-                url:
-                  options.find((o) => o.id === id)?.kind === 'LINK'
-                    ? options.find((o) => o.id === id)?.url || null
-                    : null,
-              }
-            : {}),
-        };
-      });
-    if (!selections.length) {
-      setError('需求资料或原型资料至少选择一项。');
-      return;
-    }
-    if (
-      !retry &&
-      selections.some(
-        (s) =>
-          ['LINK', 'DIRECTORY'].includes(options.find((o) => o.id === s.document_id)?.kind || '') &&
-          !('paths' in s && s.paths?.length),
-      )
-    ) {
-      setError('请先读取原型链接并选择具体页面。');
-      return;
-    }
-    setBusy(true);
-    setError('');
-    try {
-      const raw = await apiRequest(`/api/projects/${project}/requirements/risk-analyses`, {
-        method: 'POST',
-        body: JSON.stringify({
-          request_id: crypto.randomUUID(),
-          title,
-          focus,
-          selections,
-          retry_of: retry?.id || null,
-          ai_version: aiSelection?.version,
-          ai_call_mode: aiSelection?.call_mode,
-          ai_preference_version: aiSelection?.preference_version,
-        }),
-      });
-      onStarted(parseRiskAnalysisTask(raw));
-    } catch (reason) {
-      setError(riskError(reason, onSessionEnd));
-    } finally {
-      setBusy(false);
-    }
-  }
-  function materialRow(item: MaterialOption) {
-    const checked = Object.hasOwn(selected, item.id);
-    return (
-      <div className="risk-material-row" key={item.id}>
-        <label className="risk-source-check">
-          <input
-            type="checkbox"
-            checked={checked}
-            disabled={busy || (['FILE', 'DIRECTORY'].includes(item.kind) && !item.versions.length)}
-            onChange={(event) =>
-              setSelected((current) => {
-                const next = { ...current };
-                if (event.target.checked)
-                  next[item.id] = ['FILE', 'DIRECTORY'].includes(item.kind)
-                    ? item.versions[0]?.id || null
-                    : null;
-                else delete next[item.id];
-                return next;
-              })
-            }
-          />{' '}
-          <span>
-            <strong>
-              {item.kind === 'FILE'
-                ? item.versions.find((v) => v.id === selected[item.id])?.filename ||
-                  item.versions[0]?.filename ||
-                  item.name
-                : item.name}
-            </strong>
-            <small className="hint">
-              {['FILE', 'DIRECTORY'].includes(item.kind)
-                ? '固定版本文件'
-                : item.kind === 'LINK'
-                  ? '原型链接 · 选择页面后读取正文'
-                  : 'GitHub · 固定提交与已选文件'}
-            </small>
-          </span>
-        </label>
-        {checked && ['FILE', 'DIRECTORY'].includes(item.kind) && (
-          <FormSelect
-            label="固定版本"
-            value={String(selected[item.id] || '')}
-            onChange={(value) => {
-              setSelected((current) => ({ ...current, [item.id]: Number(value) }));
-              if (item.kind === 'DIRECTORY')
-                setLinkPages((current) => ({ ...current, [item.id]: { paths: [], snapshot: '' } }));
-            }}
-            disabled={busy}
-            options={item.versions.map((version) => ({
-              value: String(version.id),
-              label: `v${version.number} · ${version.filename}`,
-            }))}
-          />
+                  )}
+                </div>
+              );
+            })}
+          </section>
         )}
-        {checked && item.kind === 'DIRECTORY' && selected[item.id] && !retry && (
-          <PrototypeDirectoryFiles
-            key={`${item.id}:${selected[item.id]}`}
-            projectId={project}
-            documentId={item.id}
-            versionId={selected[item.id]!}
-            value={linkPages[item.id]?.paths || []}
-            onChange={(paths) =>
-              setLinkPages((current) => ({ ...current, [item.id]: { paths, snapshot: '' } }))
-            }
-            onSessionEnd={onSessionEnd}
-            disabled={busy}
-          />
-        )}
-        {checked && item.kind === 'LINK' && !retry && (
-          <PrototypeLinkPages
-            projectId={project}
-            documentId={item.id}
-            value={linkPages[item.id] || { paths: [], snapshot: '' }}
-            onChange={(value) => setLinkPages((current) => ({ ...current, [item.id]: value }))}
-            onSessionEnd={onSessionEnd}
-            disabled={busy}
-          />
-        )}
-        {checked && !['FILE', 'DIRECTORY'].includes(item.kind) && (
-          <p className="hint">
-            {item.kind === 'LINK'
-              ? retry
-                ? '沿用原报告的所选页面范围。'
-                : '只读取所选页面的 HTML 和原型说明，不执行脚本。'
-              : '使用已固定提交和已选文件。'}
+        {sourcesError && (
+          <p className="form-error" role="alert">
+            {sourcesError}
+            <button type="button" disabled={busy} onClick={() => setReload((n) => n + 1)}>
+              重新加载资料
+            </button>
           </p>
         )}
-      </div>
-    );
-  }
-  return (
-    <CaseDialog
-      iconName="stars"
-      title={retry ? '重试分析会话' : '新建分析会话'}
-      size={retry ? 'md' : 'lg'}
-      busy={busy}
-      onClose={onClose}
-      wide
-      className="prototype-editor-dialog risk-analysis-dialog requirement-ui"
-    >
-      <Form className="prototype-editor-form" onSubmit={(event) => void submit(event)}>
-        <div className="prototype-editor-content">
-          <label className="field-label">
-            会话名称
-            <input
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              required
-              maxLength={200}
-              disabled={busy}
-            />
-          </label>
-
-          {retry ? (
-            <section className="evidence">
-              <strong>沿用原报告的所选资料快照</strong>
-              <p>{retry.selections.length} 份固定资料</p>
-              <p className="hint">重试将创建新报告；修改资料范围请新建分析。</p>
-            </section>
-          ) : (
-            <div className="risk-source-picker">
-              <p className="hint">至少选择一份需求或原型资料。</p>
-              {(['REQUIREMENT', 'PROTOTYPE'] as const).map((purpose) => (
-                <fieldset className="risk-source-group" key={purpose}>
-                  <legend>
-                    {purpose === 'REQUIREMENT' ? '需求资料（可选）' : '原型资料（可选）'}
-                  </legend>
-                  {purpose === 'REQUIREMENT' ? (
-                    options
-                      .filter((item) => item.purpose === purpose)
-                      .map((item) => (
-                        <div className="evidence" key={item.id}>
-                          {materialRow(item)}
-                        </div>
-                      ))
-                  ) : (
-                    <>
-                      {options.some(
-                        (item) =>
-                          item.purpose === purpose && ['FILE', 'DIRECTORY'].includes(item.kind),
-                      ) && (
-                        <div className="evidence">
-                          {options
-                            .filter(
-                              (item) =>
-                                item.purpose === purpose &&
-                                ['FILE', 'DIRECTORY'].includes(item.kind),
-                            )
-                            .map(materialRow)}
-                        </div>
-                      )}
-                      <h4 className="mt">原型链接</h4>
-                      {options
-                        .filter((item) => item.purpose === purpose && item.kind === 'LINK')
-                        .map((item) => (
-                          <div className="evidence" key={item.id}>
-                            {materialRow(item)}
-                          </div>
-                        ))}
-                      {!options.some(
-                        (item) => item.purpose === purpose && item.kind === 'LINK',
-                      ) && <p className="hint">暂无原型链接。</p>}
-                      <h3 className="mt">GitHub HTML · 已选文件</h3>
-                      <p className="hint">沿用原型资料中已核实的提交和文件范围。</p>
-                      {options
-                        .filter((item) => item.purpose === purpose && item.kind === 'GITHUB')
-                        .map((item) => (
-                          <div className="evidence" key={item.id}>
-                            {materialRow(item)}
-                          </div>
-                        ))}
-                      {!options.some(
-                        (item) => item.purpose === purpose && item.kind === 'GITHUB',
-                      ) && <p className="hint">暂无GitHub原型资料。</p>}
-                    </>
-                  )}
-                  {!options.some((item) => item.purpose === purpose) && (
-                    <p className="hint">暂无{purpose === 'REQUIREMENT' ? '需求' : '原型'}资料。</p>
-                  )}
-                </fieldset>
-              ))}
-            </div>
-          )}
-          <label className="field-label">
-            分析目标
-            <textarea
-              value={focus}
-              onChange={(event) => setFocus(event.target.value)}
-              maxLength={3000}
-              rows={3}
-              disabled={busy}
-              placeholder="不填写时审查全部所选资料"
-            />
-          </label>
-          <details className="risk-analysis-service">
-            <summary>本次使用：{ai}</summary>
-
-            <p>后台执行，可离开页面。</p>
-          </details>
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
-        </div>
-        <div className="row prototype-editor-footer">
-          <button type="button" onClick={onClose} disabled={busy}>
-            取消
-          </button>
-          <button className="primary" disabled={busy || (!retry && !options.length)}>
-            {busy ? '正在保存…' : '开始分析'}
-          </button>
-        </div>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
       </Form>
-    </CaseDialog>
+    </AnalysisImportDialog>
   );
 }
 
@@ -2957,7 +2575,7 @@ function CatalogRiskDialog({
               options={Object.entries(riskStates).map(([value, label]) => ({ value, label }))}
             />
             <label className="form-field">
-              处理结论
+              <span className="field-caption">处理结论</span>
               <textarea
                 value={note}
                 onChange={(event) => setNote(event.target.value)}

@@ -1,3 +1,4 @@
+import { AnalysisSteps } from './AnalysisSteps';
 import { PrototypeDirectoryFiles } from './PrototypeDirectoryFiles';
 import { PageJump } from './PageJump';
 import { useRef, useState } from 'react';
@@ -63,6 +64,10 @@ export function CaseAnalysisNew({
   }
   async function submit() {
     if (lock.current || busy) return;
+    if (step < 2) {
+      setStep(step + 1);
+      return;
+    }
     const body = {
       title,
       mode,
@@ -93,6 +98,7 @@ export function CaseAnalysisNew({
       lock.current = false;
     }
   }
+  const [step, setStep] = useState(0);
   return (
     <CaseDialog
       iconName="chart"
@@ -107,8 +113,13 @@ export function CaseAnalysisNew({
           <button disabled={busy} onClick={onClose}>
             取消
           </button>
+          {step > 0 && (
+            <button type="button" disabled={busy} onClick={() => setStep(step - 1)}>
+              上一步
+            </button>
+          )}
           <button className="primary" disabled={busy} form="caseReviewNew">
-            {busy ? '正在读取并固定输入…' : '读取资料并准备分析'}
+            {busy ? '正在读取并固定输入…' : step < 2 ? '下一步' : '读取资料并准备分析'}
           </button>
         </footer>
       }
@@ -121,237 +132,263 @@ export function CaseAnalysisNew({
         }}
       >
         <fieldset disabled={busy} className="review-prepare-fields">
-          <div className="form-grid">
-            <label className="field-label">
-              分析名称
-              <input
-                required
-                maxLength={200}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
+          <AnalysisSteps labels={['名称与方式', '资料与用例范围', '确认']} step={step} />
+          <fieldset
+            className="analysis-step-fields"
+            hidden={step !== 0}
+            disabled={busy || step !== 0}
+          >
+            <div className="form-grid">
+              <label className="field-label">
+                <span className="field-caption">分析名称</span>
+                <input
+                  required
+                  maxLength={200}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+              </label>
+              <FormSelect
+                label="审查方式"
+                value={mode}
+                options={[
+                  { value: 'COMPARE', label: '对照需求分析' },
+                  { value: 'QUALITY', label: '仅检查用例质量' },
+                ]}
+                onChange={setMode}
               />
-            </label>
-            <FormSelect
-              label="审查方式"
-              value={mode}
-              options={[
-                { value: 'COMPARE', label: '对照需求分析' },
-                { value: 'QUALITY', label: '仅检查用例质量' },
-              ]}
-              onChange={setMode}
-            />
-          </div>
-          {mode === 'COMPARE' && (
-            <section className="review-form-section">
-              <h3>需求与原型 · 固定完整正文及页面批注</h3>
-              {options.materials.map((m) => {
-                const p = materials.find((x) => x.documentId === m.id),
-                  versions = [...m.versions].sort((a, b) => b.number - a.number),
-                  name =
-                    m.kind === 'FILE'
-                      ? (versions.find((v) => String(v.id) === p?.version) || versions[0])
-                          ?.filename || m.name
-                      : m.name,
-                  source = prototypes.find((s) => s.id === m.id);
-                return (
-                  <section className="evidence review-source-card" key={m.id}>
-                    <label className="check-label">
-                      <input
-                        type="checkbox"
-                        checked={!!p}
-                        disabled={['FILE', 'DIRECTORY'].includes(m.kind) && !m.versions.length}
-                        onChange={(e) =>
-                          setMaterials((rows) =>
-                            e.target.checked
-                              ? [
-                                  ...rows,
-                                  {
-                                    documentId: m.id,
-                                    sourceId: String(m.id),
-                                    name,
-                                    purpose: m.purpose,
-                                    kind: m.kind,
-                                    version: ['FILE', 'DIRECTORY'].includes(m.kind)
-                                      ? String(versions[0]?.id || '')
-                                      : m.kind === 'GITHUB'
-                                        ? m.commit
-                                        : '',
-                                    before: '',
-                                    update: '',
-                                    paths: [],
-                                    readState: 'NOT_LOADED',
-                                    segments: [],
-                                  },
-                                ]
-                              : rows.filter((x) => x.documentId !== m.id),
-                          )
-                        }
-                      />
-                      <span className="review-source-name">{name}</span>
-                    </label>
-                    {p && ['FILE', 'DIRECTORY'].includes(m.kind) && (
-                      <FormSelect
-                        label="固定版本"
-                        value={p.version}
-                        options={m.versions.map((v) => ({
-                          value: String(v.id),
-                          label: `v${v.number} · ${v.filename}`,
-                        }))}
-                        onChange={(v) =>
-                          pick({
-                            ...p,
-                            version: v,
-                            ...(m.kind === 'DIRECTORY' ? { paths: [] } : {}),
-                            name:
-                              m.kind === 'DIRECTORY'
-                                ? m.name
-                                : versions.find((item) => String(item.id) === v)?.filename ||
-                                  m.name,
-                          })
-                        }
-                      />
-                    )}{' '}
-                    {p && m.kind === 'DIRECTORY' && p.version && (
-                      <PrototypeDirectoryFiles
-                        key={`${m.id}:${p.version}`}
-                        projectId={projectId}
-                        documentId={m.id}
-                        versionId={Number(p.version)}
-                        value={p.paths}
-                        onChange={(paths) => pick({ ...p, paths })}
-                        onSessionEnd={onSessionEnd}
-                        disabled={busy}
-                      />
-                    )}
-                    {p && m.kind === 'GITHUB' && source && (
-                      <GithubMaterial
-                        projectId={projectId}
-                        source={source}
-                        connections={options.connections}
-                        picked={p}
-                        onChange={pick}
-                        onSessionEnd={onSessionEnd}
-                      />
-                    )}{' '}
-                    {p && m.kind === 'LINK' && source && (
-                      <PrototypeLinkPages
-                        projectId={projectId}
-                        documentId={m.id}
-                        value={{ paths: p.paths, snapshot: p.version }}
-                        onChange={(v) => pick({ ...p, paths: v.paths, version: v.snapshot })}
-                        onSessionEnd={onSessionEnd}
-                      />
-                    )}
-                  </section>
-                );
-              })}
-            </section>
-          )}
-          <div className="form-grid">
-            <FormSelect
-              label="用例范围"
-              value={scope}
-              options={[
-                { value: 'all', label: '全部活动用例' },
-                { value: 'filtered', label: '分类 / 搜索结果' },
-                { value: 'selected', label: '已勾选用例（跨页）' },
-              ]}
-              onChange={(v) => {
-                setScope(v);
-                setPage(1);
-              }}
-            />
-
-            <FormSelect
-              disabled={scope === 'all'}
-              label="分类"
-              value={category}
-              options={[
-                { value: '*', label: '全部分类' },
-                { value: '0', label: '未分类' },
-                ...snapshot.categories.map((c) => ({ value: String(c.id), label: c.name })),
-              ]}
-              onChange={(v) => {
-                setCategory(v);
-                setPage(1);
-              }}
-            />
-            <label className="field-label span2">
-              搜索标题 / 模块 / 预期
-              <input
-                disabled={scope === 'all'}
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
+            </div>
+          </fieldset>
+          <fieldset
+            className="analysis-step-fields"
+            hidden={step !== 1}
+            disabled={busy || step !== 1}
+          >
+            {mode === 'COMPARE' && (
+              <section className="review-form-section">
+                <h3>需求与原型 · 固定完整正文及页面批注</h3>
+                {options.materials.map((m) => {
+                  const p = materials.find((x) => x.documentId === m.id),
+                    versions = [...m.versions].sort((a, b) => b.number - a.number),
+                    name =
+                      m.kind === 'FILE'
+                        ? (versions.find((v) => String(v.id) === p?.version) || versions[0])
+                            ?.filename || m.name
+                        : m.name,
+                    source = prototypes.find((s) => s.id === m.id);
+                  return (
+                    <section className="evidence review-source-card" key={m.id}>
+                      <label className="check-label">
+                        <input
+                          type="checkbox"
+                          checked={!!p}
+                          disabled={['FILE', 'DIRECTORY'].includes(m.kind) && !m.versions.length}
+                          onChange={(e) =>
+                            setMaterials((rows) =>
+                              e.target.checked
+                                ? [
+                                    ...rows,
+                                    {
+                                      documentId: m.id,
+                                      sourceId: String(m.id),
+                                      name,
+                                      purpose: m.purpose,
+                                      kind: m.kind,
+                                      version: ['FILE', 'DIRECTORY'].includes(m.kind)
+                                        ? String(versions[0]?.id || '')
+                                        : m.kind === 'GITHUB'
+                                          ? m.commit
+                                          : '',
+                                      before: '',
+                                      update: '',
+                                      paths: [],
+                                      readState: 'NOT_LOADED',
+                                      segments: [],
+                                    },
+                                  ]
+                                : rows.filter((x) => x.documentId !== m.id),
+                            )
+                          }
+                        />
+                        <span className="review-source-name">{name}</span>
+                      </label>
+                      {p && ['FILE', 'DIRECTORY'].includes(m.kind) && (
+                        <FormSelect
+                          label="固定版本"
+                          value={p.version}
+                          options={m.versions.map((v) => ({
+                            value: String(v.id),
+                            label: `v${v.number} · ${v.filename}`,
+                          }))}
+                          onChange={(v) =>
+                            pick({
+                              ...p,
+                              version: v,
+                              ...(m.kind === 'DIRECTORY' ? { paths: [] } : {}),
+                              name:
+                                m.kind === 'DIRECTORY'
+                                  ? m.name
+                                  : versions.find((item) => String(item.id) === v)?.filename ||
+                                    m.name,
+                            })
+                          }
+                        />
+                      )}{' '}
+                      {p && m.kind === 'DIRECTORY' && p.version && (
+                        <PrototypeDirectoryFiles
+                          key={`${m.id}:${p.version}`}
+                          projectId={projectId}
+                          documentId={m.id}
+                          versionId={Number(p.version)}
+                          value={p.paths}
+                          onChange={(paths) => pick({ ...p, paths })}
+                          onSessionEnd={onSessionEnd}
+                          disabled={busy}
+                        />
+                      )}
+                      {p && m.kind === 'GITHUB' && source && (
+                        <GithubMaterial
+                          projectId={projectId}
+                          source={source}
+                          connections={options.connections}
+                          picked={p}
+                          onChange={pick}
+                          onSessionEnd={onSessionEnd}
+                        />
+                      )}{' '}
+                      {p && m.kind === 'LINK' && source && (
+                        <PrototypeLinkPages
+                          projectId={projectId}
+                          documentId={m.id}
+                          value={{ paths: p.paths, snapshot: p.version }}
+                          onChange={(v) => pick({ ...p, paths: v.paths, version: v.snapshot })}
+                          onSessionEnd={onSessionEnd}
+                        />
+                      )}
+                    </section>
+                  );
+                })}
+              </section>
+            )}
+            <div className="form-grid">
+              <FormSelect
+                label="用例范围"
+                value={scope}
+                options={[
+                  { value: 'all', label: '全部活动用例' },
+                  { value: 'filtered', label: '分类 / 搜索结果' },
+                  { value: 'selected', label: '已勾选用例（跨页）' },
+                ]}
+                onChange={(v) => {
+                  setScope(v);
                   setPage(1);
                 }}
               />
-            </label>
-          </div>
-          <p className="hint">已选{selected.length}条（含其他分页）；准备不调用AI。</p>
-          {scope === 'selected' && (
-            <>
-              <div className="row">
-                <button
-                  type="button"
-                  onClick={() => setIds([...new Set([...ids, ...candidates.map((c) => c.id)])])}
-                >
-                  全选候选（跨页）
-                </button>
-                <button type="button" onClick={() => setIds([])}>
-                  清空
-                </button>
-              </div>
-              {candidates.slice((page - 1) * pageSize, page * pageSize).map((c) => (
-                <label className="check-label" key={c.id}>
-                  <input
-                    type="checkbox"
-                    checked={ids.includes(c.id)}
-                    onChange={(e) =>
-                      setIds((old) =>
-                        e.target.checked ? [...old, c.id] : old.filter((id) => id !== c.id),
-                      )
-                    }
-                  />
-                  {c.number} · {c.title} / v{c.version}
-                </label>
-              ))}
-              <div className="row">
-                <button type="button" disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
-                  上一页
-                </button>
-                <span>
-                  {page}/{Math.max(1, Math.ceil(candidates.length / pageSize))}
-                </span>
-                <button
-                  type="button"
-                  disabled={page * pageSize >= candidates.length}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  下一页
-                </button>
-                <PageJump
-                  size={pageSize}
-                  onSizeChange={(size) => {
-                    setPageSize(size);
+
+              <FormSelect
+                disabled={scope === 'all'}
+                label="分类"
+                value={category}
+                options={[
+                  { value: '*', label: '全部分类' },
+                  { value: '0', label: '未分类' },
+                  ...snapshot.categories.map((c) => ({ value: String(c.id), label: c.name })),
+                ]}
+                onChange={(v) => {
+                  setCategory(v);
+                  setPage(1);
+                }}
+              />
+              <label className="field-label span2">
+                搜索标题 / 模块 / 预期
+                <input
+                  disabled={scope === 'all'}
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
                     setPage(1);
                   }}
-                  page={page}
-                  onChange={setPage}
-                  pages={Math.max(1, Math.ceil(candidates.length / pageSize))}
-                  disabled={busy}
                 />
-              </div>
-            </>
-          )}
-          <label className="field-label">
-            关注点
-            <textarea value={focus} maxLength={10000} onChange={(e) => setFocus(e.target.value)} />
-          </label>
-          <label className="check-label">
-            <input type="checkbox" checked={zero} onChange={(e) => setZero(e.target.checked)} />
-            0条时确认仅识别所选需求缺失场景
-          </label>
+              </label>
+            </div>
+            <p className="hint">已选{selected.length}条（含其他分页）；准备不调用AI。</p>
+            {scope === 'selected' && (
+              <>
+                <div className="row">
+                  <button
+                    type="button"
+                    onClick={() => setIds([...new Set([...ids, ...candidates.map((c) => c.id)])])}
+                  >
+                    全选候选（跨页）
+                  </button>
+                  <button type="button" onClick={() => setIds([])}>
+                    清空
+                  </button>
+                </div>
+                {candidates.slice((page - 1) * pageSize, page * pageSize).map((c) => (
+                  <label className="check-label" key={c.id}>
+                    <input
+                      type="checkbox"
+                      checked={ids.includes(c.id)}
+                      onChange={(e) =>
+                        setIds((old) =>
+                          e.target.checked ? [...old, c.id] : old.filter((id) => id !== c.id),
+                        )
+                      }
+                    />
+                    {c.number} · {c.title} / v{c.version}
+                  </label>
+                ))}
+                <div className="row">
+                  <button type="button" disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
+                    上一页
+                  </button>
+                  <span>
+                    {page}/{Math.max(1, Math.ceil(candidates.length / pageSize))}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={page * pageSize >= candidates.length}
+                    onClick={() => setPage((p) => p + 1)}
+                  >
+                    下一页
+                  </button>
+                  <PageJump
+                    size={pageSize}
+                    onSizeChange={(size) => {
+                      setPageSize(size);
+                      setPage(1);
+                    }}
+                    page={page}
+                    onChange={setPage}
+                    pages={Math.max(1, Math.ceil(candidates.length / pageSize))}
+                    disabled={busy}
+                  />
+                </div>
+              </>
+            )}
+          </fieldset>
+          <fieldset
+            className="analysis-step-fields"
+            hidden={step !== 2}
+            disabled={busy || step !== 2}
+          >
+            <p className="evidence">
+              <strong>{title}</strong> · 已选{selected.length}条用例
+            </p>
+            <label className="field-label">
+              关注点
+              <textarea
+                value={focus}
+                maxLength={10000}
+                onChange={(e) => setFocus(e.target.value)}
+              />
+            </label>
+            <label className="check-label">
+              <input type="checkbox" checked={zero} onChange={(e) => setZero(e.target.checked)} />
+              0条时确认仅识别所选需求缺失场景
+            </label>
+          </fieldset>
         </fieldset>
         {error && (
           <p className="inline-error" role="alert">

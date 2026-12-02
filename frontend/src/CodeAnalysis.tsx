@@ -1,3 +1,5 @@
+import { downloadBlob } from './downloadBlob';
+import { taskCountsChanged } from './taskCountsChanged';
 import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
 import { usePolling } from './usePolling';
@@ -271,6 +273,7 @@ function CodeWorkspace({
     setError('');
   }
   function applied(value: CodeDetail) {
+    if (project && ['QUEUED', 'RUNNING'].includes(value.status)) taskCountsChanged(project.id);
     setRows((old) =>
       [value, ...old.filter((row) => row.id !== value.id)].sort((a, b) => b.id - a.id),
     );
@@ -346,12 +349,10 @@ function CodeWorkspace({
         signal: controller.current.signal,
       });
       if (controller.current.signal.aborted) return;
-      const url = URL.createObjectURL(blob),
-        link = document.createElement('a');
-      link.href = url;
-      link.download = format === 'markdown' ? `code-analysis-${record.id}.md` : `${format}.json`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadBlob(
+        format === 'markdown' ? `code-analysis-${record.id}.md` : `${format}.json`,
+        blob,
+      );
     } catch (reason) {
       if (!controller.current.signal.aborted) setError(codeError(reason, onSessionEnd));
     } finally {
@@ -366,12 +367,7 @@ function CodeWorkspace({
         signal: controller.current.signal,
       });
       if (controller.current.signal.aborted) return;
-      const url = URL.createObjectURL(blob),
-        link = document.createElement('a');
-      link.href = url;
-      link.download = `code-analysis-${record.id}-ai-candidate.txt`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadBlob(`code-analysis-${record.id}-ai-candidate.txt`, blob);
     } catch (reason) {
       if (!controller.current.signal.aborted) setError(codeError(reason, onSessionEnd));
     } finally {
@@ -472,7 +468,7 @@ function CodeWorkspace({
                 onClick={() => setImporting(true)}
               >
                 <Icon name="upload" />
-                导入代码分析
+                导入分析结果
               </button>
               <button ref={historyButton} className="ghost" onClick={() => setChat(true)}>
                 <Icon name="message" />

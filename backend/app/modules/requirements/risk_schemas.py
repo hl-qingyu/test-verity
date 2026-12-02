@@ -1,6 +1,5 @@
 """Requirement-risk contracts and validation of fixed evidence references."""
 
-import re
 from copy import deepcopy
 from typing import Annotated, Literal
 from uuid import UUID
@@ -8,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.errors import AppError
+from app.integrations.prototype_project import PAGE_PATH
 from app.modules.ai.schemas import AISelectionInput
 
 Text = Annotated[str, Field(max_length=10000)]
@@ -247,10 +247,7 @@ class AnalysisSelection(Strict):
     @model_validator(mode="after")
     def link_paths(self):
         if self.version_id is None and (
-            len(self.paths) > 1000
-            or any(
-                not re.fullmatch(r"(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.html", p) for p in self.paths
-            )
+            len(self.paths) > 1000 or any(not PAGE_PATH.fullmatch(p) for p in self.paths)
         ):
             raise ValueError("invalid link path")
         return self

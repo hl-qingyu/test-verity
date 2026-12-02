@@ -163,31 +163,12 @@ test('review prose and design field labels use Chinese without changing raw repo
   assert.equal(api.reviewText(r.report.findings[0].title), '预期结果不明确');
   assert.equal(JSON.stringify(r), raw);
   const file = path.resolve(__dirname, '../src/CaseAnalysis.tsx');
-  const source = fs.readFileSync(file, 'utf8') + '\nexport { ReviewDetail };';
-  const { outputText } = compileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      jsx: ts.JsxEmit.ReactJSX,
+  const { ReviewDetail } = loadModule(file, {
+    './CaseDialog': {
+      CaseDialog: ({ title, footer, sideControls, children }) =>
+        React.createElement('section', null, title, sideControls, children, footer),
     },
   });
-  const exported = {};
-  evaluateModule(
-    outputText,
-    (name) => {
-      if (name.endsWith('.css')) return {};
-      if (name === './CaseDialog') {
-        return {
-          CaseDialog: ({ title, footer, sideControls, children }) =>
-            React.createElement('section', null, title, sideControls, children, footer),
-        };
-      }
-      if (!name.startsWith('.')) return require(name);
-      const base = path.resolve(path.dirname(file), name);
-      return loadModule(base + (fs.existsSync(base + '.ts') ? '.ts' : '.tsx'));
-    },
-    exported,
-  );
   const finding = r.report.findings[0];
   finding.case_ids = [11];
   r.input.cases = [{ id: 11, number: 'C11', version: 1, title: '固定用例' }];
@@ -200,7 +181,7 @@ test('review prose and design field labels use Chinese without changing raw repo
     },
   ];
   const markup = renderToStaticMarkup(
-    React.createElement(exported.ReviewDetail, {
+    React.createElement(ReviewDetail, {
       record: r,
       finding,
       sequence: [finding.key],
@@ -294,6 +275,7 @@ test('new review labels use original selected/latest filenames for requirement a
       './Form': { Form: 'form' },
       './FormSelect': { FormSelect: 'themed-select' },
       './PageJump': { PageJump: 'page-jump' },
+      './AnalysisSteps': { AnalysisSteps: 'steps' },
       './CaseGenerationNew': { GithubMaterial: 'github-material' },
       './PrototypeDirectoryFiles': { PrototypeDirectoryFiles: () => null },
       './PrototypeLinkPages': { PrototypeLinkPages: 'prototype-pages' },
@@ -365,6 +347,11 @@ test('new review labels use original selected/latest filenames for requirement a
   version.props.onChange('81');
   nodes = render();
   assert.deepEqual(labels(nodes), ['旧需求.md', '原型原文件.png', '门店端']);
+  for (let i = 0; i < 2; i++) {
+    nodes.find((n) => n.type === 'form').props.onSubmit({ preventDefault() {} });
+    nodes = render();
+    assert.equal(prepared.length, 0);
+  }
   await nodes.find((n) => n.type === 'form').props.onSubmit({ preventDefault() {} });
   await Promise.resolve();
   assert.equal(prepared[0].materials[0].document_id, 8);

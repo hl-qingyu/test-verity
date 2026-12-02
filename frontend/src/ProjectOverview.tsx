@@ -1,3 +1,4 @@
+import { usePolling } from './usePolling';
 import { EmptyState } from './EmptyState';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
@@ -69,30 +70,30 @@ export function ProjectOverview({
     [choices, setChoices] = useState<AttentionPage | null>(null),
     [choiceLoading, setChoiceLoading] = useState(false),
     [choiceError, setChoiceError] = useState('');
-  const current = useRef(data),
-    recentPanel = useRef<HTMLElement>(null),
+  const recentPanel = useRef<HTMLElement>(null),
     recordList = useRef<HTMLDivElement>(null),
     tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  current.current = data;
-  useEffect(() => {
-    if (!project) {
-      setLoading(false);
-      return;
-    }
-    const c = new AbortController();
-    let fetching = false;
-    async function read() {
-      if (fetching || c.signal.aborted) return;
-      fetching = true;
+  usePolling({
+    enabled: !!project,
+    active: !!(
+      data?.counts.queued ||
+      data?.counts.running ||
+      taskCounts?.queued ||
+      taskCounts?.running
+    ),
+    interval: 10000,
+    refreshKey: `${project?.id}:${filter}:${reload}`,
+    load: async (signal) => {
+      if (!project) return;
       setLoading(true);
       try {
-        const next = await readOverview(project!.id, filter, c.signal);
-        if (!c.signal.aborted) {
+        const next = await readOverview(project.id, filter, signal);
+        if (!signal.aborted) {
           setData(next);
           setError('');
         }
       } catch (e) {
-        if (!c.signal.aborted) {
+        if (!signal.aborted) {
           if (
             e instanceof Error &&
             ['not_authenticated', 'project_not_found'].includes(e.message)
@@ -104,30 +105,10 @@ export function ProjectOverview({
           setError(overviewError(e, onSessionEnd));
         }
       } finally {
-        fetching = false;
-        if (!c.signal.aborted) setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
-    }
-    const visible = () => {
-      if (document.visibilityState === 'visible') void read();
-    };
-    void read();
-    const timer = setInterval(() => {
-      if (
-        document.visibilityState === 'visible' &&
-        (current.current?.counts.queued || 0) + (current.current?.counts.running || 0) > 0
-      )
-        void read();
-    }, 10000);
-    window.addEventListener('focus', visible);
-    document.addEventListener('visibilitychange', visible);
-    return () => {
-      c.abort();
-      clearInterval(timer);
-      window.removeEventListener('focus', visible);
-      document.removeEventListener('visibilitychange', visible);
-    };
-  }, [project, filter, reload, onSessionEnd]);
+    },
+  });
   useEffect(() => {
     if (!project || !selection) return;
     const c = new AbortController();
