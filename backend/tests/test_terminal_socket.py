@@ -1,6 +1,5 @@
 """Native terminal websocket transports raw ANSI and keyboard data, never a shell."""
 
-import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -79,7 +78,6 @@ class TerminalSocketTests(unittest.TestCase):
                 else:
                     self.fail("native turn changes must be sent even while process remains RUNNING")
 
-    @unittest.skipUnless(os.name == "nt", "Windows native CLI")
     def test_close_and_reopen_display_while_same_native_turn_finishes_in_background(self):
         settings = Settings()
         if not settings.ai_cli_executable:

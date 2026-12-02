@@ -1,9 +1,7 @@
-"""Native Codex TUI on ConPTY. ANSI output and keyboard input are transported unchanged."""
+"""Transport native Codex ANSI output and keyboard input over a host pseudo-terminal."""
 
 import base64
 import json
-import os
-import signal
 import time
 import tomllib
 from threading import Event, Lock, Thread
@@ -12,11 +10,19 @@ from uuid import UUID, uuid4
 
 from app.core.config import Settings
 from app.core.errors import AppError
-from app.integrations import cli_conversation, cli_reading, codex_config, codex_exec, input_estimate
+from app.integrations import (
+    cli_conversation,
+    cli_process,
+    cli_pty,
+    cli_reading,
+    codex_config,
+    codex_exec,
+    codex_filesystem,
+    input_estimate,
+)
 from app.integrations.terminal_gateway import TerminalGateway
 from app.integrations.terminal_policy import TerminalPolicy
 from app.integrations.terminal_result import TerminalResult
-from app.integrations.windows_job import WindowsJob
 from app.security.secrets import credential_cipher
 
 
@@ -49,7 +55,9 @@ def directory(identity):
 
 
 def put_command(identity, execution, command):
-    root = directory(identity) / "control" / str(int(execution))
+    session = directory(identity)
+    session.mkdir(mode=0o700, parents=True, exist_ok=True)
+    root = session / "control" / str(int(execution))
     root.mkdir(parents=True, exist_ok=True)
     target = root / f"{time.time_ns():020d}-{uuid4()}.enc"
     token = credential_cipher("ai_key_storage_unavailable").encrypt(
@@ -162,7 +170,8 @@ def prepare(
 ):
     root = directory(identity)
     state, work = root / "state", root / "input"
-    state.mkdir(parents=True, exist_ok=True)
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    state.mkdir(exist_ok=True)
     work.mkdir(exist_ok=True)
     (work / ".verity-cli-root").touch(exist_ok=True)
     # The browser cannot choose these paths, executable, provider flags or tool definitions.
@@ -261,10 +270,6 @@ def run(
     codex_exec.require_available()
     if conversation and capture is None:
         capture = TerminalResult()
-    if os.name != "nt":
-        raise AppError(503, "generation_terminal_windows_required")
-    from winpty import PtyProcess
-
     root, state, work, args = prepare(
         identity,
         base_url,
@@ -289,12 +294,9 @@ def run(
     args[1:1] = image_args
     if initial_prompt:
         args.append(initial_prompt)
+    node = codex_filesystem.node_executable()
     environment = {
-        "SystemRoot": os.environ.get("SystemRoot", "C:\\Windows"),
-        "USERPROFILE": str(state),
-        "CODEX_HOME": str(state),
-        "TEMP": str(state),
-        "TMP": str(state),
+        **cli_process.environment(state, node),
         "TERM": "xterm-256color",
         "COLORTERM": "truecolor",
         "VERITY_CODEX_KEY": key,
@@ -311,9 +313,9 @@ def run(
     failed = Event()
     stats = diagnostics if diagnostics is not None else {}
     started = monotonic()
-    process, job, reader, owned, gateway = None, None, None, False, None
+    process, job, reader, gateway = None, None, None, None
     try:
-        job = WindowsJob()
+        job = cli_process.ProcessJob()
         overrides = {}
         for index, argument in enumerate(args):
             if argument == "-c":
@@ -354,8 +356,7 @@ def run(
         client_home.mkdir(exist_ok=True)
         client_environment = {
             **environment,
-            "CODEX_HOME": str(client_home),
-            "USERPROFILE": str(client_home),
+            **cli_process.environment(client_home, node),
             "VERITY_TERMINAL_AUTH": gateway.token,
         }
         client_environment.pop("VERITY_CODEX_KEY", None)
@@ -390,11 +391,9 @@ def run(
             "VERITY_TERMINAL_AUTH",
             *client_options,
         ]
-        process = PtyProcess.spawn(
-            client_args, cwd=str(work), env=client_environment, dimensions=(rows, cols)
+        process = cli_pty.spawn(
+            job, client_args, cwd=str(work), env=client_environment, dimensions=(rows, cols)
         )
-        job.assign_pid(process.pid)
-        owned = True
 
         def record_size(height, width):
             value = {"cursor": written_frames, "rows": height, "cols": width}
@@ -460,20 +459,10 @@ def run(
     finally:
         if job:
             job.close()
-        if process:
-            if owned:
-                # Closing the job terminates the process tree asynchronously. Wait before
-                # pywinpty.close can attempt Ctrl+C on a process already being terminated.
-                process.wait()
-            elif process.isalive():
-                process.kill(signal.SIGTERM)
-                process.wait()
-            # pywinpty marks closed inside isalive()/wait() before closing its relay sockets.
-            # The child is now confirmed dead; allow close() to release those sockets too.
-            process.closed = False
-            process.close(force=True)
         if reader:
             reader.join()
+        if process:
+            cli_pty.close(process)
         if gateway:
             gateway.close()
 

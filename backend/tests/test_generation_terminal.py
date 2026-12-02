@@ -2,7 +2,6 @@
 
 import base64
 import json
-import os
 import struct
 import tempfile
 import unittest
@@ -97,7 +96,6 @@ def synthetic_png():
     )
 
 
-@unittest.skipUnless(os.name == "nt", "Windows ConPTY integration")
 class RealGenerationTerminalTests(unittest.TestCase):
     def test_resumed_cli_sends_continue_as_a_second_turn_using_the_same_history(self):
         settings = Settings()

@@ -2327,7 +2327,6 @@ class GenerationDatabaseTests(unittest.TestCase):
             self.assertEqual(denied.status_code, 403, denied.text)
             no_start.assert_not_called()
 
-    @unittest.skipUnless(os.name == "nt", "Windows native CLI")
     def test_generation_start_real_cli_returns_candidate_through_original_validation(self):
         from test_codex_probe import FakeProvider
 
@@ -2390,7 +2389,6 @@ class GenerationDatabaseTests(unittest.TestCase):
                     self.client.post(self.cases_api + "/search", json={}).json()["total"], 0
                 )
 
-    @unittest.skipUnless(os.name == "nt", "Windows native CLI")
     def test_cli_result_delivery_resumes_after_database_outage_without_another_call(self):
         from test_codex_probe import FakeProvider
 

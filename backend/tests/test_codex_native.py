@@ -23,8 +23,8 @@ from app.security.secrets import credential_cipher
 class NativeContractTests(unittest.TestCase):
     def test_version_detection_never_blocks_an_installed_cli(self):
         with tempfile.TemporaryDirectory() as directory:
-            executable = Path(directory) / "codex.exe"
-            executable.touch()
+            executable = Path(directory) / ("codex.exe" if os.name == "nt" else "codex")
+            executable.touch(mode=0o700)
             settings = Settings(ai_cli_executable=executable)
             for output, expected in (
                 (b"codex-cli 0.169.1", "0.169.1"),
@@ -85,11 +85,10 @@ class NativeContractTests(unittest.TestCase):
             self.assertEqual(caught.exception.detail, "ai_cli_attachment_unsupported")
 
 
-@unittest.skipUnless(os.name == "nt", "Windows native CLI integration")
 class RealNativeCLITests(unittest.TestCase):
     def setUp(self):
         if not codex_exec.runtime_status()["available"]:
-            self.skipTest("requires installed CLI exe")
+            self.skipTest("requires installed CLI executable")
 
     def call(self, provider, text="合成业务输入", extra=()):
         with (

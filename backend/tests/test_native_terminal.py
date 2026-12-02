@@ -1,7 +1,6 @@
 """Native terminal transport uses only synthetic providers and fake credentials."""
 
 import json
-import os
 import sys
 import tempfile
 import unittest
@@ -123,7 +122,6 @@ class TerminalTransportTests(unittest.TestCase):
                     {"turn_status": "running", "turn_error": ""},
                 )
 
-    @unittest.skipUnless(os.name == "nt", "Windows ConPTY import")
     def test_gateway_failure_never_falls_back_to_an_unfiltered_cli(self):
         with (
             tempfile.TemporaryDirectory() as folder,
@@ -137,12 +135,14 @@ class TerminalTransportTests(unittest.TestCase):
                 ),
             ),
             patch.object(codex_terminal.codex_exec, "require_available"),
+            patch.object(codex_terminal.cli_reading, "build", return_value="reading/index.json"),
+            patch.object(codex_terminal.codex_filesystem, "configuration", return_value={}),
             patch.object(
                 codex_terminal,
                 "TerminalGateway",
                 side_effect=OSError("synthetic gateway unavailable"),
             ),
-            patch("winpty.PtyProcess.spawn") as spawn,
+            patch.object(codex_terminal.cli_pty, "spawn") as spawn,
             patch.object(
                 codex_terminal, "credential_cipher", return_value=Fernet(Fernet.generate_key())
             ),
@@ -248,7 +248,6 @@ class TerminalTransportTests(unittest.TestCase):
             write.assert_not_called()
 
 
-@unittest.skipUnless(os.name == "nt", "Windows native ConPTY")
 class RealNativeTerminalTests(unittest.TestCase):
     def test_real_tui_normal_reply_then_user_shell_is_denied_before_execution(self):
         settings = Settings()

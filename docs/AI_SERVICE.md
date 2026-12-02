@@ -28,4 +28,4 @@ Responses API 完成响应提供用量时，记录输入、缓存命中、输出
 
 AI_ANALYSIS_MAX_OUTPUT_TOKENS 可按 requirement_analysis、code_analysis、change_analysis、case_generation、case_analysis 配置。单项须为 1024–200000 的整数，未配置时为 32000。该配置适用于 Responses API 分析请求。模型能力由配置使用者核对。
 
-调度、Windows ConPTY、私有工作区和故障恢复详见 [API 与 CLI 实施契约](AI_CODEX_CLI_IMPLEMENTATION.md)。以往阶段与验证记录见 [历史记录](archive/AI_SERVICE_HISTORY.md)。
+调度、各系统的原生终端、私有工作区和故障恢复详见 [API 与 CLI 实施契约](AI_CODEX_CLI_IMPLEMENTATION.md)。以往阶段与验证记录见 [历史记录](archive/AI_SERVICE_HISTORY.md)。

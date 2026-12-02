@@ -133,8 +133,11 @@ def _write_manifest(checksum: Path, saved: dict) -> None:
             stream.write(token)
             stream.flush()
             os.fsync(stream.fileno())
-        # Atomic exclusive publication on Windows; no partial or overwritten integrity record.
-        temporary.rename(checksum)
+        # rename() replaces an existing destination on POSIX.
+        if os.name == "nt":
+            temporary.rename(checksum)
+        else:
+            os.link(temporary, checksum)
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)

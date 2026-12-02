@@ -4,14 +4,34 @@ import ctypes
 import json
 import os
 import socket
+import subprocess
+import sys
 from ctypes import wintypes
 from pathlib import Path
 
 
 def _started(pid: int) -> str | None:
+    if sys.platform == "darwin":
+        # macOS has no procfs. ps uses the kernel's start time; freeze its locale
+        # and timezone so API and worker processes produce the same identity.
+        try:
+            os.kill(pid, 0)
+            result = subprocess.run(
+                ["/bin/ps", "-p", str(pid), "-o", "lstart="],
+                capture_output=True,
+                env={"LC_ALL": "C", "TZ": "UTC"},
+                timeout=3,
+            )
+        except ProcessLookupError:
+            return "gone"
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if result.returncode:
+            return None
+        return result.stdout.strip().decode("ascii") or None
     if os.name != "nt":
         try:
-            return Path(f"/proc/{pid}/stat").read_text().split(") ", 1)[1].split()[19]
+            return Path(f"/proc/{pid}/stat").read_bytes().rsplit(b") ", 1)[1].split()[19].decode()
         except FileNotFoundError:
             return "gone"
         except (OSError, IndexError):
@@ -40,9 +60,11 @@ def current_identity() -> str:
 def proven_exited(identity: str) -> bool:
     try:
         host, pid, started = json.loads(identity)
-        if host != socket.gethostname() or type(pid) is not int or not started:
+        if host != socket.gethostname() or type(pid) is not int or pid <= 0 or not started:
             return False
         actual = _started(pid)
+        if started == "gone":  # Legacy macOS records lacked a usable start time.
+            return actual == "gone"
         return actual is not None and actual != started
     except (ValueError, TypeError):
         return False

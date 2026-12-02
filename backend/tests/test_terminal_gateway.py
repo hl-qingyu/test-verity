@@ -1,7 +1,6 @@
 """Private RPC gateway auth and privilege refusal against a synthetic stdio server."""
 
 import json
-import os
 import sys
 import tempfile
 import unittest
@@ -11,12 +10,11 @@ from cryptography.fernet import Fernet
 from websockets.exceptions import InvalidStatus
 from websockets.sync.client import connect
 
+from app.integrations.cli_process import ProcessJob, environment
 from app.integrations.terminal_gateway import TerminalGateway
 from app.integrations.terminal_policy import TerminalPolicy
-from app.integrations.windows_job import WindowsJob
 
 
-@unittest.skipUnless(os.name == "nt", "Windows owned process integration")
 class TerminalGatewayTests(unittest.TestCase):
     def test_auth_and_command_denial_before_stdio_while_text_remains_unchanged(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -42,10 +40,10 @@ for line in sys.stdin:
 """,
                 encoding="utf-8",
             )
-            job = WindowsJob()
+            job = ProcessJob()
             gateway = TerminalGateway(
                 [sys.executable, str(script)],
-                {"SystemRoot": os.environ.get("SystemRoot", "C:\\Windows")},
+                environment(root),
                 str(root),
                 TerminalPolicy(root, {}),
                 job,

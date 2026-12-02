@@ -5,10 +5,10 @@ import binascii
 import copy
 import hashlib
 import json
-import os
 import re
 import shutil
 import subprocess
+import tempfile
 from functools import lru_cache
 from pathlib import Path
 from threading import Event, Thread
@@ -18,6 +18,7 @@ from uuid import uuid4
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.integrations import (
+    cli_process,
     cli_reading,
     codex_config,
     codex_filesystem,
@@ -26,7 +27,6 @@ from app.integrations import (
 )
 from app.integrations.codex_events import EventJournal
 from app.integrations.response_diagnostics import safe_identifier
-from app.integrations.windows_job import WindowsJob
 from app.security.secrets import credential_cipher
 
 STDIN_LIMIT = 900000  # Leave space below the pinned CLI's 1,048,576-character turn boundary.
@@ -119,23 +119,25 @@ class CLIProgress:
 
 
 @lru_cache(maxsize=4)
-def _inspect(executable: Path | None, file_revision=None) -> dict:
+def _inspect(executable: Path | None, file_revision=None, node: Path | None = None) -> dict:
     result = {"status": "not_installed", "version": None, "available": False}
-    if executable is None or not executable.is_absolute() or executable.suffix.lower() != ".exe":
-        return result
-    if not executable.is_file():
+    if not cli_process.executable_available(executable):
         return result
     result.update(status="available", available=True)
     try:
-        process = subprocess.run(
-            [str(executable), "--version"],
-            capture_output=True,
-            timeout=5,
-            shell=False,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            env={"SystemRoot": "C:\\Windows"},
-        )
-    except (OSError, subprocess.TimeoutExpired):
+        with tempfile.TemporaryDirectory() as folder:
+            process = subprocess.run(
+                [str(executable), "--version"],
+                capture_output=True,
+                timeout=5,
+                shell=False,
+                cwd=folder,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                env=cli_process.environment(Path(folder), node),
+            )
+    except OSError:
+        return {"status": "not_installed", "version": None, "available": False}
+    except subprocess.TimeoutExpired:
         return result
     match = re.fullmatch(rb"codex-cli ([0-9][0-9A-Za-z.+-]{0,63})", process.stdout.strip())
     if process.returncode == 0 and match:
@@ -144,13 +146,16 @@ def _inspect(executable: Path | None, file_revision=None) -> dict:
 
 
 def runtime_status() -> dict:
-    executable = Settings().ai_cli_executable
+    settings = Settings()
+    executable = settings.ai_cli_executable
     try:
         info = executable.stat() if executable else None
-        revision = (info.st_mtime_ns, info.st_size) if info else None
+        revision = (
+            (info.st_mtime_ns, info.st_size, info.st_mode, info.st_ctime_ns) if info else None
+        )
     except OSError:
         revision = None
-    inspected = _inspect(executable, revision)
+    inspected = _inspect(executable, revision, settings.ai_cli_node_executable)
     enabled = inspected["available"]
     return {
         **inspected,
@@ -284,11 +289,12 @@ def _execute(
     reading_guidance="",
 ):
     """Internal fixed runner; public entry points must pass runtime acceptance first."""
-    executable = Settings().ai_cli_executable
-    if executable is None or executable.suffix.lower() != ".exe" or not executable.is_absolute():
+    settings = Settings()
+    executable = settings.ai_cli_executable
+    if not cli_process.executable_available(executable):
         raise AppError(503, "ai_cli_not_installed")
     attempt = Settings().ai_cli_work_path.resolve() / str(uuid4())
-    attempt.mkdir(parents=True, exist_ok=False)
+    attempt.mkdir(mode=0o700, parents=True, exist_ok=False)
     state, work = attempt / "state", attempt / "input"
     state.mkdir()
     work.mkdir()
@@ -363,11 +369,7 @@ def _execute(
         args[2:2] = image_arguments
         args.append("-")
         env = {
-            "SystemRoot": os.environ.get("SystemRoot", "C:\\Windows"),
-            "USERPROFILE": str(state),
-            "CODEX_HOME": str(state),
-            "TEMP": str(state),
-            "TMP": str(state),
+            **cli_process.environment(state, settings.ai_cli_node_executable),
             "VERITY_CODEX_KEY": key,
         }
     except (OSError, ValueError, UnicodeError):
@@ -413,8 +415,8 @@ def _execute(
     process = job = None
     threads = []
     try:
-        job = WindowsJob()
-        process = subprocess.Popen(
+        job = cli_process.ProcessJob()
+        process = job.spawn(
             args,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
@@ -422,9 +424,7 @@ def _execute(
             cwd=work,
             env=env,
             shell=False,
-            creationflags=0x00000004 | getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
-        job.assign_and_resume(process)
         for index, (pipe, target) in enumerate(
             zip((process.stdout, process.stderr), chunks, strict=True)
         ):

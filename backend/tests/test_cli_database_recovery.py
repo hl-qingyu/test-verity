@@ -1,7 +1,6 @@
 """Database recovery keeps CLI execution alive and delivers one durable outcome."""
 
 import logging
-import os
 import tempfile
 import unittest
 from contextlib import contextmanager
@@ -167,7 +166,6 @@ class CLIRecoveryTests(unittest.TestCase):
             with self.assertRaises(OperationalError):
                 CallControl(callback).check()
 
-    @unittest.skipUnless(os.name == "nt", "Windows native CLI")
     def test_real_cli_finishes_while_database_is_down_and_same_outcome_is_delivered_after_recovery(
         self,
     ):

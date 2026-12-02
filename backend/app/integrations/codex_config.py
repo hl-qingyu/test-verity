@@ -1,6 +1,7 @@
 """Shared fixed configuration for the three supported Codex launch profiles."""
 
 import json
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -58,9 +59,13 @@ def build(
             }
         )
     if profile == "terminal":
-        spellings = dict.fromkeys(
-            (str(work), str(work).lower(), work.as_posix(), work.as_posix().lower())
-        )
+        spellings = [str(work)]
+        if os.name == "nt":
+            spellings = list(
+                dict.fromkeys(
+                    (str(work), str(work).lower(), work.as_posix(), work.as_posix().lower())
+                )
+            )
         overrides["project_root_markers"] = '[".verity-cli-root"]'
         overrides["projects"] = (
             "{"

@@ -49,17 +49,15 @@ class TerminalGateway:
         )
         self.conversation_thread = policy.thread_id
         self.stream_filter = stream_filter
-        self.process = subprocess.Popen(
+        self.process = job.spawn(
             args,
             cwd=work,
             env=environment,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            creationflags=0x00000004 | subprocess.CREATE_NO_WINDOW,
         )
         try:
-            job.assign_and_resume(self.process)
             self.cipher, self.diagnostics, self.redact = cipher, diagnostics, redact
             self.server = serve(
                 self.handle,
@@ -79,7 +77,7 @@ class TerminalGateway:
             self.thread.start()
             self.stderr_thread.start()
         except BaseException:
-            self.process.kill()
+            job.close()
             self.process.wait()
             for stream in (self.process.stdin, self.process.stdout, self.process.stderr):
                 stream.close()

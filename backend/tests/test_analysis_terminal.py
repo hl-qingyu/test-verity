@@ -33,8 +33,8 @@ def sample(path):
 
 
 @unittest.skipUnless(
-    os.name == "nt" and os.environ.get("RUN_AUTH_DB_TESTS") == "1",
-    "requires Windows and PostgreSQL",
+    os.environ.get("RUN_AUTH_DB_TESTS") == "1",
+    "requires PostgreSQL",
 )
 class AnalysisTerminalTests(unittest.TestCase):
     setUpClass = classmethod(test_case_generation.GenerationDatabaseTests.setUpClass.__func__)

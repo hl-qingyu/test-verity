@@ -4,7 +4,9 @@
 
 五类分析通过统一 AI 客户端选择 Responses API 或 Codex CLI，使用固定输入、Skill 快照和调用方式。分析结果经各模块结构、权限、来源及引用检查。收费调用由业务入口触发，平台恢复只交付已保存的结果。原生 CLI 可在一次任务会话内多轮读取资料。
 
-CLI 在后端 Windows 上运行，使用已配置的 Codex 可执行文件，版本用于显示和诊断。新分析和网页追问直接通过受限的 Codex app-server 运行。只读文件服务需 Node.js 24 及以上版本，旧终端兼容路径使用 ConPTY。连接测试启用固定文字和一次转发限制。
+CLI 在后端 Windows、macOS 或 Linux 上运行，使用已配置的 Codex 可执行文件，版本用于显示和诊断。新分析和网页追问直接通过受限的 Codex app-server 运行。只读文件服务需 Node.js 24 及以上版本，旧交互终端在 Windows 上使用 ConPTY，在 macOS 和 Linux 上使用系统 PTY。连接测试启用固定文字和一次转发限制。
+
+Windows 通过 Job Object 管理本次进程。macOS 和 Linux 为每个 CLI 启动独立进程组，后台退出或取消时由持有管道的监护进程清理该组。CLI 使用任务专属的主目录和临时目录。续聊复用原线程及固定资料。部署步骤见 [README](../README.md#macos-和-linux-后端)。
 
 ## 只读工作区
 

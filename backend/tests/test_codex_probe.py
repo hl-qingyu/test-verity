@@ -1,7 +1,6 @@
 """Real pinned CLI against a loopback fake provider; no paid requests or real user keys."""
 
 import json
-import os
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Event, Thread
@@ -149,12 +148,11 @@ class FakeProvider:
         self.thread.join()
 
 
-@unittest.skipUnless(os.name == "nt", "Windows CLI probe integration")
 class RealCLIProbeTests(unittest.TestCase):
     def setUp(self):
         runtime = codex_exec.runtime_status()
         if not runtime["probe_available"]:
-            self.skipTest("requires installed CLI exe")
+            self.skipTest("requires installed CLI executable")
 
     def run_probe(self, mode):
         with (

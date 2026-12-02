@@ -3,7 +3,6 @@
 import hashlib
 import os
 import socket
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -114,34 +113,35 @@ class CLIProtocolTests(unittest.TestCase):
             remote.close()
 
 
-@unittest.skipUnless(os.name == "nt", "Windows Job Object integration")
 class CLIProcessTests(unittest.TestCase):
     def run_fake(self, script, payload=b"fixed input", cancel=None, diagnostics=None):
         root = Path(__file__).resolve().parents[1] / "outputs"
         root.mkdir(exist_ok=True)
-        original = subprocess.Popen
+        original = codex_exec.cli_process.ProcessJob.spawn
         with tempfile.TemporaryDirectory(dir=root, prefix="cli-process-") as temp:
             folder = Path(temp)
             fake = folder / "fake.py"
             fake.write_text(script, encoding="utf-8")
             settings = SimpleNamespace(
-                ai_cli_executable=Path(sys.executable), ai_cli_work_path=folder / "attempts"
+                ai_cli_executable=Path(sys.executable),
+                ai_cli_node_executable=None,
+                ai_cli_work_path=folder / "attempts",
             )
             cipher = Fernet(Fernet.generate_key())
             seen = []
 
-            def spawn(args, **kwargs):
+            def spawn(job, args, **kwargs):
                 self.assertNotIn("fake-only-key", " ".join(args))
                 self.assertEqual(kwargs["env"]["VERITY_CODEX_KEY"], "fake-only-key")
                 self.assertNotIn("DATABASE_URL", kwargs["env"])
                 self.assertFalse(kwargs["shell"])
                 seen.append(args)
-                return original([sys.executable, str(fake)], **kwargs)
+                return original(job, [sys.executable, str(fake)], **kwargs)
 
             with (
                 patch.object(codex_exec, "Settings", return_value=settings),
                 patch.object(codex_exec, "runtime_status", return_value={"version": "0.169.1"}),
-                patch.object(codex_exec.subprocess, "Popen", side_effect=spawn),
+                patch.object(codex_exec.cli_process.ProcessJob, "spawn", new=spawn),
                 patch.object(codex_exec, "credential_cipher", return_value=cipher),
             ):
                 result = codex_exec._execute(

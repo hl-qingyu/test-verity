@@ -21,8 +21,13 @@ READ_ONLY_TOOLS = (
 )
 
 
-def configuration(work: Path) -> dict:
+def node_executable() -> Path | None:
     node = Settings().ai_cli_node_executable or shutil.which("node")
+    return Path(node) if node else None
+
+
+def configuration(work: Path) -> dict:
+    node = node_executable()
     server = (
         Path(__file__).resolve().parents[2]
         / "mcp"

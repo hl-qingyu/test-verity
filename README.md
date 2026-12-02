@@ -61,7 +61,7 @@ AI和GitHub配置归个人所有，分析和对话使用操作者本人配置。
 | Node.js | 前端建议22或24；CLI标准文件服务需要24以上，按各package-lock.json安装依赖 |
 | PostgreSQL | 推荐17，根目录提供可选数据库容器配置 |
 | 浏览器 | 支持Web Crypto；本地目录功能还需支持目录选择并授予只读权限 |
-| Codex命令行 | 可选，在后端Windows环境运行，使用所配置的 CLI |
+| Codex命令行 | 可选，在 Windows、macOS 或 Linux 后端运行，使用所配置的 CLI |
 
 启动脚本面向Windows。当前使用一个API进程和一个后台调度进程；调度进程内按配置并发执行任务。不要通过增加API或后台进程数扩容。
 
@@ -135,7 +135,7 @@ if (-not (Test-Path backend/.env)) {
 | `AI_MAX_CONCURRENT` | AI调用并发总数，默认2 |
 | `AI_MAX_PER_USER` | 每用户同时调用数，默认1 |
 | `AI_MAX_PER_CREDENTIAL` | 同一服务密钥同时调用数，默认1，与连接测试共享预算 |
-| `AI_CLI_EXECUTABLE` | 可选，Codex CLI 程序的绝对路径，须为Windows可执行文件 |
+| `AI_CLI_EXECUTABLE` | 可选，后端 Codex CLI 的绝对路径。Windows 使用 .exe，macOS 和 Linux 使用有执行权限的 codex 文件 |
 | `AI_CLI_WORK_PATH` | 可选，Codex任务私有工作目录 |
 | `AI_CLI_NODE_EXECUTABLE` | 可选，后端Node.js 24以上可执行文件路径；默认从PATH查找node |
 
@@ -169,6 +169,34 @@ Set-Location ..
 
 初始化命令在交互终端隐藏输入密码，创建登录名为 `admin` 的首个管理员。已有管理员时拒绝重建，不会重置密码。完成后可使用启动脚本。
 
+### macOS 和 Linux 后端
+
+在运行 API 和 Worker 的机器上安装适配本机架构的 Codex CLI 和 Node.js 24 或以上版本。在项目根目录执行以下命令，Python 使用上表支持的版本。
+
+```sh
+python3 -m venv backend/.venv
+backend/.venv/bin/python -m pip install -e "./backend[dev]"
+npm ci --prefix backend/mcp --ignore-scripts
+npm ci --prefix frontend
+command -v codex
+command -v node
+```
+
+在 `backend/.env` 中将最后两条命令显示的绝对路径分别填入 `AI_CLI_EXECUTABLE` 和 `AI_CLI_NODE_EXECUTABLE`。新环境可用 `cp -n backend/.env.example backend/.env` 创建配置，再按上文填写数据库及加密密钥。API 和 Worker 使用同一服务账号、配置和私有工作目录。
+
+进入 `backend/` 后，上文迁移与初始账号步骤中的 Python 命令使用 `.venv/bin/python`。完成数据库准备后，在两个终端中从 `backend/` 分别运行以下命令。
+
+```sh
+.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers
+.venv/bin/python -m app.chat_worker
+```
+
+前端从 `frontend/` 运行 `npm run dev`。可在 `backend/` 运行以下本机检查，验证终端输入、缩放、进程退出和异常清理。检查使用本地测试进程，无需模型密钥。
+
+```sh
+.venv/bin/python -m unittest discover -s tests -p test_posix_cli.py
+```
+
 ### 前台调试
 
 在三个终端分别启动。前两个终端在 `backend/` 中运行：
@@ -194,7 +222,7 @@ npm run dev
 | 方式 | 当前支持 |
 | --- | --- |
 | API | Responses协议，接收完整结果；支持文字及相应模块提供的图片、PDF输入 |
-| Codex命令行 | 后端Windows机器运行已配置的 CLI，使用个人独立配置；支持文字、图片及大输入文件读取，PDF需用API |
+| Codex命令行 | 后端运行适用于本机系统的 CLI，使用个人独立配置；支持文字、图片及大输入文件读取，PDF需用API |
 
 两套配置独立保存。保存不调用模型；连接测试可能计费，但不保存或启用配置。CLI程序未配置或版本不符时，可保存配置，不能启用运行任务。
 
@@ -249,7 +277,7 @@ $env:RUN_AUTH_DB_TESTS = '1'
 Remove-Item Env:RUN_AUTH_DB_TESTS
 ```
 
-数据库测试通常通过事务回滚隔离；外部AI和GitHub使用模拟响应，测试通过不代表真实服务已验证。部分CLI进程测试仅在Windows运行。
+数据库测试通常通过事务回滚隔离；外部AI和GitHub使用模拟响应，测试通过不代表真实服务已验证。原生 CLI 集成测试需要已配置的本机 CLI，POSIX 进程和终端专项测试在 macOS 或 Linux 上运行。
 
 后端模块改动需运行 `tests/test_architecture.py`。数据库结构改动还需检查 `tests/test_database_comments.py`，核对真实库中文注释及迁移：
 
