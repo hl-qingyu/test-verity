@@ -660,7 +660,6 @@ def prototype_git(project_id, pair, side, ref, actor, db, *, shared_snapshot=Fal
                 )
             )
             continue
-        contract.require(entry["size"] <= 2_000_000, "code_file_unavailable")
         text, _ = github_text(project_id, gid, token, scope["full_name"], entry)
         segs = [{**s, "start_line": None} for s in analysis_materials.text_segments(text, path)]
         units.append(

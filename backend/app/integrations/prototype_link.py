@@ -15,8 +15,6 @@ from app.core.errors import AppError
 from app.integrations.prototype_data import read_registry
 from app.integrations.prototype_project import PAGE_PATH, annotation_blocks, manifest, tree_pages
 
-MAX_FILE = 2_000_000
-MAX_INPUT = 16 * 1024 * 1024
 PAGE_FILE = re.compile(r"[A-Za-z0-9_-]+\.html\Z")
 ROOT_PATH = re.compile(r"/p/[A-Za-z0-9]+/\Z")
 
@@ -79,10 +77,7 @@ def fetch(url: str) -> bytes:
             url, headers={"Accept": "text/html, application/javascript, text/markdown, text/plain"}
         )
         with _opener.open(request, timeout=12) as response:
-            content = response.read(MAX_FILE + 1)
-            if len(content) > MAX_FILE:
-                raise AppError(413, "prototype_link_too_large")
-            return content
+            return response.read()
     except (HTTPError, URLError, TimeoutError, OSError):
         raise AppError(422, "prototype_link_unavailable") from None
 
@@ -157,12 +152,8 @@ def catalog(url: str) -> dict:
     apps = manifest(html)
     if apps is not None:
         pages, hashes = [], [hashlib.sha256(html.encode()).hexdigest()]
-        total = len(html.encode())
         for app in apps:
             raw = fetch(url + app["tree"])
-            total += len(raw)
-            if total > MAX_INPUT:
-                raise AppError(413, "prototype_link_too_large")
             hashes.append(hashlib.sha256(raw).hexdigest())
             pages.extend(tree_pages(decode(raw), app, url))
         if not pages or len(pages) > 5000 or len({p["file"] for p in pages}) != len(pages):
@@ -300,7 +291,7 @@ def read_pages(url: str, selected: list[str], snapshot: str) -> dict:
         or any(file not in allowed for file in selected)
     ):
         raise AppError(409, "prototype_link_changed")
-    segments, hashes, total = [], [], 0
+    segments, hashes = [], []
     pending, seen = [], set()
 
     def references(text: str, base: str):
@@ -320,16 +311,12 @@ def read_pages(url: str, selected: list[str], snapshot: str) -> dict:
             )
             segments.append({"location": allowed[file]["path"] + " · 路由", "text": route_text})
             hashes.append(hashlib.sha256(file.encode()).hexdigest())
-            total += len(route_text.encode())
             if page_url in route_entries:
-                if total > MAX_INPUT:
-                    raise AppError(413, "prototype_link_too_large")
                 continue
             route_entries.add(page_url)
         raw = fetch(page_url)
         hashes.append(hashlib.sha256(raw).hexdigest())
         text = decode(raw)
-        total += len(raw)
         segments.append(
             {
                 "location": (
@@ -345,7 +332,6 @@ def read_pages(url: str, selected: list[str], snapshot: str) -> dict:
             annotation_url = allowed[file]["url"].removesuffix(".html") + ".annotations.js"
             raw_notes = fetch(annotation_url)
             hashes.append(hashlib.sha256(annotation_url.encode() + raw_notes).hexdigest())
-            total += len(raw_notes)
             blocks = annotation_blocks(decode(raw_notes), file)
         for notes in (index["notes"].get("*", {}), index["notes"].get(file, {})):
             for title, items in notes.items():
@@ -355,7 +341,6 @@ def read_pages(url: str, selected: list[str], snapshot: str) -> dict:
                 continue
             note = "\n".join(items)
             hashes.append(hashlib.sha256((file + "\n" + title + "\n" + note).encode()).hexdigest())
-            total += len(note.encode())
             segments.append(
                 {
                     "location": allowed[file]["path"] + " · 批注：" + title,
@@ -363,8 +348,6 @@ def read_pages(url: str, selected: list[str], snapshot: str) -> dict:
                 }
             )
             references(note, allowed[file]["url"] if index.get("page_annotations") else url)
-        if total > MAX_INPUT:
-            raise AppError(413, "prototype_link_too_large")
     for target in pending:
         try:
             raw = fetch(target)
@@ -379,9 +362,6 @@ def read_pages(url: str, selected: list[str], snapshot: str) -> dict:
             if error.detail == "prototype_link_too_large":
                 raise
             raise AppError(422, "prototype_link_markdown_unavailable") from None
-        total += len(raw)
-        if total > MAX_INPUT:
-            raise AppError(413, "prototype_link_too_large")
         hashes.append(hashlib.sha256(target.encode() + b"\n" + raw).hexdigest())
         segments.append({"location": "批注引用 Markdown · " + unquote(target), "text": text})
         references(text, target)

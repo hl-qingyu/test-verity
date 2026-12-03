@@ -13,7 +13,7 @@ class Request(BaseModel):
 
 class SelectedFile(Request):
     path: str = Field(min_length=1, max_length=512)
-    content: str | None = Field(default=None, max_length=2_000_000)
+    content: str | None = None
     sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
     @field_validator("path")

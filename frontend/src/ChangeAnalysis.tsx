@@ -1,7 +1,7 @@
+import { updateRecordRow } from './updateRecordRow';
 import { taskCountsChanged } from './taskCountsChanged';
 import { EmptyState } from './EmptyState';
 import { usePolling } from './usePolling';
-import { AnalysisCandidateReview } from './AnalysisCandidateReview';
 import { useCachedView } from './pageViewCache';
 import type { PageViewCache } from './pageViewCache';
 import { AnalysisRecordDelete } from './AnalysisRecordDelete';
@@ -255,7 +255,6 @@ function ChangeWorkspace({
       record.batches ||
       record.can_cancel ||
       record.can_retry ||
-      record.candidate_available ||
       record.can_revalidate)
   );
   const base = `/api/projects/${project?.id || 0}/change-analysis`;
@@ -269,7 +268,7 @@ function ChangeWorkspace({
       signal: c.signal,
     })
       .then((value) => {
-        if (!c.signal.aborted) setRows((old) => [value, ...old.filter((r) => r.id !== value.id)]);
+        if (!c.signal.aborted) setRows((old) => updateRecordRow(old, value));
       })
       .catch((e) => {
         if (c.signal.aborted) return;
@@ -388,7 +387,7 @@ function ChangeWorkspace({
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
       if (generation.current.signal.aborted) return;
-      setRows((old) => [next, ...old.filter((r) => r.id !== next.id)]);
+      setRows((old) => updateRecordRow(old, next));
       setSelected(next.id);
       setDetail(null);
       if (action === 'retry' || action === 'cancel') taskCountsChanged(project.id);
@@ -409,20 +408,19 @@ function ChangeWorkspace({
       if (!generation.current.signal.aborted) setActionBusy(false);
     }
   }
-  async function exportRecord(format: string) {
+  async function exportRecord(format: 'markdown' | 'input' | 'report') {
     if (!record || !project) return;
     try {
-      const body = await apiDownload(
-        `${base}/${record.id}/${format === 'candidate' ? 'candidate' : `export?format=${format}`}`,
-        { signal: generation.current.signal },
-      );
+      const body = await apiDownload(`${base}/${record.id}/export?format=${format}`, {
+        signal: generation.current.signal,
+      });
       if (!generation.current.signal.aborted)
         downloadChange(
           format === 'input'
             ? 'input.json'
             : format === 'report'
               ? 'report.json'
-              : `${record.title}.${format === 'candidate' ? 'txt' : 'md'}`,
+              : `${record.title}.md`,
           await body.text(),
           format === 'input' || format === 'report',
         );
@@ -515,6 +513,7 @@ function ChangeWorkspace({
         .map((x) => (
           <div className="analysis-record-row" key={x.id}>
             <button
+              data-select-analysis-record
               className={`code-record ${record?.id === x.id ? 'active' : ''}`}
               aria-current={record?.id === x.id ? 'true' : undefined}
               onClick={() => choose(x.id)}
@@ -864,17 +863,6 @@ function ChangeWorkspace({
                             : '重试'}
                         </button>
                       )}
-                      {record.candidate_available && !record.batches && (
-                        <AnalysisCandidateReview
-                          endpoint={`${base}/${record.id}/candidate-review`}
-                          onSessionEnd={onSessionEnd}
-                        />
-                      )}
-                      {record.candidate_available && (
-                        <button className="small" onClick={() => void exportRecord('candidate')}>
-                          下载AI原始候选
-                        </button>
-                      )}
                       {record.can_revalidate && (
                         <button
                           className="small"
@@ -897,7 +885,7 @@ function ChangeWorkspace({
                     )}
                   </div>
                 )}
-                <div className="tabs change-result-tabs" role="tablist" aria-label="变更结果">
+                <div className="tabs change-result-tabs analysis-result-tabs" role="tablist" aria-label="变更结果">
                   {(Object.entries(changeTabs) as [ChangeTab, string][]).map(
                     ([key, name], i, entries) => (
                       <button

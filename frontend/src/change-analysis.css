@@ -199,8 +199,10 @@
   min-width: 0;
 }
 .git-version-list {
-  max-height: 230px;
+  max-height: min(230px, 40svh);
   overflow: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
   margin-top: 12px;
   border: 1px solid var(--line);
   border-radius: 7px;

@@ -290,14 +290,13 @@ class PrototypeValidationTests(unittest.TestCase):
                 error.exception.detail,
                 detail if detail.endswith("too_large") else "prototype_link_markdown_unavailable",
             )
+        large = b"x" * (17 * 1024 * 1024)
         with (
             patch.object(prototype_link, "catalog", return_value=catalog),
-            patch.object(prototype_link, "fetch", side_effect=[b"HTML", b"x" * 31]),
-            patch.object(prototype_link, "MAX_INPUT", 30),
-            self.assertRaises(AppError) as error,
+            patch.object(prototype_link, "fetch", side_effect=[b"HTML", large]),
         ):
-            prototype_link.read_pages(root, ["order.html"], "a" * 64)
-        self.assertEqual(error.exception.detail, "prototype_link_too_large")
+            result = prototype_link.read_pages(root, ["order.html"], "a" * 64)
+        self.assertEqual(result["segments"][-1]["text"].encode(), large)
 
     def test_appended_annotations_constants_and_fixed_loops_preserve_page_pairing(self):
         url = "https://prototype.geekuat.com/p/Test123/"

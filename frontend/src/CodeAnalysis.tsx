@@ -1,3 +1,4 @@
+import { updateRecordRow } from './updateRecordRow';
 import { downloadBlob } from './downloadBlob';
 import { taskCountsChanged } from './taskCountsChanged';
 import { EmptyState } from './EmptyState';
@@ -244,9 +245,7 @@ function CodeWorkspace({
         });
         if (!signal.aborted) {
           setRecord(value);
-          setRows((old) =>
-            [value, ...old.filter((row) => row.id !== value.id)].sort((a, b) => b.id - a.id),
-          );
+          setRows((old) => updateRecordRow(old, value));
         }
       } catch (reason) {
         if (
@@ -274,9 +273,7 @@ function CodeWorkspace({
   }
   function applied(value: CodeDetail) {
     if (project && ['QUEUED', 'RUNNING'].includes(value.status)) taskCountsChanged(project.id);
-    setRows((old) =>
-      [value, ...old.filter((row) => row.id !== value.id)].sort((a, b) => b.id - a.id),
-    );
+    setRows((old) => updateRecordRow(old, value));
     setSelected(value.id);
     setRecord(value);
     setPage(1);
@@ -341,24 +338,6 @@ function CodeWorkspace({
       if (!controller.current.signal.aborted) setBusy(false);
     }
   }
-  async function download(format: 'markdown' | 'input' | 'report') {
-    if (!record || busy) return;
-    setBusy(true);
-    try {
-      const blob = await apiDownload(`${base}/${record.id}/export?format=${format}`, {
-        signal: controller.current.signal,
-      });
-      if (controller.current.signal.aborted) return;
-      downloadBlob(
-        format === 'markdown' ? `code-analysis-${record.id}.md` : `${format}.json`,
-        blob,
-      );
-    } catch (reason) {
-      if (!controller.current.signal.aborted) setError(codeError(reason, onSessionEnd));
-    } finally {
-      if (!controller.current.signal.aborted) setBusy(false);
-    }
-  }
   async function downloadCandidate() {
     if (!record || busy || !record.candidate_available) return;
     setBusy(true);
@@ -401,6 +380,7 @@ function CodeWorkspace({
       {rows.map((row) => (
         <div className="analysis-record-row" key={row.id}>
           <button
+            data-select-analysis-record
             className={`code-record ${row.id === selected ? 'active' : ''}`}
             onClick={() => choose(row.id)}
           >
@@ -633,46 +613,6 @@ function CodeWorkspace({
                     {record ? codeStates[record.status] : '未选择记录'} · 来源和版本见「本记录范围」
                   </p>
                 </div>
-                {record?.report && (
-                  <div className="row code-export-actions">
-                    {record.candidate_available && (
-                      <AnalysisCandidateReview
-                        endpoint={`/api/projects/${project?.id}/code-analysis/${record.id}/candidate-review`}
-                        onSessionEnd={onSessionEnd}
-                      />
-                    )}
-                    {record.candidate_available && (
-                      <button
-                        className="ghost small"
-                        disabled={busy}
-                        onClick={() => void downloadCandidate()}
-                      >
-                        AI候选原文
-                      </button>
-                    )}
-                    <button
-                      className="ghost small"
-                      disabled={busy}
-                      onClick={() => void download('markdown')}
-                    >
-                      导出发现
-                    </button>
-                    <button
-                      className="ghost small"
-                      disabled={busy}
-                      onClick={() => void download('input')}
-                    >
-                      输入JSON
-                    </button>
-                    <button
-                      className="ghost small"
-                      disabled={busy}
-                      onClick={() => void download('report')}
-                    >
-                      结果JSON
-                    </button>
-                  </div>
-                )}
               </div>
               {detailLoading && (
                 <p role="status" className="panel-pad">
@@ -735,10 +675,10 @@ function CodeWorkspace({
               {record && record.evidence_corrections.length > 0 && (
                 <p className="hint panel-pad">
                   {record.evidence_corrections.length}
-                  条证据的行号或末尾换行已按固定原文校正；原始AI候选可下载核对。
+                  条证据的行号或末尾换行已按固定原文校正。
                 </p>
               )}
-              <div className="code-filters">
+              <div className="code-filters analysis-result-tabs">
                 {(['ALL', ...(record?.targets || [])] as const).map((value) => (
                   <button
                     className="small"

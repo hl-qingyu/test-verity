@@ -224,6 +224,7 @@ export async function reviewRequest<T>(
   const value = await apiRequest<unknown>(reviewBase(project) + path, {
     method: body === undefined ? 'GET' : 'POST',
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    ...(path === '/prepare' ? { timeoutMs: 300000 } : {}),
     signal,
   });
   const parsed = parse(value);
@@ -247,6 +248,11 @@ export const allReviewFindings = (r: ReviewRecord) => [
 export const reviewErrors: Record<string, string> = {
   ...deletionErrors,
   ...codeErrors,
+  generation_contract_invalid:
+    '资料或版本校验失败。请返回「资料与用例范围」，核对所选资料、固定版本及文件范围。',
+  generation_version_required: '请选择资料的固定版本，再准备分析。',
+  generation_source_changed: '资料来源或版本已变化，请重新读取并核对。',
+  generation_material_unreadable: '所选资料无法读取，请核对文件范围。',
   case_analysis_cases_required: '请选至少一条用例；对照需求的0条范围需明确确认。',
   case_analysis_materials_required: '对照需求至少选择一份实际资料。',
   case_analysis_target_changed: '用例范围或设计版本已变化，请重新读取并核对。',

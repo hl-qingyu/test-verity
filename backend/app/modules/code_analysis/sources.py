@@ -248,7 +248,7 @@ def prepare(
             entries = {f["path"]: f for f in scope["files"]}
             for file in selection["files"]:
                 entry = entries.get(file["path"])
-                if entry is None or entry["size"] > 2_000_000:
+                if entry is None:
                     raise AppError(422, "code_file_unavailable")
                 raw = github.prototype_content(token, scope["full_name"], entry["sha"])
                 try:

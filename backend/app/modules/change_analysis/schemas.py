@@ -14,7 +14,7 @@ class Request(BaseModel):
 
 class LocalFile(Request):
     path: str = Field(min_length=1, max_length=512)
-    content: str = Field(max_length=2_000_000)
+    content: str
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 

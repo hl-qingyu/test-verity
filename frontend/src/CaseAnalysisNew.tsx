@@ -62,8 +62,18 @@ export function CaseAnalysisNew({
   function pick(v: GenerationMaterial) {
     setMaterials((rows) => rows.map((m) => (m.documentId === v.documentId ? v : m)));
   }
+  const incompleteGithub =
+    mode === 'COMPARE' &&
+    materials.find(
+      (m) =>
+        m.kind === 'GITHUB' &&
+        (!m.connectionId || !m.paths.length || !/^[a-f0-9]{40}$/.test(m.version)),
+    );
+  const materialProblem = incompleteGithub
+    ? `「${incompleteGithub.name}」请选择本人 GitHub 连接和版本，读取文件清单并勾选至少一个文件。`
+    : '';
   async function submit() {
-    if (lock.current || busy) return;
+    if (lock.current || busy || (step > 0 && materialProblem)) return;
     if (step < 2) {
       setStep(step + 1);
       return;
@@ -118,8 +128,12 @@ export function CaseAnalysisNew({
               上一步
             </button>
           )}
-          <button className="primary" disabled={busy} form="caseReviewNew">
-            {busy ? '正在读取并固定输入…' : step < 2 ? '下一步' : '读取资料并准备分析'}
+          <button
+            className="primary"
+            disabled={busy || (step > 0 && !!materialProblem)}
+            form="caseReviewNew"
+          >
+            {busy ? '正在准备并启动…' : step < 2 ? '下一步' : '开始用例分析'}
           </button>
         </footer>
       }
@@ -311,7 +325,7 @@ export function CaseAnalysisNew({
                 />
               </label>
             </div>
-            <p className="hint">已选{selected.length}条（含其他分页）；准备不调用AI。</p>
+            <p className="hint">已选{selected.length}条（含其他分页）。</p>
             {scope === 'selected' && (
               <>
                 <div className="row">
@@ -376,6 +390,10 @@ export function CaseAnalysisNew({
             <p className="evidence">
               <strong>{title}</strong> · 已选{selected.length}条用例
             </p>
+            <p className="hint">
+              开始后使用本人 AI 配置{options.ai?.model ? `（${options.ai.model}）` : ''}
+              执行，可能产生费用。
+            </p>
             <label className="field-label">
               关注点
               <textarea
@@ -390,9 +408,9 @@ export function CaseAnalysisNew({
             </label>
           </fieldset>
         </fieldset>
-        {error && (
-          <p className="inline-error" role="alert">
-            {error}
+        {(error || (step > 0 && materialProblem)) && (
+          <p className="dialog-submit-alert" role="alert">
+            {(step > 0 && materialProblem) || error}
           </p>
         )}
       </Form>

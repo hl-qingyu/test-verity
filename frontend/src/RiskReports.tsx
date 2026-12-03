@@ -763,6 +763,7 @@ function RiskWorkspace({
                           <div className="ra-record-actions">
                             {record.kind === 'report' && (
                               <button
+                                data-select-analysis-record
                                 className="small"
                                 onClick={() => {
                                   setCatalogSource(String(record.id));
@@ -1151,7 +1152,7 @@ function RiskWorkspace({
               </div>
             </div>
           </section>
-          <div className="tabs risk-tabs">
+          <div className="tabs risk-tabs analysis-result-tabs">
             {(
               [
                 ['risks', '风险清单'],
@@ -1408,6 +1409,7 @@ function RiskWorkspace({
                 项风险
               </p>
               <button
+                data-select-analysis-record
                 className="link"
                 onClick={() => {
                   setSelected(item.id);
@@ -1604,6 +1606,7 @@ function RiskWorkspace({
             {cliRecords.map((task) => (
               <button
                 key={task.id}
+                data-select-analysis-record
                 className={`code-record${cliId === task.id ? ' active' : ''}`}
                 aria-current={cliId === task.id ? 'true' : undefined}
                 onClick={() => openCli(task)}

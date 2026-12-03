@@ -26,7 +26,7 @@ class Strict(BaseModel):
 class Segment(Strict):
     segment_id: Identifier
     start_line: int = Field(gt=0)
-    text: str = Field(min_length=1, max_length=2_000_000)
+    text: str = Field(min_length=1)
 
 
 class CodeFile(Strict):
@@ -50,7 +50,7 @@ class Source(Strict):
 class MaterialSegment(Strict):
     segment_id: Identifier
     location: str = Field(min_length=1, max_length=1000)
-    text: str = Field(max_length=2_000_000)
+    text: str
     image_ref: Text
 
 

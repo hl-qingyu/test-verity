@@ -201,6 +201,26 @@ function Workspace({
   const endSession = useCallback(() => onUserChange(null), [onUserChange]);
   const projects = useProjects(user.id, endSession);
   const projectId = projects.current?.id;
+  const mainPanel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const panel = mainPanel.current;
+    if (!panel) return;
+    // Keep enough document height for the current viewport while details change.
+    // Release spare space as the reader scrolls back up.
+    function releaseSpace() {
+      if (!panel?.style.minHeight) return;
+      const minimum = Math.ceil(window.innerHeight - panel.getBoundingClientRect().top);
+      if (minimum < parseFloat(panel.style.minHeight))
+        panel.style.minHeight = window.scrollY ? `${minimum}px` : '';
+    }
+    window.addEventListener('scroll', releaseSpace, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', releaseSpace);
+      panel.style.minHeight = '';
+      panel.style.overflowAnchor = '';
+    };
+  }, [pathname, projectId]);
+
   const [accountViews] = useState(() => ({
     acceptance: new Map<string, unknown>(),
     platform: new Map<string, unknown>(),
@@ -656,7 +676,22 @@ function Workspace({
             />
           </div>
         </header>
-        <main className="main" tabIndex={-1}>
+        <main
+          ref={mainPanel}
+          className="main"
+          tabIndex={-1}
+          onClickCapture={(event) => {
+            if (
+              !(event.target instanceof Element) ||
+              !event.target.closest('[data-select-analysis-record]')
+            )
+              return;
+            const panel = event.currentTarget;
+            panel.style.overflowAnchor = 'none';
+            if (window.scrollY > 0)
+              panel.style.minHeight = `${Math.ceil(window.innerHeight - panel.getBoundingClientRect().top)}px`;
+          }}
+        >
           {projects.error && (
             <div className="panel panel-pad mb" role="alert">
               {projects.error}

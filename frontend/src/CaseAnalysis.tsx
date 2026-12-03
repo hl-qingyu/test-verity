@@ -1,3 +1,4 @@
+import { updateRecordRow } from './updateRecordRow';
 import { taskCountsChanged } from './taskCountsChanged';
 import { usePolling } from './usePolling';
 import { EmptyState } from './EmptyState';
@@ -232,7 +233,7 @@ function ReviewWorkspace({
           )
             return;
           setRecord(value);
-          setRows((old) => [value, ...old.filter((r) => r.id !== value.id)]);
+          setRows((old) => updateRecordRow(old, value));
         }
       } catch (e) {
         if (
@@ -265,7 +266,7 @@ function ReviewWorkspace({
         ) {
           setSelected(value.id);
           setRecord(value);
-          setRows((old) => [value, ...old.filter((r) => r.id !== value.id)]);
+          setRows((old) => updateRecordRow(old, value));
           if (value.terminal_available && path.endsWith('/start')) {
             setReference('');
             setTab('chat');
@@ -274,12 +275,26 @@ function ReviewWorkspace({
       }
       return value;
     } catch (e) {
-      if (alive.current) setError(reviewError(e, onSessionEnd));
+      if (alive.current)
+        setError(
+          path === '/prepare' && e instanceof Error && e.name === 'TimeoutError'
+            ? '等待准备结果超时。请先在分析记录中核对本次准备状态。'
+            : reviewError(e, onSessionEnd),
+        );
       return null;
     } finally {
       lock.current = false;
       if (alive.current) setBusy(false);
     }
+  }
+  function startAnalysis(prepared: ReviewRecord, ai = prepared.personal_ai) {
+    return action(`/${prepared.id}/start`, {
+      revision: prepared.revision,
+      confirmed: true,
+      ai_version: ai?.version || null,
+      ai_call_mode: ai?.call_mode,
+      ai_preference_version: ai?.preference_version,
+    });
   }
   async function newAnalysis() {
     if (!project || lock.current) return;
@@ -507,6 +522,7 @@ function ReviewWorkspace({
           {rows.map((r) => (
             <div className="analysis-record-row" key={r.id}>
               <button
+                data-select-analysis-record
                 className={`code-record ${r.id === selected ? 'active' : ''}`}
                 aria-current={r.id === selected ? 'true' : undefined}
                 onClick={() => {
@@ -553,7 +569,7 @@ function ReviewWorkspace({
         </aside>
         <section className="panel code-analysis-main">
           {!chatOpen && (
-            <div className="change-result-tabs tabs" role="tablist" aria-label="用例分析结果">
+            <div className="change-result-tabs tabs analysis-result-tabs" role="tablist" aria-label="用例分析结果">
               {[
                 ['findings', '分析问题'],
                 ['checks', '用例检查'],
@@ -668,17 +684,9 @@ function ReviewWorkspace({
                   <button
                     className="primary"
                     disabled={busy}
-                    onClick={() =>
-                      void action(`/${record.id}/start`, {
-                        revision: record.revision,
-                        confirmed: true,
-                        ai_version: record.personal_ai?.version || null,
-                        ai_call_mode: record.personal_ai?.call_mode,
-                        ai_preference_version: record.personal_ai?.preference_version,
-                      })
-                    }
+                    onClick={() => void startAnalysis(record)}
                   >
-                    核对范围并开始本人AI分析
+                    开始用例分析
                   </button>
                 )}
                 {['QUEUED', 'RUNNING'].includes(record.status) && (
@@ -814,9 +822,15 @@ function ReviewWorkspace({
                     </div>
                     <p>{reviewText(f.impact)}</p>
                     <p className="hint">
-                      {f.case_ids
-                        .map((id) => cases.find((c) => c.id === id)?.number || id)
-                        .join('、') || '本次范围事项，无现成用例'}
+                      关联用例：
+                      {f.case_ids.length
+                        ? f.case_ids
+                            .map((id) => {
+                              const number = cases.find((c) => c.id === id)?.number;
+                              return number ? `编号 ${number}` : `内部 ID ${id}`;
+                            })
+                            .join('、')
+                        : '无（本次范围事项）'}
                     </p>
                     <div className="row review-card-actions">
                       <button className="small" onClick={() => setDetail(f.key)}>
@@ -912,7 +926,17 @@ function ReviewWorkspace({
           onClose={() => setCreate(false)}
           onSessionEnd={onSessionEnd}
           onPrepare={async (v) => {
-            if (await action('/prepare', v)) setCreate(false);
+            const prepared = await action('/prepare', v);
+            if (!prepared || !alive.current) return;
+            setCreate(false);
+            if (prepared.status === 'PREPARED') {
+              await startAnalysis(
+                prepared,
+                options.ai.version
+                  ? { ...options.ai, version: options.ai.version }
+                  : prepared.personal_ai,
+              );
+            }
           }}
         />
       )}

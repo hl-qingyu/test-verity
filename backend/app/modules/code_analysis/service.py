@@ -43,7 +43,7 @@ def parse(model, data, *, context=None):
 async def read_payload(chunks, model):
     body = bytearray()
     async for chunk in chunks:
-        if len(body) + len(chunk) > 4 * sources.FILE_LIMIT:
+        if model is schemas.ImportRequest and len(body) + len(chunk) > 4 * sources.FILE_LIMIT:
             raise AppError(413, "code_input_too_large")
         body.extend(chunk)
     try:
@@ -219,7 +219,7 @@ def github_file(project_id, repository_id, connection_id, commit, path, actor, d
     db.rollback()
     scope = github.code_scope(token, github_id, commit)
     file = next((f for f in scope["files"] if f["path"] == path), None)
-    if file is None or file["size"] > 2_000_000:
+    if file is None:
         raise AppError(422, "code_file_unavailable")
     raw = github.prototype_content(token, scope["full_name"], file["sha"])
     try:

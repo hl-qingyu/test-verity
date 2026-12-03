@@ -1,3 +1,4 @@
+import { updateRecordRow } from './updateRecordRow';
 import { taskCountsChanged } from './taskCountsChanged';
 import { EmptyState } from './EmptyState';
 import { usePolling } from './usePolling';
@@ -239,10 +240,12 @@ function GenerationRemote(props: Props) {
         const next = await generationDetail(props.project.id, selectedId, signal);
         if (signal.aborted || e !== epoch.current) return;
         loadedKeys.current.set(selectedId, refreshKey!);
-        setRows((old) => [
-          { ...next, chatDrafts: old.find((r) => r.id === next.id)?.chatDrafts || {} },
-          ...old.filter((r) => r.id !== next.id),
-        ]);
+        setRows((old) =>
+          updateRecordRow(old, {
+            ...next,
+            chatDrafts: old.find((r) => r.id === next.id)?.chatDrafts || {},
+          }),
+        );
         setDetailError('');
       } catch (e) {
         if (!signal.aborted) setDetailError(generationError(e, props.onSessionEnd));
@@ -1147,6 +1150,7 @@ export function GenerationWorkspace({
         .map((r) => (
           <div className="analysis-record-row" key={r.id}>
             <button
+              data-select-analysis-record
               className={`code-record ${r.id === (selectedRecordId ?? record?.id) ? 'active' : ''}`}
               aria-current={r.id === (selectedRecordId ?? record?.id) ? 'true' : undefined}
               onClick={() => choose(r.id)}
@@ -1549,7 +1553,7 @@ export function GenerationWorkspace({
                     />
                   </div>
                 )}
-                <div className="tabs change-result-tabs" role="tablist" aria-label="生成结果">
+                <div className="tabs change-result-tabs analysis-result-tabs" role="tablist" aria-label="生成结果">
                   {(Object.entries(generationTabs) as [GenerationTab, string][]).map(
                     ([key, name], i, list) => (
                       <button

@@ -532,7 +532,7 @@ export const codeErrors: Record<string, string> = {
   code_content_changed: '本地文件内容校验不一致，请重新读取。',
   code_text_required: '所选文件不是可分析的文本。',
   code_private_key_content: '源码含私钥标记或疑似密钥内容，已停止发送；请核对敏感内容后重试。',
-  code_file_unavailable: '固定提交中没有所选文件或文件过大。',
+  code_file_unavailable: '固定提交中没有所选文件，请重新核对文件范围。',
   code_input_too_large: '分析范围超过16MB，请缩小范围；不会静默截断。',
   code_import_file_invalid: '请选择不超过16MB的JSON文件。',
   code_json_invalid: 'JSON文件无效，不能导入。',
