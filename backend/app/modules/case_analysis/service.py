@@ -302,7 +302,7 @@ def start(project_id, run_id, payload, actor, db):
         payload.ai_version,
         mode=row.ai_config.get("call_mode", "RESPONSES_API")
         if row.parent_id
-        else payload.ai_call_mode or "RESPONSES_API",
+        else payload.ai_call_mode,
         preference_version=None if row.parent_id else payload.ai_preference_version,
     )
     row.ai_config, row.actor_id, row.status = (

@@ -655,7 +655,7 @@ def start(project_id, run_id, payload, actor, db):
         actor,
         db,
         payload.ai_version,
-        mode=payload.ai_call_mode or "RESPONSES_API",
+        mode=payload.ai_call_mode,
         preference_version=payload.ai_preference_version,
     )
     for b in batches(row, db):

@@ -192,7 +192,7 @@ export function ProfileDialog({
           <input
             name="login_name"
             value={initial.login_name}
-            readOnly
+            disabled
             aria-describedby="my-login-name-hint"
             autoComplete="username"
           />

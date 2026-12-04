@@ -55,9 +55,8 @@ export function AIService({
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [mode, setMode] = useState<CallMode>('RESPONSES_API');
+  const mode = 'CODEX_EXEC' as const;
   const [dirty, setDirty] = useState(false);
-  const [pendingMode, setPendingMode] = useState<CallMode | null>(null);
   const blocker = useBlocker(dirty);
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -88,7 +87,6 @@ export function AIService({
         );
         if (!controller.signal.aborted) {
           setSettings(value);
-          setMode(value.call_mode);
           setDirty(false);
         }
       } catch (error) {
@@ -109,7 +107,7 @@ export function AIService({
           <span className="ai-provider-logo">◎</span>
           <div>
             <h3>Codex</h3>
-            <span className="hint">API / Codex CLI</span>
+            <span className="hint">Codex CLI</span>
           </div>
         </div>
         <div className="ai-provider disabled">
@@ -134,43 +132,23 @@ export function AIService({
         settings && (
           <>
             <p className="hint mb">当前已保存方式：{callModeName(settings.call_mode)}</p>
-            <FormSelect
-              label="调用方式"
-              value={mode}
-              disabled={busy}
-              options={[
-                { value: 'RESPONSES_API', label: 'API' },
-                { value: 'CODEX_EXEC', label: 'Codex CLI' },
-              ]}
-              onChange={(value) => {
-                const next = value as CallMode;
-                if (dirty) setPendingMode(next);
-                else {
-                  setMode(next);
-                  setError('');
-                  setNotice('');
-                }
-              }}
-            />
-            {mode === 'CODEX_EXEC' && (
-              <p className="hint mt" role="status">
-                CLI：
+            <p className="hint mt" role="status">
+              CLI：
+              {
                 {
-                  {
-                    available: '可用',
-                    not_installed: '未安装',
-                    unsupported_version: '版本不受支持',
-                    unverified: '未验证',
-                  }[settings.cli_runtime.status]
-                }
-                {settings.cli_runtime.version && ` · ${settings.cli_runtime.version}`}。
-                {settings.cli_runtime.available && '可能多轮计费；PDF 请使用 API。'}
-                {!settings.cli_runtime.available &&
-                  (settings.cli_runtime.probe_available
-                    ? '可测试连接，业务调用未启用。'
-                    : '当前仅可保存配置，业务调用未启用。')}
-              </p>
-            )}
+                  available: '可用',
+                  not_installed: '未安装',
+                  unsupported_version: '版本不受支持',
+                  unverified: '未验证',
+                }[settings.cli_runtime.status]
+              }
+              {settings.cli_runtime.version && ` · ${settings.cli_runtime.version}`}。
+              {settings.cli_runtime.available && '可能多轮计费。'}
+              {!settings.cli_runtime.available &&
+                (settings.cli_runtime.probe_available
+                  ? '可测试连接，业务调用未启用。'
+                  : '当前仅可保存配置，业务调用未启用。')}
+            </p>
             <ConnectionForm
               key={mode}
               mode={mode}
@@ -178,7 +156,7 @@ export function AIService({
               cliAvailable={settings.cli_runtime.available}
               cliProbeAvailable={settings.cli_runtime.probe_available ?? false}
               setDirty={setDirty}
-              configuration={mode === 'CODEX_EXEC' ? settings.cli : settings.personal}
+              configuration={settings.cli}
               busy={busy}
               setBusy={setBusy}
               onSessionEnd={onSessionEnd}
@@ -198,12 +176,11 @@ export function AIService({
           {error}
         </p>
       )}
-      {(pendingMode !== null || blocker.state === 'blocked') && (
+      {blocker.state === 'blocked' && (
         <CaseDialog
           title="放弃未保存内容？"
           busy={busy}
           onClose={() => {
-            setPendingMode(null);
             if (blocker.state === 'blocked') blocker.reset();
           }}
         >
@@ -211,7 +188,6 @@ export function AIService({
           <div className="row mt">
             <button
               onClick={() => {
-                setPendingMode(null);
                 if (blocker.state === 'blocked') blocker.reset();
               }}
             >
@@ -224,8 +200,6 @@ export function AIService({
                 setError('');
                 setNotice('');
                 if (blocker.state === 'blocked') blocker.proceed();
-                else if (pendingMode) setMode(pendingMode);
-                setPendingMode(null);
               }}
             >
               放弃并继续
@@ -358,7 +332,7 @@ function ConnectionForm({
         setKey('');
         onNotice(
           mode === 'CODEX_EXEC' && !cliAvailable
-            ? `CLI 配置已保存；未激活。当前实际方式：${callModeName(parseAISettings(result).call_mode)}。`
+            ? `CLI 配置已保存，运行环境可用后即可使用。`
             : mode === 'CODEX_EXEC'
               ? '已保存并使用 Codex CLI；新任务按原生方式执行，可能多轮请求、自动重试或压缩上下文。保存未触发模型调用。'
               : `配置已保存并使用；新任务将使用 ${callModeName(mode)}。保存不代表测试通过。`,

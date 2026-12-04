@@ -66,7 +66,7 @@ def resolve_key(
 
 def preference(actor, db):
     row = db.get(AICallPreference, actor.id, populate_existing=True)
-    return (row.call_mode, row.version) if row else ("RESPONSES_API", 0)
+    return ("CODEX_EXEC", row.version if row else 0)
 
 
 def connection_for(actor, db, mode):
@@ -119,7 +119,7 @@ def configuration_revision(actor, db):
         )
         .where(UserAccount.id == actor.id)
     ).one()
-    return [row[0] or "RESPONSES_API", row[1] or 0, row[3] if row[0] == "CODEX_EXEC" else row[2]]
+    return ["CODEX_EXEC", row[1] or 0, row[3]]
 
 
 def read_configuration(actor: UserAccount, db: Session) -> dict:
@@ -146,9 +146,9 @@ def analysis_configuration(actor, db, version=None, *, mode=None, preference_ver
         if type(version) is not int or version < 1:
             raise AppError(409, "ai_configuration_changed")
     selected, pref_version = preference(actor, db)
+    mode = mode or selected
     if preference_version is not None and (preference_version != pref_version or mode != selected):
         raise AppError(409, "ai_preference_changed")
-    mode = mode or selected
     connection = connection_for(actor, db, mode)
     if connection is None or connection.owner_id != actor.id or actor.id == 0:
         raise AppError(422, "ai_personal_required")
