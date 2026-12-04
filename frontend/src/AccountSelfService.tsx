@@ -18,7 +18,6 @@ const accountErrors = {
   invalid_avatar: '请选择有效的 JPG、PNG 或 WebP 静态图片。',
   invalid_password_envelope: '安全校验已失效，请重新提交。',
   invalid_request: '请检查填写的内容后重试。',
-  login_name_unavailable: '该账号已被使用，请换一个账号。',
   origin_not_allowed: '当前访问地址未获允许，请联系管理员。',
   service_unavailable: '服务暂不可用，请稍后重试。',
   too_many_attempts: '操作次数过多，请稍后再试。',
@@ -84,18 +83,13 @@ export function ProfileDialog({
   onSaved,
 }: DialogProps & { user: User; onSaved: (user: User) => void }) {
   const [initial] = useState(user);
-  const [loginName, setLoginName] = useState(initial.login_name);
   const [displayName, setDisplayName] = useState(initial.display_name);
   const [avatar, setAvatar] = useState<File | null>();
   const [preview, setPreview] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fileError, setFileError] = useState('');
-  const normalizedName = loginName.trim().toLowerCase();
-  const changed =
-    normalizedName !== initial.login_name ||
-    displayName.trim() !== initial.display_name ||
-    avatar !== undefined;
+  const changed = displayName.trim() !== initial.display_name || avatar !== undefined;
 
   useEffect(() => {
     if (!avatar) return;
@@ -117,11 +111,6 @@ export function ProfileDialog({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !changed || !initial.updated_at) return;
-    if (!/^[a-z0-9][a-z0-9_.-]{2,63}$/.test(normalizedName)) {
-      setError('账号须为 3–64 个字母、数字、点、下划线或连字符，以字母或数字开头。');
-      event.currentTarget.querySelector<HTMLInputElement>('[name="login_name"]')?.focus();
-      return;
-    }
     if (!displayName.trim()) {
       setError('请输入显示名。');
       event.currentTarget.querySelector<HTMLInputElement>('[name="display_name"]')?.focus();
@@ -131,7 +120,6 @@ export function ProfileDialog({
     setError('');
     try {
       const saved = await updateProfile(initial.id, {
-        login_name: normalizedName,
         display_name: displayName.trim(),
         updated_at: initial.updated_at,
         ...(avatar !== undefined
@@ -203,15 +191,14 @@ export function ProfileDialog({
           <span className="field-caption">账号</span>
           <input
             name="login_name"
-            value={loginName}
-            onChange={(event) => setLoginName(event.target.value)}
+            value={initial.login_name}
+            readOnly
+            aria-describedby="my-login-name-hint"
             autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            required
-            maxLength={64}
-            disabled={busy}
           />
+          <span id="my-login-name-hint" className="hint">
+            登录账号不可自行修改，如需变更请联系管理员。
+          </span>
         </label>
         <label className="form-field">
           <span className="field-caption">显示名</span>

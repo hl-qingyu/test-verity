@@ -14,6 +14,16 @@ import {
   parseCaseDetail,
 } from './caseApi';
 import type { CaseDetail, CaseMetadata, Design } from './caseApi';
+import { DialogDraftNotice } from './DialogDraftNotice';
+import { dialogDraftKey, useDialogDraft, useDialogDraftSync } from './dialogDrafts';
+
+type CaseValues = Design & {
+  result: string;
+  tester: string;
+  review_status: string;
+  category_id: number | null;
+};
+type CaseDraft = { revision: number | null; values: CaseValues };
 
 export function CaseEditor({
   base,
@@ -37,9 +47,8 @@ export function CaseEditor({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [version, setVersion] = useState(0);
-  const [values, setValues] = useState<
-    Design & { result: string; tester: string; review_status: string; category_id: number | null }
-  >({
+  const draft = useDialogDraft<CaseDraft>(dialogDraftKey('case', base, id ?? 'new'));
+  const [baseline, setBaseline] = useState<CaseValues>(() => ({
     ...blankDesign(),
     case_type: '功能需求',
     priority: 'P1',
@@ -47,7 +56,17 @@ export function CaseEditor({
     tester: '',
     review_status: '待审核',
     category_id: categoryId,
-  });
+  }));
+  const [values, setValues] = useState<CaseValues>(() =>
+    id === null && draft.saved ? draft.saved.values : baseline,
+  );
+  const [ready, setReady] = useState(id === null);
+  const revision = detail?.revision ?? null;
+  useDialogDraftSync(
+    draft,
+    { revision, values },
+    ready && JSON.stringify(values) !== JSON.stringify(baseline),
+  );
   const requestId = useRef(crypto.randomUUID()),
     pending = useRef(false),
     alive = useRef(true);
@@ -74,13 +93,19 @@ export function CaseEditor({
         const v = d.versions[0],
           test = v.records.find((r) => r.kind === 'TEST'),
           review = v.records.find((r) => r.kind === 'REVIEW');
-        setValues({
+        const loaded: CaseValues = {
           ...(Object.fromEntries(DESIGN_FIELDS.map((f) => [f, v[f]])) as Design),
           result: test?.result || '',
           tester: test?.tester || '',
           review_status: review?.review_status || '待审核',
           category_id: d.category_id,
-        });
+        };
+        // A draft only applies to the revision it was typed against.
+        const saved = draft.saved?.revision === d.revision ? draft.saved.values : null;
+        if (draft.saved && !saved) draft.discard();
+        setBaseline(loaded);
+        setValues(saved ?? loaded);
+        setReady(true);
       })
       .catch((e) => {
         if (!c.signal.aborted) setError(caseError(e, onSessionEnd));
@@ -89,6 +114,7 @@ export function CaseEditor({
         if (!c.signal.aborted) setLoading(false);
       });
     return () => c.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the draft is read once per load
   }, [base, id, refresh, onSessionEnd]);
   const current = detail?.versions[0],
     view = detail?.versions[version];
@@ -118,6 +144,7 @@ export function CaseEditor({
           }),
         }),
       );
+      draft.clear();
       if (alive.current) onSaved();
     } catch (e) {
       if (alive.current) setError(caseError(e, onSessionEnd));
@@ -157,6 +184,13 @@ export function CaseEditor({
         <p role="status">正在加载用例…</p>
       ) : (
         <>
+          {!historic && (
+            <DialogDraftNotice
+              draft={draft}
+              disabled={busy}
+              onDiscard={() => setValues(baseline)}
+            />
+          )}
           {detail && (
             <section className="evidence">
               <strong>生命周期：{detail.lifecycle === 'RETIRED' ? '停用' : '活动'}</strong>
@@ -404,7 +438,13 @@ export function CaseEditor({
         <p role="alert" className="form-error">
           {error}
           {id !== null && (
-            <button disabled={busy} onClick={() => setRefresh((n) => n + 1)}>
+            <button
+              disabled={busy}
+              onClick={() => {
+                draft.discard();
+                setRefresh((n) => n + 1);
+              }}
+            >
               重新加载用例（放弃未保存修改）
             </button>
           )}

@@ -40,6 +40,7 @@ from app.modules.projects.schemas import (
     RepositoryDirectoriesQuery,
     RepositoryInput,
 )
+from app.security.source_paths import safe_path
 
 
 def access_project(
@@ -424,4 +425,6 @@ def repository_code_directories(
         raise AppError(401, "not_authenticated")
     if authorized(actor).version != connection_version:
         raise AppError(409, "github_connection_changed")
-    return {"directories": sorted(code_directories(item["path"] for item in scope["files"]))}
+    # Same exclusions as code analysis, so configured directories can later be found and selected.
+    paths = (item["path"] for item in scope["files"] if safe_path(item["path"]))
+    return {"directories": sorted(code_directories(paths))}

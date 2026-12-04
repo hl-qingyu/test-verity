@@ -13,6 +13,8 @@ import type { GitHubConnection } from './githubApi';
 import { LocalCode } from './LocalCode';
 import { parseDirectoryCodeTypes, RepositoryCodeTypes } from './RepositoryCodeTypes';
 import type { DirectoryCodeTypes } from './RepositoryCodeTypes';
+import { DialogDraftNotice } from './DialogDraftNotice';
+import { dialogDraftKey, useDialogDraft, useDialogDraftSync } from './dialogDrafts';
 
 export type Project = {
   id: number;
@@ -171,6 +173,8 @@ function PersonPicker({
   );
 }
 
+type ProjectDraft = { name: string; description: string; owner: number };
+
 function ProjectForm({
   project,
   user,
@@ -182,10 +186,18 @@ function ProjectForm({
   onSaved: (project: Project) => void;
   onSessionEnd: () => void;
 }) {
-  const [name, setName] = useState(project?.name || '');
-  const [description, setDescription] = useState(project?.description || '');
-  const [owner, setOwner] = useState(
-    project?.owner_id || (user.platform_role === 'ADMIN' ? 0 : user.id),
+  // Only the new-project dialog keeps a draft; the settings page edits saved data in place.
+  const draft = useDialogDraft<ProjectDraft>(project ? null : dialogDraftKey('project-new'));
+  const initialOwner = project?.owner_id || (user.platform_role === 'ADMIN' ? 0 : user.id);
+  const [name, setName] = useState(draft.saved?.name ?? (project?.name || ''));
+  const [description, setDescription] = useState(
+    draft.saved?.description ?? (project?.description || ''),
+  );
+  const [owner, setOwner] = useState(draft.saved?.owner ?? initialOwner);
+  useDialogDraftSync(
+    draft,
+    { name, description, owner },
+    !project && (name !== '' || description !== '' || owner !== initialOwner),
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -215,6 +227,7 @@ function ProjectForm({
               }),
             },
           );
+          draft.clear();
           onSaved(result);
           setNotice('项目信息已保存。');
         } catch (err) {
@@ -224,6 +237,15 @@ function ProjectForm({
         }
       }}
     >
+      <DialogDraftNotice
+        draft={draft}
+        disabled={busy}
+        onDiscard={() => {
+          setName('');
+          setDescription('');
+          setOwner(initialOwner);
+        }}
+      />
       {project && (
         <div className="between project-settings-heading">
           <h2>基本信息</h2>

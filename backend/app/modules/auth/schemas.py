@@ -59,11 +59,20 @@ class ProfileFields(BaseModel):
         return value
 
 
-class ProfileUpdate(ProfileFields):
+class ProfileUpdate(BaseModel):
+    """Self service never changes login_name; only administrators can rename an account."""
+
+    model_config = ConfigDict(extra="forbid")
+    display_name: str = Field(min_length=1, max_length=80)
     updated_at: datetime
     avatar_base64: str | None = Field(
         default=None, min_length=4, max_length=MAX_AVATAR_BASE64_LENGTH
     )
+
+    @field_validator("display_name")
+    @classmethod
+    def normalize_display_name(cls, value: str) -> str:
+        return ProfileFields.normalize_display_name(value)
 
 
 class PasswordInput(BaseModel):

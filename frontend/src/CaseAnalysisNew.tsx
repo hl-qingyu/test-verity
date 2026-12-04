@@ -11,6 +11,17 @@ import type { CodeOptions } from './codeAnalysisApi';
 import type { PrototypeSource } from './prototypeApi';
 import type { CaseList } from './caseApi';
 import type { GenerationMaterial } from './generationPage';
+import { DialogDraftNotice } from './DialogDraftNotice';
+import {
+  dialogDraftKey,
+  readDialogDraft,
+  useDialogDraft,
+  useDialogDraftSync,
+} from './dialogDrafts';
+
+// Typed fields and options only; case and material choices are picked again every time.
+const draftDefaults = { mode: 'COMPARE', title: '现有用例 · 分析', focus: '' };
+type NewReviewDraft = typeof draftDefaults;
 
 export function CaseAnalysisNew({
   options,
@@ -32,11 +43,13 @@ export function CaseAnalysisNew({
   busy: boolean;
   error: string;
   onClose: () => void;
-  onPrepare: (v: unknown) => Promise<void>;
+  onPrepare: (v: unknown) => Promise<boolean>;
   onSessionEnd: () => void;
 }) {
-  const [mode, setMode] = useState('COMPARE'),
-    [title, setTitle] = useState('现有用例 · 分析'),
+  const draftKey = dialogDraftKey('new-case-analysis', projectId, parentId);
+  const restored = { ...draftDefaults, ...readDialogDraft<NewReviewDraft>(draftKey) };
+  const [mode, setMode] = useState(restored.mode),
+    [title, setTitle] = useState(restored.title),
     [scope, setScope] = useState('all'),
     [category, setCategory] = useState('*'),
     [query, setQuery] = useState(''),
@@ -44,8 +57,9 @@ export function CaseAnalysisNew({
     [pageSize, setPageSize] = useState(10),
     [page, setPage] = useState(1),
     [materials, setMaterials] = useState<GenerationMaterial[]>([]),
-    [focus, setFocus] = useState(''),
+    [focus, setFocus] = useState(restored.focus),
     [zero, setZero] = useState(false);
+  const typed = { mode, title, focus };
   const request = useRef<{ signature: string; id: string } | null>(null),
     lock = useRef(false);
   const candidates = snapshot.items.filter(
@@ -103,12 +117,15 @@ export function CaseAnalysisNew({
       request.current = { signature, id: crypto.randomUUID() };
     lock.current = true;
     try {
-      await onPrepare({ ...body, request_id: request.current.id });
+      if (await onPrepare({ ...body, request_id: request.current.id })) draft.clear();
     } finally {
       lock.current = false;
     }
   }
   const [step, setStep] = useState(0);
+  // Draft hooks come last so the dialog's existing hook order is unchanged.
+  const draft = useDialogDraft<NewReviewDraft>(draftKey);
+  useDialogDraftSync(draft, typed, JSON.stringify(typed) !== JSON.stringify(draftDefaults));
   return (
     <CaseDialog
       iconName="chart"
@@ -145,6 +162,17 @@ export function CaseAnalysisNew({
           void submit();
         }}
       >
+        {step === 0 && (
+          <DialogDraftNotice
+            draft={draft}
+            disabled={busy}
+            onDiscard={() => {
+              setMode(draftDefaults.mode);
+              setTitle(draftDefaults.title);
+              setFocus(draftDefaults.focus);
+            }}
+          />
+        )}
         <fieldset disabled={busy} className="review-prepare-fields">
           <AnalysisSteps labels={['名称与方式', '资料与用例范围', '确认']} step={step} />
           <fieldset

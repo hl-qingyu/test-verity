@@ -30,7 +30,8 @@ for key, name, icon in MODULES:
         if not file.is_file() or "__pycache__" in file.parts or file.suffix == ".pyc":
             continue
         assert file.resolve().is_relative_to(folder.resolve())
-        text = file.read_bytes().decode("utf-8")
+        # Match backend skills/files.py, which shows Skill text with normalized LF on every OS.
+        text = file.read_bytes().decode("utf-8").replace("\r\n", "\n")
         files.append({"path": file.relative_to(folder).as_posix(), "text": text,
                       "sha256": hashlib.sha256(text.encode()).hexdigest(),
                       "usage": "current" if file.relative_to(folder).as_posix() in current else "reference"})

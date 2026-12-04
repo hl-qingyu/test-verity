@@ -8,7 +8,8 @@ from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -19,10 +20,13 @@ from sqlalchemy.orm import Session
 from test_password_transport import EncryptedClient
 
 from app.core.config import COOKIE_NAME
+from app.core.errors import AppError
 from app.db.models import Project, ProjectMember, UserAccount, UserSession
 from app.db.session import get_db, get_engine
 from app.main import app
 from app.modules.accounts.schemas import UserFields
+from app.modules.auth import service as auth_service
+from app.modules.auth.schemas import PasswordChange, ProfileUpdate
 from app.modules.skills import files as skill_files
 from app.security import passwords, rate_limit
 
@@ -49,6 +53,56 @@ class PasswordTests(unittest.TestCase):
         self.assertFalse(passwords.verify_password(password + "x", encoded))
         self.assertFalse(passwords.verify_password(password, "invalid"))
         self.assertFalse(passwords.verify_password(password, encoded.replace("32768", "999999999")))
+
+    def test_self_profile_cannot_change_login_name(self) -> None:
+        stamp = datetime.now(UTC).isoformat()
+        profile = ProfileUpdate(display_name="  新名字 ", updated_at=stamp)
+        self.assertEqual(profile.display_name, "新名字")
+        with self.assertRaises(ValidationError):
+            ProfileUpdate(login_name="renamed", display_name="新名字", updated_at=stamp)
+        with self.assertRaises(ValidationError):
+            ProfileUpdate(display_name="   ", updated_at=stamp)
+
+    def test_self_password_change_shares_login_lockout(self) -> None:
+        current = secrets.token_urlsafe(16)
+        new_password = secrets.token_urlsafe(18)
+        user = SimpleNamespace(
+            id=7,
+            password_hash=passwords.hash_password(current),
+            failed_login_count=0,
+            locked_until=None,
+            updated_by=None,
+        )
+        db = MagicMock()
+
+        def change(secret: str) -> None:
+            payload = PasswordChange(
+                current_password=secret, password=new_password, confirm_password=new_password
+            )
+            auth_service.change_password(user.id, "token", payload, db)
+
+        with (
+            patch.object(auth_service, "lock_current_account", return_value=user),
+            patch.object(auth_service, "revoke_sessions") as revoke,
+        ):
+            for attempt in range(1, auth_service.LOCK_ATTEMPTS + 1):
+                with self.assertRaises(AppError) as wrong:
+                    change("incorrect")
+                self.assertEqual(wrong.exception.detail, "incorrect_current_password")
+                self.assertEqual(user.failed_login_count, attempt)
+            self.assertGreater(user.locked_until, datetime.now(UTC))
+            self.assertEqual(db.commit.call_count, auth_service.LOCK_ATTEMPTS)
+            with self.assertRaises(AppError) as locked:
+                change(current)
+            self.assertEqual(locked.exception.status_code, 429)
+            self.assertEqual(locked.exception.detail, "too_many_attempts")
+            self.assertTrue(passwords.verify_password(current, user.password_hash))
+            revoke.assert_not_called()
+            user.locked_until = datetime.now(UTC) - timedelta(seconds=1)
+            change(current)
+            self.assertTrue(passwords.verify_password(new_password, user.password_hash))
+            self.assertEqual((user.failed_login_count, user.locked_until), (0, None))
+            revoke.assert_called_once_with(db, user.id)
 
     def test_validation_never_returns_password_and_origin_is_required(self) -> None:
         with TestClient(app) as client:
@@ -198,23 +252,22 @@ class AuthDatabaseTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
         self.assertEqual(self.login().status_code, 401)
 
-    def test_self_profile_updates_atomically_and_keeps_current_session(self) -> None:
+    def test_self_profile_updates_atomically_and_keeps_login_name(self) -> None:
         self.assertEqual(self.login(self.member_name).status_code, 200)
         old_token = self.session_cookie()
         self.client.cookies.clear()
         me = self.login(self.member_name).json()
         token = self.session_cookie()
         path = "/api/auth/me"
-        payload = {
-            "login_name": self.admin_name,
-            "display_name": "更新后的显示名",
-            "updated_at": me["updated_at"],
-        }
-        self.assertEqual(self.client.patch(path, headers=ORIGIN, json=payload).status_code, 409)
+        payload = {"display_name": "更新后的显示名", "updated_at": me["updated_at"]}
+        for login_name in (self.admin_name, (self.prefix + "_renamed").upper()):
+            rename = self.client.patch(
+                path, headers=ORIGIN, json={**payload, "login_name": login_name}
+            )
+            self.assertEqual(rename.status_code, 422)
         self.assertEqual(self.read_me(old_token).status_code, 200)
         self.assertEqual(self.client.get(path).json(), me)
 
-        payload["login_name"] = (self.prefix + "_renamed").upper()
         self.assertEqual(self.client.patch(path, json=payload).status_code, 403)
         self.assertEqual(
             self.client.patch(
@@ -238,12 +291,12 @@ class AuthDatabaseTests(unittest.TestCase):
         )
         self.assertEqual(result.status_code, 200, result.text)
         saved = result.json()
-        self.assertEqual(saved["login_name"], payload["login_name"].lower())
+        self.assertEqual(saved["login_name"], me["login_name"])
         self.assertEqual(saved["display_name"], payload["display_name"])
         self.assertEqual(saved["platform_role"], "USER")
         self.assertTrue(saved["has_avatar"])
         self.assertEqual(self.read_me(token).json(), saved)
-        self.assertEqual(self.read_me(old_token).status_code, 401)
+        self.assertEqual(self.read_me(old_token).json(), saved)
         self.assertEqual(self.client.patch(path, headers=ORIGIN, json=payload).status_code, 409)
         avatar = self.client.get(f"{path}/avatar")
         self.assertEqual(avatar.headers["content-type"], "image/webp")
@@ -286,6 +339,23 @@ class AuthDatabaseTests(unittest.TestCase):
         self.assertEqual(self.read_me(token).status_code, 401)
         self.assertEqual(self.login(self.member_name).status_code, 401)
         self.assertEqual(self.login(self.member_name, new_password).status_code, 200)
+
+    def test_self_password_guesses_lock_login_too(self) -> None:
+        self.assertEqual(self.login(self.member_name).status_code, 200)
+        new_password = secrets.token_urlsafe(18)
+        path = "/api/auth/me/password"
+        payload = {"password": new_password, "confirm_password": new_password}
+        for _ in range(5):
+            wrong = self.client.post(
+                path, headers=ORIGIN, json={**payload, "current_password": "incorrect"}
+            )
+            self.assertEqual(wrong.json(), {"detail": "incorrect_current_password"})
+        locked = self.client.post(
+            path, headers=ORIGIN, json={**payload, "current_password": self.password}
+        )
+        self.assertEqual(locked.status_code, 429)
+        self.client.cookies.clear()
+        self.assertEqual(self.login(self.member_name).status_code, 429)
 
     def test_unknown_accounts_cannot_bypass_ip_limit(self) -> None:
         with patch("app.modules.auth.service.verify_password", return_value=False):

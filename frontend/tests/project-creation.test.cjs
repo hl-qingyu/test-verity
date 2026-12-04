@@ -32,6 +32,10 @@ function harness(role, project = null) {
     'PersonPicker',
     'apiRequest',
     'requestError',
+    'useDialogDraft',
+    'useDialogDraftSync',
+    'dialogDraftKey',
+    'DialogDraftNotice',
     code,
   )(
     exported,
@@ -42,6 +46,11 @@ function harness(role, project = null) {
     (url, options) =>
       new Promise((resolve, reject) => requests.push({ url, options, resolve, reject })),
     (e) => e.message,
+    // Draft caching is covered by dialog-drafts.test.cjs; keep this form test focused.
+    () => ({ saved: undefined, restored: false, clear() {}, discard() {}, store() {} }),
+    () => {},
+    (...parts) => parts.join(':'),
+    'draft-notice',
   );
   const user = { id: 8, display_name: '创建人', platform_role: role };
   function render() {

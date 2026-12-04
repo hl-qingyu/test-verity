@@ -8,7 +8,6 @@ const userFields = createGuards('invalid_account_response');
 export async function updateProfile(
   userId: number,
   fields: {
-    login_name: string;
     display_name: string;
     updated_at: string;
     avatar_base64?: string | null;

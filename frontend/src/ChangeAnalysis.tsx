@@ -41,6 +41,8 @@ import {
 } from './changeAnalysisPage';
 import type { ChangeItem, ChangeTab, PageChangeRecord } from './changeAnalysisPage';
 import './code-analysis.css';
+import { DialogDraftNotice } from './DialogDraftNotice';
+import { dialogDraftKey, useHandlingDraft } from './dialogDrafts';
 import './requirement-ui.css';
 import './change-analysis.css';
 
@@ -1228,8 +1230,13 @@ function ChangeDetail({
   const history = record.handling[item.key] || [],
     latest = history.at(-1),
     initial = tab === 'regressions' ? '待审阅' : '待处理',
-    [state, setState] = useState(latest?.status || initial),
-    [note, setNote] = useState(latest?.note || ''),
+    // The handling history grows on every save, so an older draft is never offered again.
+    handling = useHandlingDraft(
+      tab === 'changes' ? null : dialogDraftKey('change', record.id, item.key, history.length),
+      latest?.status || initial,
+      latest?.note || '',
+    ),
+    { state, setState, note, setNote } = handling,
     [error, setError] = useState('');
   const formId = useId();
   return (
@@ -1257,6 +1264,7 @@ function ChangeDetail({
         </footer>
       }
     >
+      <DialogDraftNotice draft={handling.draft} disabled={busy} onDiscard={handling.reset} />
       <div className="row change-detail-badges">
         <span className="badge blue">{changeTabs[tab]}</span>
         {item.cause && (

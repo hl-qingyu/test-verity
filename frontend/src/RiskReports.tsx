@@ -53,6 +53,8 @@ import type {
   ReviewWarning,
 } from './riskApi';
 import { StartAnalysis } from './StartRiskAnalysis';
+import { DialogDraftNotice } from './DialogDraftNotice';
+import { dialogDraftKey, useHandlingDraft } from './dialogDrafts';
 import './risk-reports.css';
 import './requirement-ui.css';
 
@@ -1950,8 +1952,12 @@ export function HandleRisk({
   onSaved: (v: RiskDetail) => void;
 }) {
   const current = detail.handling.find((h) => h.risk_key === risk.key),
-    [state, setState] = useState<RiskState>(current?.status || 'PENDING'),
-    [note, setNote] = useState(current?.note || ''),
+    handling = useHandlingDraft<RiskState>(
+      dialogDraftKey('risk', detail.id, risk.key, detail.revision),
+      current?.status || 'PENDING',
+      current?.note || '',
+    ),
+    { state, setState, note, setNote } = handling,
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const pending = useRef(false),
@@ -1990,6 +1996,7 @@ export function HandleRisk({
                 revision: detail.revision,
               }),
             });
+            handling.draft.clear();
             if (!controller.current.signal.aborted) onSaved(v);
           } catch (error) {
             if (!controller.current.signal.aborted) setError(riskError(error, onSessionEnd));
@@ -2000,6 +2007,7 @@ export function HandleRisk({
         }}
       >
         <div className="prototype-editor-content risk-detail-content">
+          <DialogDraftNotice draft={handling.draft} disabled={busy} onDiscard={handling.reset} />
           <div className="row">
             <Badge tone={risk.severity}>{riskLevels[risk.severity]}风险</Badge>
             <Badge>{riskTypes[risk.type]}</Badge>
@@ -2396,8 +2404,17 @@ function CatalogRiskDialog({
   onSaved: () => void;
   onSessionEnd: () => void;
 }) {
-  const [state, setState] = useState<RiskState>(item.status);
-  const [note, setNote] = useState(item.note);
+  const handling = useHandlingDraft<RiskState>(
+    dialogDraftKey(
+      'risk',
+      item.report_id,
+      item.source_kind === 'MANUAL' ? `manual-${item.manual_id}` : item.risk_key,
+      item.revision,
+    ),
+    item.status,
+    item.note,
+  );
+  const { state, setState, note, setNote } = handling;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [warningDetail, setWarningDetail] = useState<RiskDetail | null>(null);
@@ -2434,6 +2451,7 @@ function CatalogRiskDialog({
             : { risk_key: item.risk_key, status: state, note, revision: item.revision },
         ),
       });
+      handling.draft.clear();
       onSaved();
     } catch (reason) {
       setError(riskError(reason, onSessionEnd));
@@ -2454,6 +2472,7 @@ function CatalogRiskDialog({
     >
       <Form className="prototype-editor-form" onSubmit={(event) => void submit(event)}>
         <div className="prototype-editor-content risk-detail-content">
+          <DialogDraftNotice draft={handling.draft} disabled={busy} onDiscard={handling.reset} />
           <div className="row">
             <Badge tone={item.risk.severity}>{riskLevels[item.risk.severity]}</Badge>
             <Badge>{riskTypes[item.risk.type]}</Badge>

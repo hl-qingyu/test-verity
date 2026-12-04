@@ -12,7 +12,24 @@ from app.modules.auth.schemas import LoginInput, PasswordChange, ProfileUpdate, 
 from app.security.passwords import hash_password, token_hash, verify_password
 
 SESSION_SECONDS = 8 * 60 * 60
+LOCK_ATTEMPTS = 5
+LOCK_SECONDS = 15 * 60
 _dummy_password_hash = hash_password(secrets.token_urlsafe(32))
+
+
+def check_password_lock(user: UserAccount, now: datetime) -> None:
+    """Login and self password change share one lock so either path cannot bypass the other."""
+    if user.locked_until and user.locked_until > now:
+        raise AppError(429, "too_many_attempts", headers={"Retry-After": str(LOCK_SECONDS)})
+    if user.locked_until:
+        user.failed_login_count = 0
+        user.locked_until = None
+
+
+def record_password_failure(user: UserAccount, now: datetime) -> None:
+    user.failed_login_count += 1
+    if user.failed_login_count >= LOCK_ATTEMPTS:
+        user.locked_until = now + timedelta(seconds=LOCK_SECONDS)
 
 
 def authenticate(token: str | None, db: Session) -> UserAccount:
@@ -57,13 +74,12 @@ def lock_current_account(token: str | None, user_id: int, db: Session) -> UserAc
     return user
 
 
-def revoke_sessions(db: Session, user_id: int, keep_token: str | None = None) -> None:
-    statement = update(UserSession).where(
-        UserSession.user_id == user_id, UserSession.revoked_at.is_(None)
+def revoke_sessions(db: Session, user_id: int) -> None:
+    db.execute(
+        update(UserSession)
+        .where(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))
+        .values(revoked_at=datetime.now(UTC))
     )
-    if keep_token is not None:
-        statement = statement.where(UserSession.token_hash != token_hash(keep_token))
-    db.execute(statement.values(revoked_at=datetime.now(UTC)))
 
 
 def commit_account(db: Session) -> None:
@@ -81,22 +97,22 @@ def update_profile(
     user = lock_current_account(token, user_id, db)
     if user.updated_at != payload.updated_at:
         raise AppError(409, "account_changed")
-    if user.login_name != payload.login_name:
-        revoke_sessions(db, user.id, keep_token=token)
-    user.login_name = payload.login_name
     user.display_name = payload.display_name
     if "avatar_base64" in payload.model_fields_set:
         user.avatar_image = avatar
     user.updated_by = user.id
     user.updated_at = datetime.now(UTC)
-    commit_account(db)
+    db.commit()
     return SessionUserView.model_validate(user)
 
 
 def change_password(user_id: int, token: str | None, payload: PasswordChange, db: Session) -> None:
     user = lock_current_account(token, user_id, db)
+    check_password_lock(user, datetime.now(UTC))
     current_password = payload.current_password.get_secret_value()
     if not verify_password(current_password, user.password_hash):
+        record_password_failure(user, datetime.now(UTC))
+        db.commit()
         raise AppError(422, "incorrect_current_password")
     user.password_hash = hash_password(payload.password.get_secret_value())
     user.failed_login_count = 0
@@ -119,15 +135,9 @@ def login(
     )
     if user is None or user.status != "ACTIVE":
         raise AppError(401, "invalid_credentials")
-    if user.locked_until and user.locked_until > now:
-        raise AppError(429, "too_many_attempts", headers={"Retry-After": "900"})
-    if user.locked_until:
-        user.failed_login_count = 0
-        user.locked_until = None
+    check_password_lock(user, now)
     if not valid:
-        user.failed_login_count += 1
-        if user.failed_login_count >= 5:
-            user.locked_until = now + timedelta(minutes=15)
+        record_password_failure(user, now)
         db.commit()
         raise AppError(401, "invalid_credentials")
     user.failed_login_count = 0

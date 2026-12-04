@@ -50,6 +50,8 @@ import type { ReviewRecord, ReviewFinding, ReviewSummary, ReviewPreview } from '
 import { ReviewChat } from './CaseReviewChat';
 import './code-analysis.css';
 import './change-analysis.css';
+import { DialogDraftNotice } from './DialogDraftNotice';
+import { dialogDraftKey, useHandlingDraft } from './dialogDrafts';
 import './case-generation.css';
 import './case-analysis.css';
 
@@ -569,7 +571,11 @@ function ReviewWorkspace({
         </aside>
         <section className="panel code-analysis-main">
           {!chatOpen && (
-            <div className="change-result-tabs tabs analysis-result-tabs" role="tablist" aria-label="用例分析结果">
+            <div
+              className="change-result-tabs tabs analysis-result-tabs"
+              role="tablist"
+              aria-label="用例分析结果"
+            >
               {[
                 ['findings', '分析问题'],
                 ['checks', '用例检查'],
@@ -927,7 +933,7 @@ function ReviewWorkspace({
           onSessionEnd={onSessionEnd}
           onPrepare={async (v) => {
             const prepared = await action('/prepare', v);
-            if (!prepared || !alive.current) return;
+            if (!prepared || !alive.current) return !!prepared;
             setCreate(false);
             if (prepared.status === 'PREPARED') {
               await startAnalysis(
@@ -937,6 +943,7 @@ function ReviewWorkspace({
                   : prepared.personal_ai,
               );
             }
+            return true;
           }}
         />
       )}
@@ -1147,8 +1154,12 @@ export function ReviewDetail({
   onAsk: () => void;
 }) {
   const h = record.handling[finding.key] || {},
-    [state, setState] = useState(h.state || '待确认'),
-    [comment, setComment] = useState(h.comment || ''),
+    handling = useHandlingDraft(
+      dialogDraftKey('case-analysis', record.id, finding.key, record.revision),
+      h.state || '待确认',
+      h.comment || '',
+    ),
+    { state, setState, note: comment, setNote: setComment } = handling,
     revision = useRef(record.revision),
     [localError, setLocalError] = useState('');
   async function save(next?: () => void) {
@@ -1158,6 +1169,7 @@ export function ReviewDetail({
     }
     if (state !== (h.state || '待确认') || comment !== (h.comment || '')) {
       if (!(await onSave({ revision: revision.current, key: finding.key, state, comment }))) return;
+      handling.draft.clear();
     }
     next?.();
   }
@@ -1207,6 +1219,7 @@ export function ReviewDetail({
         </>
       }
     >
+      <DialogDraftNotice draft={handling.draft} disabled={busy} onDiscard={handling.reset} />
       <div className="row review-badges">
         <span className="badge">{reviewKinds[finding.kind]}</span>
         <span className={`badge ${finding.severity === '高' ? 'red' : 'orange'}`}>

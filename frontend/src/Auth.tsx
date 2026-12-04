@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { postEncrypted } from './passwordTransport';
 import type { PlatformRole } from './accountRoles';
+import { setDialogDraftOwner } from './dialogDrafts';
 
 export type User = {
   id: number;
@@ -30,6 +31,8 @@ export function useAuth(pathname: string) {
   const [revision, setRevision] = useState(0);
   const generation = useRef(0);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
+  const userId = user?.id ?? null;
+  useEffect(() => setDialogDraftOwner(userId), [userId]);
   const updateUser = useCallback((value: User | null) => {
     generation.current += 1;
     setUser(value);

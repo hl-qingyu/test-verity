@@ -26,6 +26,13 @@ import { loadSnapshot, readHistory, snapshotName } from './localCodeStore';
 import type { Snapshot, SnapshotSummary } from './localCodeStore';
 import { changeModes, changeScopeError } from './changeAnalysisPage';
 import type { ChangeMode, ChangePair, PageChangeRecord } from './changeAnalysisPage';
+import { DialogDraftNotice } from './DialogDraftNotice';
+import {
+  dialogDraftKey,
+  readDialogDraft,
+  useDialogDraft,
+  useDialogDraftSync,
+} from './dialogDrafts';
 
 type Repo = {
   id: number;
@@ -356,6 +363,17 @@ function localSide(snapshot: Snapshot, paths: string[]) {
     ),
   };
 }
+// Typed fields and options only; version pairs, context, cases and history are picked again,
+// and the "checked the selection" confirmation is never restored.
+const changeDraftDefaults = {
+  title: '',
+  mode: 'REQUIREMENT_CHANGE' as ChangeMode,
+  source: 'GITHUB' as 'GITHUB' | 'LOCAL',
+  targets: ['业务变化与功能影响'],
+  focus: '',
+};
+type NewChangeDraft = typeof changeDraftDefaults;
+
 export function ChangeAnalysisNew({
   projectId,
   user,
@@ -371,16 +389,19 @@ export function ChangeAnalysisNew({
   onCreate: (record: PageChangeRecord) => void;
   onSessionEnd: () => void;
 }) {
-  const [title, setTitle] = useState(''),
-    [mode, setMode] = useState<ChangeMode>('REQUIREMENT_CHANGE'),
-    [source, setSource] = useState<'GITHUB' | 'LOCAL'>('GITHUB'),
-    [targets, setTargets] = useState(['业务变化与功能影响']),
+  const draftKey = dialogDraftKey('new-change-analysis', projectId);
+  const restored = { ...changeDraftDefaults, ...readDialogDraft<NewChangeDraft>(draftKey) };
+  const [title, setTitle] = useState(restored.title),
+    [mode, setMode] = useState<ChangeMode>(restored.mode),
+    [source, setSource] = useState<'GITHUB' | 'LOCAL'>(restored.source),
+    [targets, setTargets] = useState(restored.targets),
     [groups, setGroups] = useState<MaterialGroup[]>([]),
     [codePairs, setCodePairs] = useState<Record<number, ChangePair>>({}),
     [context, setContext] = useState<string[]>([]),
     [confirmed, setConfirmed] = useState(false),
-    [focus, setFocus] = useState(''),
+    [focus, setFocus] = useState(restored.focus),
     [error, setError] = useState('');
+  const typed: NewChangeDraft = { title, mode, source, targets, focus };
   const [prototypePairs, setPrototypePairs] = useState<ChangePair[]>([]);
   const [contextPaths, setContextPaths] = useState<Record<number, string[]>>({});
   const [busy, setBusy] = useState(false),
@@ -537,6 +558,7 @@ export function ChangeAnalysisNew({
           historical_items: historyItems,
         }),
       });
+      draft.clear();
       if (!submitController.current.signal.aborted) onCreate(result);
     } catch (e) {
       if (!submitController.current.signal.aborted) setError(changeError(e, onSessionEnd));
@@ -546,6 +568,9 @@ export function ChangeAnalysisNew({
     }
   }
   const [step, setStep] = useState(0);
+  // Draft hooks come last so the dialog's existing hook order is unchanged.
+  const draft = useDialogDraft<NewChangeDraft>(draftKey);
+  useDialogDraftSync(draft, typed, JSON.stringify(typed) !== JSON.stringify(changeDraftDefaults));
   return (
     <CaseDialog
       iconName="zap"
@@ -585,6 +610,17 @@ export function ChangeAnalysisNew({
           hidden={step !== 0}
           disabled={busy || step !== 0}
         >
+          <DialogDraftNotice
+            draft={draft}
+            disabled={busy}
+            onDiscard={() => {
+              setTitle(changeDraftDefaults.title);
+              setMode(changeDraftDefaults.mode);
+              setSource(changeDraftDefaults.source);
+              setTargets(changeDraftDefaults.targets);
+              setFocus(changeDraftDefaults.focus);
+            }}
+          />
           <p className="notice">所选资料将发送至你的AI服务。</p>
           <label className="form-field">
             <span className="field-caption">分析名称</span>

@@ -39,6 +39,13 @@ import type {
   RepositoryKind,
   SourceSelection,
 } from './codeAnalysisApi';
+import { DialogDraftNotice } from './DialogDraftNotice';
+import {
+  dialogDraftKey,
+  readDialogDraft,
+  useDialogDraft,
+  useDialogDraftSync,
+} from './dialogDrafts';
 
 export type ReadySource = {
   selection: SourceSelection;
@@ -326,6 +333,15 @@ export function SourcePicker({
   );
 }
 
+// Typed fields and options only; repositories, files and materials are picked again.
+const codeDraftDefaults = {
+  title: '',
+  focus: '',
+  mode: 'GITHUB' as 'GITHUB' | 'LOCAL',
+  targets: ['BUG', 'REQUIREMENT_DEVIATION', 'FRONTEND_BACKEND_MISMATCH'] as CodeTarget[],
+};
+type NewCodeDraft = typeof codeDraftDefaults;
+
 export function NewCodeAnalysis({
   projectId,
   user,
@@ -341,14 +357,12 @@ export function NewCodeAnalysis({
   onCreated: (record: CodeDetail) => void;
   onSessionEnd: () => void;
 }) {
-  const [title, setTitle] = useState(''),
-    [focus, setFocus] = useState(''),
-    [mode, setMode] = useState<'GITHUB' | 'LOCAL'>('GITHUB'),
-    [targets, setTargets] = useState<CodeTarget[]>([
-      'BUG',
-      'REQUIREMENT_DEVIATION',
-      'FRONTEND_BACKEND_MISMATCH',
-    ]),
+  const draftKey = dialogDraftKey('new-code-analysis', projectId);
+  const restored = { ...codeDraftDefaults, ...readDialogDraft<NewCodeDraft>(draftKey) };
+  const [title, setTitle] = useState(restored.title),
+    [focus, setFocus] = useState(restored.focus),
+    [mode, setMode] = useState<'GITHUB' | 'LOCAL'>(restored.mode),
+    [targets, setTargets] = useState<CodeTarget[]>(restored.targets),
     [selectedSources, setSelectedSources] = useState<Record<string, ReadySource>>({}),
     [materials, setMaterials] = useState<MaterialSelection[]>([]),
     [tab, setTab] = useState('REQUIREMENT'),
@@ -357,6 +371,7 @@ export function NewCodeAnalysis({
   const pending = useRef(false),
     controller = useRef(new AbortController()),
     requestId = useRef(crypto.randomUUID());
+  const typed: NewCodeDraft = { title, focus, mode, targets };
   const base = `/api/projects/${projectId}/code-analysis`;
   useEffect(() => {
     const current = new AbortController();
@@ -456,6 +471,7 @@ export function NewCodeAnalysis({
         signal: controller.current.signal,
         body,
       });
+      draft.clear();
       if (!controller.current.signal.aborted) onCreated(result);
     } catch (reason) {
       if (!controller.current.signal.aborted) setError(codeError(reason, onSessionEnd));
@@ -465,6 +481,9 @@ export function NewCodeAnalysis({
     }
   }
   const [step, setStep] = useState(0);
+  // Draft hooks come last so the dialog's existing hook order is unchanged.
+  const draft = useDialogDraft<NewCodeDraft>(draftKey);
+  useDialogDraftSync(draft, typed, JSON.stringify(typed) !== JSON.stringify(codeDraftDefaults));
   return (
     <CaseDialog
       iconName="git"
@@ -502,6 +521,16 @@ export function NewCodeAnalysis({
           hidden={step !== 0}
           disabled={busy || step !== 0}
         >
+          <DialogDraftNotice
+            draft={draft}
+            disabled={busy}
+            onDiscard={() => {
+              setTitle(codeDraftDefaults.title);
+              setFocus(codeDraftDefaults.focus);
+              setMode(codeDraftDefaults.mode);
+              setTargets(codeDraftDefaults.targets);
+            }}
+          />
           <label className="form-field">
             <span className="field-caption">分析名称</span>
             <input

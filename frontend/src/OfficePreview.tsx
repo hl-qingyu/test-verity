@@ -72,9 +72,7 @@ export function OfficePreview({
       </div>
       {sheet ? <SheetTable sheet={sheet} /> : <p className="panel-pad muted">未找到工作表。</p>}
       {(preview.truncated || sheet?.truncated) && (
-        <p className="doc-note">
-          仅展示部分内容：最多20个工作表，每表200行、50列，超长内容截取。
-        </p>
+        <p className="doc-note">仅展示部分内容：最多20个工作表，每表200行、50列，超长内容截取。</p>
       )}
     </section>
   );

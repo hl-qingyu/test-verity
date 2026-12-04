@@ -12,7 +12,8 @@ class TerminalPolicyTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.work = Path(self.temp.name)
+        # macOS temp dirs are symlinks (/tmp, /var/folders -> /private/...); policy uses real paths.
+        self.work = Path(self.temp.name).resolve()
         self.policy = TerminalPolicy(
             self.work,
             {

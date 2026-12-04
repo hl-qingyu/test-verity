@@ -279,6 +279,8 @@ test('new review labels use original selected/latest filenames for requirement a
       './CaseGenerationNew': { GithubMaterial: 'github-material' },
       './PrototypeDirectoryFiles': { PrototypeDirectoryFiles: () => null },
       './PrototypeLinkPages': { PrototypeLinkPages: 'prototype-pages' },
+      './DialogDraftNotice': { DialogDraftNotice: () => null },
+      './dialogDrafts': loadModule(path.resolve(__dirname, '../src/dialogDrafts.ts'), { react }),
     };
   evaluateModule(code, (name) => stubs[name] || require(name), exports);
   const props = {

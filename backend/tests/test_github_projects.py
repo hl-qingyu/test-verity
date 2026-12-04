@@ -551,7 +551,14 @@ class GitHubProjectDatabaseTests(unittest.TestCase):
         directory_query = {"connection_id": own["id"], "github_id": 101, "ref": "main"}
         with patch(
             "app.integrations.github.code_scope",
-            return_value={"files": [{"path": "servers/api/main.py"}, {"path": "README.md"}]},
+            return_value={
+                "files": [
+                    {"path": "servers/api/main.py"},
+                    {"path": "README.md"},
+                    {"path": "web/dist/app.js"},
+                    {"path": "servers/node_modules/pkg/index.js"},
+                ]
+            },
         ) as read_scope:
             self.assertEqual(
                 self.client.get(directories_path, params=directory_query).json(),

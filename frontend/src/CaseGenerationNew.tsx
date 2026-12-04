@@ -17,6 +17,13 @@ import type { CaseList } from './caseApi';
 import type { User } from './Auth';
 import type { GenerationMaterial, GenerationRecord, GenerationSummary } from './generationPage';
 import { generationDetail, generationError } from './generationApi';
+import { DialogDraftNotice } from './DialogDraftNotice';
+import {
+  dialogDraftKey,
+  readDialogDraft,
+  useDialogDraft,
+  useDialogDraftSync,
+} from './dialogDrafts';
 
 export function GithubMaterial({
   projectId,
@@ -128,6 +135,18 @@ export function GithubMaterial({
 }
 const generationSteps = ['名称与模式', '资料与版本', '范围', '确认'];
 
+// Typed fields and options only; baseline, materials, cases and risk reports are picked again.
+const generationDraftDefaults = {
+  title: '',
+  mode: 'INITIAL' as 'INITIAL' | 'UPDATE',
+  scope: '完整所选资料',
+  scopeText: '',
+  caseScope: '不对照已有用例',
+  reference: false,
+  focus: '',
+};
+type NewGenerationDraft = typeof generationDraftDefaults;
+
 export function CaseGenerationNew({
   projectId,
   user,
@@ -160,21 +179,36 @@ export function CaseGenerationNew({
     setStep(next);
     stepHeading.current?.focus();
   }
-  const [title, setTitle] = useState(''),
-    [mode, setMode] = useState<'INITIAL' | 'UPDATE'>('INITIAL'),
+  const draftKey = dialogDraftKey('new-generation', projectId);
+  const restored = {
+    ...generationDraftDefaults,
+    ...readDialogDraft<NewGenerationDraft>(draftKey),
+  };
+  const [title, setTitle] = useState(restored.title),
+    [mode, setMode] = useState<'INITIAL' | 'UPDATE'>(restored.mode),
     [baselineId, setBaseline] = useState(''),
     [picked, setPicked] = useState<GenerationMaterial[]>([]),
-    [scope, setScope] = useState('完整所选资料'),
-    [scopeText, setScopeText] = useState(''),
-    [caseScope, setCaseScope] = useState('不对照已有用例'),
+    [scope, setScope] = useState(restored.scope),
+    [scopeText, setScopeText] = useState(restored.scopeText),
+    [caseScope, setCaseScope] = useState(restored.caseScope),
     [category, setCategory] = useState(''),
     [caseIds, setIds] = useState<number[]>([]),
     [caseQuery, setCaseQuery] = useState(''),
     [pageSize, setPageSize] = useState(20),
     [casePage, setCasePage] = useState(1),
-    [reference, setReference] = useState(false),
-    [focus, setFocus] = useState(''),
+    [reference, setReference] = useState(restored.reference),
+    [focus, setFocus] = useState(restored.focus),
     [error, setError] = useState('');
+  const typed: NewGenerationDraft = { title, mode, scope, scopeText, caseScope, reference, focus };
+  function discardDraft() {
+    setTitle(generationDraftDefaults.title);
+    setMode(generationDraftDefaults.mode);
+    setScope(generationDraftDefaults.scope);
+    setScopeText(generationDraftDefaults.scopeText);
+    setCaseScope(generationDraftDefaults.caseScope);
+    setReference(generationDraftDefaults.reference);
+    setFocus(generationDraftDefaults.focus);
+  }
   const [preparing, setPreparing] = useState(false),
     submitting = useRef(false),
     request = useRef<{ signature: string; id: string } | null>(null),
@@ -325,7 +359,7 @@ export function CaseGenerationNew({
     setPreparing(true);
     setError('');
     try {
-      await onCreate({
+      const created = await onCreate({
         riskReportIds: reference ? [Number(riskId)] : [],
         id: request.current.id,
         projectId,
@@ -366,6 +400,7 @@ export function CaseGenerationNew({
         ],
         outcome: '',
       });
+      if (created) draft.clear();
     } catch (e) {
       setError(generationError(e, onSessionEnd));
     } finally {
@@ -373,6 +408,13 @@ export function CaseGenerationNew({
       setPreparing(false);
     }
   }
+  // Draft hooks come last so the dialog's existing hook order is unchanged.
+  const draft = useDialogDraft<NewGenerationDraft>(draftKey);
+  useDialogDraftSync(
+    draft,
+    typed,
+    JSON.stringify(typed) !== JSON.stringify(generationDraftDefaults),
+  );
   return (
     <CaseDialog
       title="新建用例生成"
@@ -404,6 +446,9 @@ export function CaseGenerationNew({
       }
     >
       <Form id={formId} onSubmit={submit} aria-busy={inFlight}>
+        {step === 0 && (
+          <DialogDraftNotice draft={draft} disabled={inFlight} onDiscard={discardDraft} />
+        )}
         {inFlight && (
           <p className="notice" role="status">
             <span className="generation-spinner" aria-hidden="true" /> 正在准备并启动生成任务…

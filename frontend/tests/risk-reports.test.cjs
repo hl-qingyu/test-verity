@@ -269,7 +269,11 @@ test('catalog risk groups coverage warnings and shows the actual function mismat
   let state = 0;
   const { CatalogRiskDialog } = load(path.resolve(__dirname, '../src/RiskReports.tsx'), {
     ...React,
-    useState: (initial) => [state++ === 4 ? expanded : initial, () => {}],
+    // The first two useState calls belong to the handling draft (saved draft, restored flag).
+    useState: (initial) => [
+      state++ === 6 ? expanded : typeof initial === 'function' ? initial() : initial,
+      () => {},
+    ],
     useEffect: () => {},
   });
   const markup = renderToStaticMarkup(
@@ -453,7 +457,12 @@ test('human handling sends revision and conclusion without rewriting the report'
     path.resolve(__dirname, '../src/RiskReports.tsx'),
     {
       ...React,
-      useState: (initial) => [['RESOLVED', '已核对产品补充规则。'][index++] ?? initial, () => {}],
+      // Slots 0–1 are the handling draft; status and note follow.
+      useState: (initial) => [
+        [undefined, undefined, 'RESOLVED', '已核对产品补充规则。'][index++] ??
+          (typeof initial === 'function' ? initial() : initial),
+        () => {},
+      ],
       useEffect() {},
       useRef: (value) => ({ current: value }),
     },

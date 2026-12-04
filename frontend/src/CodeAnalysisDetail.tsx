@@ -13,6 +13,8 @@ import {
   parseCodeDetail,
 } from './codeAnalysisApi';
 import type { CodeDetail, CodeEvidence, CodeFinding, CodeHandlingState } from './codeAnalysisApi';
+import { DialogDraftNotice } from './DialogDraftNotice';
+import { dialogDraftKey, useHandlingDraft } from './dialogDrafts';
 
 export function EvidenceCard({
   evidence,
@@ -63,8 +65,12 @@ export function CodeFindingDetail({
   onSessionEnd: () => void;
 }) {
   const current = record.handling[finding.key],
-    [status, setStatus] = useState<CodeHandlingState>(current?.status || 'PENDING'),
-    [note, setNote] = useState(current?.note || ''),
+    handling = useHandlingDraft<CodeHandlingState>(
+      dialogDraftKey('code', record.id, finding.key, record.revision),
+      current?.status || 'PENDING',
+      current?.note || '',
+    ),
+    { state: status, setState: setStatus, note, setNote } = handling,
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const controller = useRef(new AbortController()),
@@ -107,6 +113,7 @@ export function CodeFindingDetail({
           }),
         },
       );
+      handling.draft.clear();
       if (!controller.current.signal.aborted) onSaved(result);
     } catch (reason) {
       if (!controller.current.signal.aborted) setError(codeError(reason, onSessionEnd));
@@ -126,6 +133,7 @@ export function CodeFindingDetail({
       className="code-analysis-dialog requirement-ui"
     >
       <div className="code-finding-detail">
+        <DialogDraftNotice draft={handling.draft} disabled={busy} onDiscard={handling.reset} />
         <div className="row code-finding-badges">
           <span className="badge">{finding.category}</span>
           <span className={`badge ${finding.severity === 'HIGH' ? 'red' : 'orange'}`}>

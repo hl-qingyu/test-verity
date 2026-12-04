@@ -11,6 +11,13 @@ import { PrototypeLinkPages } from './PrototypeLinkPages';
 import type { LinkSelection } from './PrototypeLinkPages';
 import { parseRiskAnalysisTask, riskError, riskOptions } from './riskApi';
 import type { MaterialOption, RiskAnalysisTask } from './riskApi';
+import { DialogDraftNotice } from './DialogDraftNotice';
+import {
+  dialogDraftKey,
+  readDialogDraft,
+  useDialogDraft,
+  useDialogDraftSync,
+} from './dialogDrafts';
 
 export function StartAnalysis({
   project,
@@ -42,8 +49,15 @@ export function StartAnalysis({
         .map((s) => [s.document_id, { paths: s.paths, snapshot: s.snapshot }]),
     ),
   );
-  const [title, setTitle] = useState(retry ? `${retry.title} · 重新分析` : '');
-  const [focus, setFocus] = useState(retry?.focus || '');
+  // Name and focus only; materials and versions are picked again (a retry keeps its own picks).
+  const initialTyped = {
+    title: retry ? `${retry.title} · 重新分析` : '',
+    focus: retry?.focus || '',
+  };
+  const draftKey = dialogDraftKey('new-risk-analysis', project, retry?.id);
+  const savedTyped = readDialogDraft<typeof initialTyped>(draftKey);
+  const [title, setTitle] = useState(savedTyped?.title ?? initialTyped.title);
+  const [focus, setFocus] = useState(savedTyped?.focus ?? initialTyped.focus);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [ai, setAi] = useState('正在读取个人AI配置…');
@@ -144,7 +158,9 @@ export function StartAnalysis({
           ai_preference_version: aiSelection?.preference_version,
         }),
       });
-      onStarted(parseRiskAnalysisTask(raw));
+      const task = parseRiskAnalysisTask(raw);
+      draft.clear();
+      onStarted(task);
     } catch (reason) {
       setError(riskError(reason, onSessionEnd));
     } finally {
@@ -244,6 +260,13 @@ export function StartAnalysis({
     );
   }
   const [step, setStep] = useState(0);
+  // Draft hooks come last so the dialog's existing hook order is unchanged.
+  const draft = useDialogDraft<typeof initialTyped>(draftKey);
+  useDialogDraftSync(
+    draft,
+    { title, focus },
+    title !== initialTyped.title || focus !== initialTyped.focus,
+  );
   return (
     <CaseDialog
       iconName="stars"
@@ -293,6 +316,14 @@ export function StartAnalysis({
             hidden={step !== 0}
             disabled={busy || step !== 0}
           >
+            <DialogDraftNotice
+              draft={draft}
+              disabled={busy}
+              onDiscard={() => {
+                setTitle(initialTyped.title);
+                setFocus(initialTyped.focus);
+              }}
+            />
             <label className="field-label">
               <span className="field-caption">会话名称</span>
               <input
