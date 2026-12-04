@@ -8,6 +8,7 @@ export async function postEncrypted(
   path: string,
   payload: Record<string, unknown>,
   timeout = 15000,
+  signal?: AbortSignal,
 ): Promise<Response> {
   if (!globalThis.crypto?.subtle) {
     throw new Error('当前环境无法安全提交密码，请使用HTTPS或本机地址。');
@@ -17,7 +18,9 @@ export async function postEncrypted(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ path }),
     cache: 'no-store',
-    signal: AbortSignal.timeout(10000),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(10000)])
+      : AbortSignal.timeout(10000),
   });
   if (!challengeResponse.ok) return challengeResponse;
   const challenge: Challenge = await challengeResponse.json();
@@ -52,6 +55,8 @@ export async function postEncrypted(
       iv: base64(iv.buffer),
       ciphertext: base64(ciphertext),
     }),
-    signal: AbortSignal.timeout(timeout),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(timeout)])
+      : AbortSignal.timeout(timeout),
   });
 }

@@ -306,7 +306,7 @@ def test_configuration(
 
 
 def discover_models(payload: ModelDiscoveryInput, actor: UserAccount, db: Session) -> dict:
-    connection = db.get(AIConnection, actor.id)
+    connection = connection_for(actor, db, payload.call_mode)
     check_version(connection, payload.version)
     key = resolve_key(payload, connection)
     db.rollback()

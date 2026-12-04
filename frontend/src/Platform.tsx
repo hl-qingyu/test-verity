@@ -53,7 +53,11 @@ export function Platform({
           ))}
         </nav>
         {tab === 'general' ? (
-          <AIService onSessionEnd={onSessionEnd} onDirtyChange={setAiDirty} />
+          <AIService
+            isAdmin={user.platform_role === 'ADMIN'}
+            onSessionEnd={onSessionEnd}
+            onDirtyChange={setAiDirty}
+          />
         ) : tab === 'github' ? (
           <GitHubConnections onSessionEnd={onSessionEnd} />
         ) : user.platform_role !== 'ADMIN' ? (

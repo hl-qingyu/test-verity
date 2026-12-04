@@ -145,8 +145,10 @@ def _inspect(executable: Path | None, file_revision=None, node: Path | None = No
     return result
 
 
-def runtime_status() -> dict:
+def runtime_status(*, refresh_version=False) -> dict:
     settings = Settings()
+    if refresh_version:
+        _inspect.cache_clear()
     executable = settings.ai_cli_executable
     try:
         info = executable.stat() if executable else None

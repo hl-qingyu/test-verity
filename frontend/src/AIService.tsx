@@ -6,6 +6,7 @@ import type { FormEvent } from 'react';
 import { apiRequest, encryptedRequest, apiErrorMessage } from './api/http';
 
 import { CaseDialog } from './CaseDialog';
+import { CLICompatibility } from './CLICompatibility';
 import { useBlocker } from 'react-router-dom';
 import { callModeName, parseAISettings } from './aiConfiguration';
 import type { AISettings, CallMode, Configuration } from './aiConfiguration';
@@ -44,9 +45,11 @@ const modelMessages = {
 };
 
 export function AIService({
+  isAdmin,
   onSessionEnd,
   onDirtyChange,
 }: {
+  isAdmin?: boolean;
   onSessionEnd: () => void;
   onDirtyChange?: (value: boolean) => void;
 }) {
@@ -149,6 +152,7 @@ export function AIService({
                   ? '可测试连接，业务调用未启用。'
                   : '当前仅可保存配置，业务调用未启用。')}
             </p>
+            {isAdmin && <CLICompatibility onSessionEnd={onSessionEnd} />}
             <ConnectionForm
               key={mode}
               mode={mode}
@@ -248,40 +252,54 @@ function ConnectionForm({
   const [models, setModels] = useState<string[]>([]);
   const [modelNotice, setModelNotice] = useState('');
 
-  async function loadModels() {
-    if (busy) return;
-    setBusy(true);
-    setModelNotice('');
-    try {
-      const result = await encryptedRequest<unknown>(
-        '/api/ai-service/personal/models',
-        { base_url: url, api_key: key, version: configuration?.version || 0 },
-        20000,
-      );
-      if (
-        !result ||
-        typeof result !== 'object' ||
-        !('models' in result) ||
-        !Array.isArray(result.models) ||
-        result.models.length > 1000 ||
-        !result.models.every(
-          (value) => typeof value === 'string' && value.length > 0 && value.length <= 160,
-        )
-      )
-        throw new Error('ai_invalid_response');
-      setModels(result.models);
-      setModelNotice(
-        result.models.length
-          ? `已读取 ${result.models.length} 个模型 ID；选择后仍需测试连接。`
-          : '服务未返回模型 ID，请手动输入。',
-      );
-    } catch (error) {
-      setModels([]);
-      setModelNotice(apiErrorMessage(error, onSessionEnd, modelMessages));
-    } finally {
-      setBusy(false);
+  const version = configuration?.version || 0;
+  const savedUrl = configuration?.has_key ? configuration.base_url : undefined;
+  useEffect(() => {
+    setModels([]);
+    if (!url.trim().startsWith('https://') || (!key && url.replace(/\/+$/, '') !== savedUrl)) {
+      setModelNotice('填写服务地址和对应的 API Key 后自动读取模型列表。');
+      return;
     }
-  }
+    const controller = new AbortController();
+    setModelNotice('正在读取模型列表…');
+    async function loadModels() {
+      try {
+        const result = await encryptedRequest<unknown>(
+          '/api/ai-service/personal/models',
+          { base_url: url, api_key: key, version, call_mode: mode },
+          20000,
+          controller.signal,
+        );
+        if (
+          !result ||
+          typeof result !== 'object' ||
+          !('models' in result) ||
+          !Array.isArray(result.models) ||
+          result.models.length > 1000 ||
+          !result.models.every(
+            (value) => typeof value === 'string' && value.length > 0 && value.length <= 160,
+          )
+        )
+          throw new Error('ai_invalid_response');
+        if (controller.signal.aborted) return;
+        const selectableModels = result.models.filter((id) => !/^gpt-image(?:-|$)/i.test(id));
+        setModels(selectableModels);
+        setModelNotice(
+          selectableModels.length
+            ? `可选模型 ${selectableModels.length} 个，也可手动输入。`
+            : '暂无可选模型，请手动输入模型 ID。',
+        );
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setModelNotice(apiErrorMessage(error, onSessionEnd, modelMessages));
+      }
+    }
+    const timer = window.setTimeout(() => void loadModels(), 600);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [url, key, mode, savedUrl, version, onSessionEnd]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -375,6 +393,7 @@ function ConnectionForm({
             disabled={busy}
             onChange={(event) => {
               setUrl(event.target.value);
+              setKey('');
               setModels([]);
               setModelNotice('');
             }}
@@ -400,16 +419,6 @@ function ConnectionForm({
                 onError('');
               }}
             />
-            {mode === 'RESPONSES_API' && (
-              <button
-                type="button"
-                className="small"
-                disabled={busy || !url}
-                onClick={() => void loadModels()}
-              >
-                {busy ? '正在读取…' : '读取模型列表'}
-              </button>
-            )}
           </span>
           {modelNotice && (
             <span className="hint" role="status">

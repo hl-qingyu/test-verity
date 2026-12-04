@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, Request
 
-from app.api.dependencies import DB, Actor, check_origin, limit_login
+from app.api.dependencies import DB, Actor, Admin, check_origin, limit_login
 from app.api.encryption import EncryptedRequest, decrypt_payload
 from app.modules.ai import service
 from app.modules.ai.schemas import (
@@ -12,6 +12,11 @@ from app.modules.ai.schemas import (
 )
 
 router = APIRouter(prefix="/api/ai-service", tags=["ai-service"])
+
+
+@router.get("/cli/compatibility")
+def cli_compatibility(actor: Admin, request: Request) -> dict:
+    return request.app.state.cli_compatibility.report
 
 
 @router.get("")

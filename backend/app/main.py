@@ -13,6 +13,7 @@ from app.core.config import Settings
 from app.core.errors import AppError
 from app.core.logging import configure_logging
 from app.db.session import check_database
+from app.integrations.cli_compatibility import CompatibilityMonitor
 
 logger = logging.getLogger(__name__)
 
@@ -21,9 +22,14 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     Settings()
     handler = configure_logging("api")
+    monitor = CompatibilityMonitor()
+    app.state.cli_compatibility = monitor
+    monitor.thread.start()
     try:
         yield
     finally:
+        monitor.stop.set()
+        monitor.thread.join()
         logger.info("service_stopped service=api")
         logging.getLogger("app").removeHandler(handler)
         handler.close()

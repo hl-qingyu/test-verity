@@ -39,6 +39,7 @@ class ConnectionInput(BaseModel):
 
 class ModelDiscoveryInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    call_mode: CallMode = "RESPONSES_API"
     base_url: str = Field(min_length=1, max_length=500)
     api_key: SecretStr = Field(default=SecretStr(""), max_length=1024)
     version: int = Field(ge=0)

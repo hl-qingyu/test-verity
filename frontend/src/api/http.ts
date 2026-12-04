@@ -41,8 +41,9 @@ export async function encryptedRequest<T>(
   path: string,
   payload: Record<string, unknown>,
   timeoutMs = 190000,
+  signal?: AbortSignal,
 ): Promise<T> {
-  return responseJSON<T>(await postEncrypted(path, payload, timeoutMs));
+  return responseJSON<T>(await postEncrypted(path, payload, timeoutMs, signal));
 }
 
 export function apiErrorMessage(
