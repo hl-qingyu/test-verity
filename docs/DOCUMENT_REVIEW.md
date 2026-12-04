@@ -67,11 +67,13 @@ ARCHITECTURE和CODE_STANDARDS已整理为现行规则，原来的累计内容分
 | [AI_RELAY_SUPPORT.md](AI_RELAY_SUPPORT.md) | 服务方排障材料，处理前重核现场，旧失败不代表当前状态 | 保留本文件 |
 | [LAN_TRIAL.md](LAN_TRIAL.md) | 仅局域网临时试用时查阅，不是正式部署方案 | 保留本文件 |
 
-## 待评审方案（1份）
+## 待评审方案（3份）
 
 | 文档 | 处理及用途 | 当前替代说明 |
 | --- | --- | --- |
 | [LOCAL_READ_ANALYSIS_DESIGN.md](LOCAL_READ_ANALYSIS_DESIGN.md) | 任意授权范围的按需读取未按此稿全面实现；当前CLI仅读取本任务固定输入，不能混为同一能力 | 保留本文件 |
+| [TRACEABILITY_MATRIX_DESIGN.md](TRACEABILITY_MATRIX_DESIGN.md) | 需求-用例-代码追溯矩阵 v0.1；仅方案，未改原型、代码或数据库，第1–5项待确认 | 保留本文件 |
+| [SCRIPT_GENERATION_DESIGN.md](SCRIPT_GENERATION_DESIGN.md) | 已审核用例生成 pytest/Playwright 脚本草稿 v0.1；接口清单与脚本生成两步，平台不执行脚本；仅方案，第1–5项待确认 | 保留本文件 |
 
 ## 已确认待实施方案
 
