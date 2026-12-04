@@ -887,7 +887,11 @@ function ChangeWorkspace({
                     )}
                   </div>
                 )}
-                <div className="tabs change-result-tabs analysis-result-tabs" role="tablist" aria-label="变更结果">
+                <div
+                  className="tabs change-result-tabs analysis-result-tabs"
+                  role="tablist"
+                  aria-label="变更结果"
+                >
                   {(Object.entries(changeTabs) as [ChangeTab, string][]).map(
                     ([key, name], i, entries) => (
                       <button

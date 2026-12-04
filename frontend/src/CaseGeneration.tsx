@@ -1553,7 +1553,11 @@ export function GenerationWorkspace({
                     />
                   </div>
                 )}
-                <div className="tabs change-result-tabs analysis-result-tabs" role="tablist" aria-label="生成结果">
+                <div
+                  className="tabs change-result-tabs analysis-result-tabs"
+                  role="tablist"
+                  aria-label="生成结果"
+                >
                   {(Object.entries(generationTabs) as [GenerationTab, string][]).map(
                     ([key, name], i, list) => (
                       <button

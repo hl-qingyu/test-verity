@@ -236,7 +236,12 @@ export function GitVersionPicker({
               placeholder="提交说明、分支、Tag或SHA"
             />
           </label>
-          <div className="git-version-list" role="group" tabIndex={0} aria-label={`${label}版本列表`}>
+          <div
+            className="git-version-list"
+            role="group"
+            tabIndex={0}
+            aria-label={`${label}版本列表`}
+          >
             {visible.map((x, i) => (
               <button
                 type="button"
