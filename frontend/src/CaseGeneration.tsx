@@ -1223,6 +1223,7 @@ export function GenerationWorkspace({
   function card(s: GenerationRecord['suggestions'][number]) {
     const h = record ? currentHandling(record, s) : undefined,
       d = h?.draft || s.design;
+    const title = d.title || '标题待补充';
     return (
       <article className="code-finding" key={s.key}>
         <div className="between">
@@ -1236,7 +1237,7 @@ export function GenerationWorkspace({
           <label className="check-label">
             <input
               type="checkbox"
-              aria-label={`选择建议 ${s.key}`}
+              aria-label={`选择建议 ${title}`}
               checked={chosen.includes(s.key)}
               disabled={!record || !generationReady(record, s)}
               onChange={(e) =>
@@ -1248,9 +1249,7 @@ export function GenerationWorkspace({
             选择
           </label>
         </div>
-        <h3>
-          {s.key} · {d.title}
-        </h3>
+        <h3>{title}</h3>
         <p>{s.reason}</p>
         <div className="code-finding-chain">
           <span>{s.function}</span>
