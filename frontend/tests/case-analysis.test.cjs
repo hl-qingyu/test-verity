@@ -332,6 +332,7 @@ test('new review labels use original selected/latest filenames for requirement a
       if (!node || typeof node !== 'object') return;
       nodes.push(node);
       walk(node.props?.children);
+      walk(node.props?.footer);
     }
     walk(exports.CaseAnalysisNew(props));
     return nodes;
@@ -355,6 +356,18 @@ test('new review labels use original selected/latest filenames for requirement a
     assert.equal(prepared.length, 0);
   }
   await nodes.find((n) => n.type === 'form').props.onSubmit({ preventDefault() {} });
+  await Promise.resolve();
+  assert.equal(prepared.length, 0);
+  nodes = render();
+  assert.ok(
+    nodes.some((n) => n.props?.role === 'alert' && String(n.props.children).includes('请确认')),
+  );
+  nodes
+    .find((n) => n.type === 'label' && String(n.props.children).includes('0条时确认'))
+    .props.children[0].props.onChange({ target: { checked: true } });
+  await render()
+    .find((n) => n.type === 'form')
+    .props.onSubmit({ preventDefault() {} });
   await Promise.resolve();
   assert.equal(prepared[0].materials[0].document_id, 8);
   assert.equal(prepared[0].materials[0].version, '81');

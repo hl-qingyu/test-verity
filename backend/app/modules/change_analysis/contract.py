@@ -74,7 +74,7 @@ class Mapping(Strict):
     mapping_id: Key
     before_unit_ids: Refs
     after_unit_ids: Refs
-    relation: Literal["MATCH", "RENAME", "SPLIT", "MERGE", "CANDIDATE"]
+    relation: Literal["MATCH", "RENAME", "SPLIT", "MERGE", "CANDIDATE", "CANDIDATE_NEW"]
     confirmed: bool
     note: Text
 
@@ -95,9 +95,11 @@ class Diff(Strict):
 class Pair(Strict):
     pair_id: Key
     name: Annotated[str, Field(min_length=1, max_length=1000)]
-    before_ref: Key
+    before_ref: Key | Literal[""]
     after_ref: Key
-    update_mode: Literal["FULL_REPLACEMENT", "INCREMENTAL_SUPPLEMENT", "CODE_SNAPSHOT"]
+    update_mode: Literal[
+        "FULL_REPLACEMENT", "INCREMENTAL_SUPPLEMENT", "CODE_SNAPSHOT", "NEW_REQUIREMENT"
+    ]
     scope: Refs
     scope_confirmed: bool
     unit_mappings: list[Mapping]
@@ -147,7 +149,7 @@ class AnalysisInput(Identity):
     targets: list[Target] = Field(min_length=1, max_length=3)
     focus: Text
     comparison_pairs: list[Pair] = Field(min_length=1, max_length=100)
-    snapshots: list[Snapshot] = Field(min_length=2, max_length=500)
+    snapshots: list[Snapshot] = Field(min_length=1, max_length=500)
     context_refs: Refs
     cases: list[Case]
     historical_items: list[History]
@@ -522,6 +524,21 @@ def validate_input(data):
                     last = seg.start_line + len(seg.text.split("\n")) - 1
     for p in pairs.values():
         require(p.scope_confirmed and p.scope and p.before_ref != p.after_ref)
+        if p.update_mode == "NEW_REQUIREMENT":
+            require(not p.before_ref and p.after_ref in snapshots and kind == "PROTOTYPE")
+            target = snapshots[p.after_ref]
+            require(
+                target.kind == kind and readable(target) and target.provenance.source_kind == "LINK"
+            )
+            require(not p.text_diffs and len(p.unit_mappings) == 1)
+            mapping = p.unit_mappings[0]
+            require(
+                not mapping.before_unit_ids
+                and mapping.after_unit_ids == [u.unit_id for u in target.units]
+            )
+            require(mapping.confirmed and mapping.relation == "CANDIDATE_NEW")
+            used.add(p.after_ref)
+            continue
         require(p.before_ref in snapshots and p.after_ref in snapshots)
         a, b = snapshots[p.before_ref], snapshots[p.after_ref]
         require(a.kind == b.kind == kind)
@@ -548,7 +565,7 @@ def validate_input(data):
         maps = index(p.unit_mappings, "mapping_id")
         diffs = index(p.text_diffs, "diff_id")
         for m in maps.values():
-            require(m.before_unit_ids and m.after_unit_ids)
+            require(m.before_unit_ids and m.after_unit_ids and m.relation != "CANDIDATE_NEW")
             refs(m.before_unit_ids, au)
             refs(m.after_unit_ids, bu)
             require(m.relation != "CANDIDATE" or not m.confirmed)
@@ -714,8 +731,13 @@ def validate_report(data, report):
         refs(c.mapping_refs, maps)
         refs(c.diff_refs, index(p.text_diffs, "diff_id"))
         require(all(evidence[x].pair_ref == c.pair_ref for x in c.evidence_refs))
+        if p.update_mode == "NEW_REQUIREMENT":
+            require(c.kind in {"ADD", "UNCERTAIN"})
         if c.evidence_state == "STATIC_SUPPORTED":
-            require({"BEFORE", "AFTER"} <= {evidence[x].side for x in c.evidence_refs})
+            require(
+                ({"AFTER"} if p.update_mode == "NEW_REQUIREMENT" else {"BEFORE", "AFTER"})
+                <= {evidence[x].side for x in c.evidence_refs}
+            )
             require(all(maps[x].confirmed for x in c.mapping_refs))
             require(c.kind != "UNCERTAIN")
         else:
@@ -915,6 +937,7 @@ def validate_report(data, report):
         (p.pair_id, side, ref, u.unit_id)
         for p in pairs.values()
         for side, ref in (("BEFORE", p.before_ref), ("AFTER", p.after_ref))
+        if ref
         for u in snapshots[ref].units
     }
     expected |= {

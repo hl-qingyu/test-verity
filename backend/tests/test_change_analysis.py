@@ -79,6 +79,63 @@ class ChangeContractTests(unittest.TestCase):
         cache.start()
         self.addCleanup(cache.stop)
 
+    def test_new_requirement_freezes_only_selected_target(self):
+        from app.modules.change_analysis import comparison, model_view
+
+        url = "https://prototype.geekuat.com/p/Test/"
+        row = SimpleNamespace(
+            id=1,
+            kind="LINK",
+            name="新功能",
+            purpose="PROTOTYPE",
+            repository_id=None,
+            path="",
+            url=url,
+        )
+        pair = {
+            "kind": "LINK_PROTOTYPE",
+            "source_id": 1,
+            "baseline_report_id": None,
+            "paths": ["new.html"],
+            "snapshot": "a" * 64,
+            "url": url,
+            "update_mode": "NEW_REQUIREMENT",
+        }
+        raw = {
+            "mode": "PROTOTYPE_CHANGE",
+            "targets": ["BUSINESS_IMPACT"],
+            "focus": "",
+            "confirmed": True,
+            "pairs": [pair],
+            "sources": [],
+            "materials": [],
+            "case_ids": [],
+            "case_versions": {},
+            "historical_items": [],
+        }
+        with (
+            patch.object(sources.documents, "access"),
+            patch.object(sources, "document", return_value=row),
+            patch.object(
+                sources.prototypes,
+                "link_pages",
+                return_value={
+                    "snapshot_ref": "body-hash",
+                    "segments": [{"location": "new.html", "text": "新需求正文"}],
+                },
+            ) as pages,
+            patch.object(sources, "link_baseline") as baseline,
+        ):
+            data, bindings, _ = sources.prepare(1, str(uuid4()), raw, object(), MagicMock())
+        baseline.assert_not_called()
+        self.assertEqual(pages.call_args.args[2], ["new.html"])
+        self.assertEqual(len(data["snapshots"]), 1)
+        self.assertTrue(comparison.has_changes(data, bindings))
+        view = model_view.build(data, "CODEX_EXEC")
+        files = model_view.reading_files(data, view)
+        self.assertTrue(any("新需求正文" in f["text"] for f in files))
+        self.assertFalse(any(f["path"].startswith("before/") for f in files))
+
     def test_prototype_reads_reuse_verified_blobs_and_recheck_permissions(self):
         path, raw = "prototype/page.html", b"<p>fixed prototype</p>"
         sha = sources.github.blob_sha(raw)

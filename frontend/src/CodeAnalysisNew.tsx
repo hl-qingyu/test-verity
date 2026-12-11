@@ -412,6 +412,25 @@ export function NewCodeAnalysis({
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    const stepError =
+      step === 0 && !title.trim()
+        ? '请填写名称。'
+        : step === 0 && !targets.length
+          ? '请至少选择一个检查目标。'
+          : step === 1 &&
+              ![...codeCounts].some(([kind, count]) => kind !== 'PROTOTYPE' && count > 0)
+            ? '请至少选择一个实现代码文件。'
+            : step === 1 && targets.includes('FRONTEND_BACKEND_MISMATCH')
+              ? preflight.blocking
+              : step === 2 && materials.length !== readyMaterials.length
+                ? '请完成所选资料的版本及文件或页面范围。'
+                : step === 2
+                  ? preflight.blocking
+                  : '';
+    if (stepError) {
+      setError(stepError);
+      return;
+    }
     if (step < 3) {
       setError('');
       setStep(step + 1);
@@ -494,24 +513,31 @@ export function NewCodeAnalysis({
       wide
       className="code-analysis-dialog requirement-ui"
       footer={
-        <footer className="change-dialog-footer">
-          <button type="button" disabled={busy} onClick={onClose}>
-            取消
-          </button>
-          {step > 0 && (
-            <button type="button" disabled={busy} onClick={() => setStep(step - 1)}>
-              上一步
-            </button>
+        <>
+          {error && (
+            <p className="dialog-submit-alert" role="alert">
+              {error}
+            </p>
           )}
-          <button
-            type="submit"
-            form="code-analysis-new-form"
-            className="primary"
-            disabled={busy || (step === 3 && (!!preflight.blocking || !!options.ai.error_code))}
-          >
-            {busy ? '正在提交…' : step < 3 ? '下一步' : '开始分析'}
-          </button>
-        </footer>
+          <footer className="change-dialog-footer">
+            <button type="button" disabled={busy} onClick={onClose}>
+              取消
+            </button>
+            {step > 0 && (
+              <button type="button" disabled={busy} onClick={() => setStep(step - 1)}>
+                上一步
+              </button>
+            )}
+            <button
+              type="submit"
+              form="code-analysis-new-form"
+              className="primary"
+              disabled={busy || (step === 3 && (!!preflight.blocking || !!options.ai.error_code))}
+            >
+              {busy ? '正在提交…' : step < 3 ? '下一步' : '开始分析'}
+            </button>
+          </footer>
+        </>
       }
     >
       <Form id="code-analysis-new-form" onSubmit={(event) => void submit(event)}>
@@ -816,11 +842,6 @@ export function NewCodeAnalysis({
             )}
           </section>
         </fieldset>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
       </Form>
     </CaseDialog>
   );

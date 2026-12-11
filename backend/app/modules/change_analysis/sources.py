@@ -81,6 +81,9 @@ def recheck(project_id, metadata, actor, db, *, shared_snapshot=False):
     contract.require(raw["confirmed"], "change_scope_confirmation_required")
     for p in raw["pairs"]:
         kind = p["kind"]
+        new_requirement = p["update_mode"] == "NEW_REQUIREMENT"
+        if new_requirement:
+            contract.require(kind == "LINK_PROTOTYPE" and not p["baseline_report_id"])
         if kind in {"GITHUB_CODE", "LOCAL_CODE"}:
             contract.require(raw["mode"] == "CODE_CHANGE" and p["update_mode"] == "CODE_SNAPSHOT")
             code_sources.source_authorization(
@@ -159,12 +162,13 @@ def recheck(project_id, metadata, actor, db, *, shared_snapshot=False):
                     contract.require(
                         row.kind == "LINK"
                         and row.url == p["url"]
-                        and p["baseline_report_id"]
+                        and (new_requirement or p["baseline_report_id"])
                         and p["paths"]
                         and re.fullmatch(r"[0-9a-f]{64}", p["snapshot"]),
                         "change_link_baseline_required",
                     )
-                    link_baseline(project_id, p, actor, db)
+                    if not new_requirement:
+                        link_baseline(project_id, p, actor, db)
         if kind.startswith("GITHUB"):
             contract.require(
                 p["before_ref"] != p["after_ref"]
@@ -804,7 +808,8 @@ def prepare(project_id, request_id, raw, actor, db, *, shared_snapshot=False):
                 }
             )
         sides = []
-        for side in ("before", "after"):
+        new_requirement = p["update_mode"] == "NEW_REQUIREMENT"
+        for side in ("after",) if new_requirement else ("before", "after"):
             ref = f"p{n}-{side}"
             if p["kind"] == "DIRECTORY_PROTOTYPE":
                 s, binding, files = directory_snapshot(project_id, p, side, ref, actor, db)
@@ -869,6 +874,34 @@ def prepare(project_id, request_id, raw, actor, db, *, shared_snapshot=False):
                 )
             sides.append(s)
         data["snapshots"].extend(sides)
+        if new_requirement:
+            target = sides[0]
+            data["comparison_pairs"].append(
+                {
+                    "pair_id": f"p{n}",
+                    "name": row.name,
+                    "before_ref": "",
+                    "after_ref": target["snapshot_ref"],
+                    "update_mode": "NEW_REQUIREMENT",
+                    "scope": p["paths"],
+                    "scope_confirmed": True,
+                    "text_diffs": [],
+                    "unit_mappings": [
+                        {
+                            "mapping_id": "m0",
+                            "before_unit_ids": [],
+                            "after_unit_ids": ["pages"],
+                            "relation": "CANDIDATE_NEW",
+                            "confirmed": True,
+                            "note": "用户指定的新增需求页面范围",
+                        }
+                    ],
+                }
+            )
+            data["input_limitations"].append(
+                "分析新增功能的业务规则、验收条件及对现有功能的影响。以补充资料核实现有行为，缺少依据的影响列为待核实。未提供旧页面。"
+            )
+            continue
         data["comparison_pairs"].append(comparison(f"p{n}", *sides, p["update_mode"]))
     if raw["sources"]:
         context, cb, files = code_sources.prepare(

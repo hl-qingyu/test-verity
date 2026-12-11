@@ -337,11 +337,13 @@ function GithubPrototypePair({
   );
 }
 function LinkPrototypePair({
+  newRequirement,
   source,
   projectId,
   onChange,
   onSessionEnd,
 }: {
+  newRequirement: boolean;
   source: PrototypeSource;
   projectId: number;
   onChange: (pair: ChangePair) => void;
@@ -368,9 +370,10 @@ function LinkPrototypePair({
       name: source.name,
       before: old?.ref || '',
       after: next.snapshot ? `当前页面目录 ${next.snapshot}（正文未固定）` : '',
-      update: '原型链接 · 旧固定正文对新页面范围',
-      scope:
-        old && next.paths.length
+      update: newRequirement ? '新增需求' : '原型链接 · 旧固定正文对新页面范围',
+      scope: newRequirement
+        ? next.paths
+        : old && next.paths.length
           ? [...old.scope.map((s) => `旧：${s}`), ...next.paths.map((s) => `新：${s}`)]
           : [],
       selection: {
@@ -380,7 +383,7 @@ function LinkPrototypePair({
         paths: next.paths,
         snapshot: next.snapshot,
         url: source.url || '',
-        update_mode: 'FULL_REPLACEMENT',
+        update_mode: newRequirement ? 'NEW_REQUIREMENT' : 'FULL_REPLACEMENT',
       },
     });
   }
@@ -438,44 +441,50 @@ function LinkPrototypePair({
   return (
     <section className="evidence">
       <p className="hint mono">{source.url}</p>
-      <h3>旧基准 · 已保存页面快照</h3>
-      <button
-        type="button"
-        className="small mt"
-        disabled={busy || (page > 0 && !more)}
-        onClick={() => void readReports()}
-      >
-        {busy ? '加载中…' : page ? '更多报告' : '读取已有报告'}
-      </button>
-      <FormSelect
-        label="选择含该链接旧正文的报告"
-        value={reportId}
-        disabled={busy}
-        options={[
-          { value: '', label: '请选择已有报告' },
-          ...reports.map((r) => ({
-            value: String(r.id),
-            label: `#${r.id} · ${r.title} · ${new Date(r.created_at).toLocaleString()}`,
-          })),
-        ]}
-        onChange={(v) => void choose(v)}
-      />
-      {baseline ? (
+      {!newRequirement && (
         <>
-          <p className="hint mono">{baseline.ref}</p>
-          <details>
-            <summary>旧页面正文位置 · {baseline.scope.length}项</summary>
-            {baseline.scope.map((s, i) => (
-              <p className="hint" key={i}>
-                {s}
-              </p>
-            ))}
-          </details>
+          <h3>旧基准 · 已保存页面快照</h3>
+          <button
+            type="button"
+            className="small mt"
+            disabled={busy || (page > 0 && !more)}
+            onClick={() => void readReports()}
+          >
+            {busy ? '加载中…' : page ? '更多报告' : '读取已有报告'}
+          </button>
+          <FormSelect
+            label="选择含该链接旧正文的报告"
+            value={reportId}
+            disabled={busy}
+            options={[
+              { value: '', label: '请选择已有报告' },
+              ...reports.map((r) => ({
+                value: String(r.id),
+                label: `#${r.id} · ${r.title} · ${new Date(r.created_at).toLocaleString()}`,
+              })),
+            ]}
+            onChange={(v) => void choose(v)}
+          />
+          {baseline ? (
+            <>
+              <p className="hint mono">{baseline.ref}</p>
+              <details>
+                <summary>旧页面正文位置 · {baseline.scope.length}项</summary>
+                {baseline.scope.map((s, i) => (
+                  <p className="hint" key={i}>
+                    {s}
+                  </p>
+                ))}
+              </details>
+            </>
+          ) : (
+            <p className="hint">
+              没有实际保存的旧正文不能比较；相同URL或目录哈希不能充当旧页面快照。
+            </p>
+          )}
         </>
-      ) : (
-        <p className="hint">没有实际保存的旧正文不能比较；相同URL或目录哈希不能充当旧页面快照。</p>
       )}
-      <h3 className="mt">新目标 · 当前页面</h3>
+      <h3 className="mt">{newRequirement ? '新增需求页面' : '新目标 · 当前页面'}</h3>
       <PrototypeLinkPages
         projectId={projectId}
         documentId={source.id}
@@ -492,7 +501,7 @@ function LinkPrototypePair({
           {error}
         </p>
       )}
-      <p className="hint mt">页面正文固定与差异比较待接入；当前仅可选择页面目录。</p>
+      <p className="hint mt">开始分析时固定所选页面正文。</p>
     </section>
   );
 }
@@ -535,6 +544,7 @@ export function ChangePrototypeSources({
       });
     return () => c.abort();
   }, [projectId, onSessionEnd]);
+  const [scenario, setScenario] = useState('VERSION');
   function update(id: number, pair: ChangePair | null) {
     const next = { ...chosen };
     if (pair) next[id] = pair;
@@ -562,12 +572,29 @@ export function ChangePrototypeSources({
           </button>
         ))}
       </div>
+      {mode === 'LINK' && (
+        <FormSelect
+          label="分析场景"
+          value={scenario}
+          options={[
+            { value: 'VERSION', label: '版本对比' },
+            { value: 'NEW', label: '新增需求' },
+          ]}
+          onChange={(v) => {
+            setScenario(v);
+            setChosen({});
+            onChange([]);
+          }}
+        />
+      )}
       <p className="hint mt">
         {mode === 'DIRECTORY'
           ? '比较本地目录资料的两个固定版本和所选文件。'
           : mode === 'GITHUB'
             ? '比较固定旧、新提交的原型文件。'
-            : '比较旧报告实际保存的页面正文与本次选择的新页面范围。'}
+            : scenario === 'NEW'
+              ? '选择新增需求页面，可在下一步补充现有功能资料。'
+              : '比较旧报告实际保存的页面正文与本次选择的新页面范围。'}
       </p>
       {busy && <p className="hint">加载已登记原型来源…</p>}
       {error && (
@@ -620,6 +647,7 @@ export function ChangePrototypeSources({
                 />
               ) : (
                 <LinkPrototypePair
+                  newRequirement={scenario === 'NEW'}
                   source={source}
                   projectId={projectId}
                   onChange={(pair) => update(source.id, pair)}

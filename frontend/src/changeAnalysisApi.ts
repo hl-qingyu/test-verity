@@ -400,9 +400,14 @@ export function parseChangeDetail(v: unknown, projectId: number): PageChangeReco
   }
   const pairs = values(input.comparison_pairs).map((p) => ({
     name: string(p.name),
-    before: version(p.before_ref),
+    before: p.update_mode === 'NEW_REQUIREMENT' ? '无旧基线' : version(p.before_ref),
     after: version(p.after_ref),
-    update: p.update_mode === 'INCREMENTAL_SUPPLEMENT' ? '增量补充' : '完整固定版本对比',
+    update:
+      p.update_mode === 'NEW_REQUIREMENT'
+        ? '新增需求'
+        : p.update_mode === 'INCREMENTAL_SUPPLEMENT'
+          ? '增量补充'
+          : '完整固定版本对比',
     scope: strings(p.scope),
   }));
   return {
@@ -421,7 +426,12 @@ export function parseChangeDetail(v: unknown, projectId: number): PageChangeReco
           name: `来源 #${p.source_id}`,
           before: optional(p.before_ref) || `版本 #${p.before_version_id || '待固定'}`,
           after: optional(p.after_ref) || `版本 #${p.after_version_id || '待固定'}`,
-          update: p.update_mode === 'INCREMENTAL_SUPPLEMENT' ? '增量补充' : '固定版本对比',
+          update:
+            p.update_mode === 'NEW_REQUIREMENT'
+              ? '新增需求'
+              : p.update_mode === 'INCREMENTAL_SUPPLEMENT'
+                ? '增量补充'
+                : '固定版本对比',
           scope: strings(p.paths),
         })),
     targets: strings(d.targets).map((t) => changeTargets[t] || t),

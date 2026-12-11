@@ -158,6 +158,7 @@ def reading_files(data: dict, view: dict) -> list[dict]:
         (f"{side}/pair-{number:03d}", snapshots[pair[f"{side}_ref"]])
         for number, pair in enumerate(data["comparison_pairs"], 1)
         for side in ("before", "after")
+        if pair[f"{side}_ref"]
     ]
     scopes.extend(
         (f"context/source-{number:03d}", snapshots[ref])

@@ -70,7 +70,7 @@ export type ChangeSelection = {
     | 'GITHUB_PROTOTYPE'
     | 'LINK_PROTOTYPE';
   source_id: number;
-  update_mode: 'FULL_REPLACEMENT' | 'INCREMENTAL_SUPPLEMENT' | 'CODE_SNAPSHOT';
+  update_mode: 'FULL_REPLACEMENT' | 'INCREMENTAL_SUPPLEMENT' | 'CODE_SNAPSHOT' | 'NEW_REQUIREMENT';
   source_version?: number;
   connection_id?: number;
   before_ref?: string;
@@ -160,7 +160,15 @@ export function changeScopeError(
   contextKinds: { kind: string; targetFiles: number }[] = [],
 ) {
   if (!targets.length) return '请至少选择一个分析目标。';
-  if (!pairs.length || pairs.some((p) => !p.before || !p.after || !p.scope.length))
+  if (
+    !pairs.length ||
+    pairs.some(
+      (p) =>
+        (!p.before && p.selection?.update_mode !== 'NEW_REQUIREMENT') ||
+        !p.after ||
+        !p.scope.length,
+    )
+  )
     return '请选择实际可用的新旧固定版本和范围。';
   if (pairs.some((p) => p.before === p.after))
     return '新旧版本相同，请选择不同基准；无差异不创建记录。';

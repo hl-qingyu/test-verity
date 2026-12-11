@@ -36,7 +36,9 @@ class PairSelection(Request):
         "LINK_PROTOTYPE",
     ]
     source_id: int = Field(gt=0)
-    update_mode: Literal["FULL_REPLACEMENT", "INCREMENTAL_SUPPLEMENT", "CODE_SNAPSHOT"]
+    update_mode: Literal[
+        "FULL_REPLACEMENT", "INCREMENTAL_SUPPLEMENT", "CODE_SNAPSHOT", "NEW_REQUIREMENT"
+    ]
     source_version: int | None = Field(default=None, gt=0)
     connection_id: int | None = Field(default=None, gt=0)
     before_ref: str = Field(default="", max_length=200)

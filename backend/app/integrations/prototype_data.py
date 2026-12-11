@@ -95,7 +95,10 @@ class RegistryReader:
                 if not re.fullmatch(r"[\w$*.-]+", key) or key in result:
                     reject()
                 self.take(":")
-                result[key] = self.value(depth + 1)
+                if key == "items" and self.peek() == "window":
+                    result[key] = self.annotation_items()
+                else:
+                    result[key] = self.value(depth + 1)
                 if self.accept("}"):
                     break
                 self.take(",")
@@ -115,6 +118,29 @@ class RegistryReader:
                 reject()
             result += other
         return result
+
+    def annotation_items(self):
+        for token in ("window", ".", "PROTOTYPE_ANNOTATIONS", "["):
+            self.take(token)
+        filename = self.take()
+        if filename[0] not in "\"'`":
+            reject()
+        self.take("]")
+        self.take("[")
+        index = self.take()
+        for token in ("]", ".", "items"):
+            self.take(token)
+        notes = self.registries.get("PROTOTYPE_ANNOTATIONS")
+        blocks = notes.get(string(filename)) if isinstance(notes, dict) else None
+        if not isinstance(blocks, list) or not re.fullmatch(r"0|[1-9][0-9]*", index):
+            reject()
+        if int(index) >= len(blocks):
+            reject()
+        block = blocks[int(index)]
+        items = block.get("items") if isinstance(block, dict) else None
+        if not isinstance(items, list) or any(not isinstance(item, str) for item in items):
+            reject()
+        return items
 
     def registry(self):
         self.take("window")

@@ -426,6 +426,7 @@ export function ChangeAnalysisNew({
   const contextMaterials = options.materials
     .filter((m) => ['FILE', 'DIRECTORY'].includes(m.kind) && m.versions.length)
     .map((m) => ({ ...m, versions: [...m.versions].sort((a, b) => b.number - a.number) }));
+  const [step, setStep] = useState(0);
   const materialPairs: ChangePair[] = groups.map((g) => {
     const old = materials.find((x) => x.id === g.beforeDoc),
       next = materials.find((x) => x.id === g.afterDoc),
@@ -469,7 +470,7 @@ export function ChangeAnalysisNew({
             mode,
             pairs,
             targets,
-            confirmed,
+            step < 3 || confirmed,
             context.length > 0,
             Object.values(contextSources).map((s) => ({
               kind: s.repositoryKind,
@@ -494,6 +495,41 @@ export function ChangeAnalysisNew({
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    if (step === 0 && (!title.trim() || !targets.length)) {
+      setError(!title.trim() ? '请填写名称。' : '请至少选择一个分析目标。');
+      return;
+    }
+    if (step === 1) {
+      const scopeProblem = changeScopeError(mode, pairs, targets, true, true).trim();
+      if (
+        !pairs.length ||
+        pairs.some(
+          (p) =>
+            !p.after ||
+            !p.scope.length ||
+            (!p.before && p.selection?.update_mode !== 'NEW_REQUIREMENT') ||
+            p.before === p.after,
+        )
+      ) {
+        setError(
+          pairs.some((p) => p.selection?.update_mode === 'NEW_REQUIREMENT')
+            ? '请选择新增需求页面。'
+            : scopeProblem,
+        );
+        return;
+      }
+      if (
+        mode === 'REQUIREMENT_CHANGE' &&
+        groups.some((g) => g.comparison === 'SUPPLEMENT' && g.beforeDoc === g.afterDoc)
+      ) {
+        setError('两份文件配对需选择不同文件。');
+        return;
+      }
+    }
+    if (step === 2 && problem && problem !== '请核对并确认新旧范围对应关系。') {
+      setError(problem);
+      return;
+    }
     if (step < 3) {
       setError('');
       setStep(step + 1);
@@ -567,7 +603,6 @@ export function ChangeAnalysisNew({
       if (!submitController.current.signal.aborted) setBusy(false);
     }
   }
-  const [step, setStep] = useState(0);
   // Draft hooks come last so the dialog's existing hook order is unchanged.
   const draft = useDialogDraft<NewChangeDraft>(draftKey);
   useDialogDraftSync(draft, typed, JSON.stringify(typed) !== JSON.stringify(changeDraftDefaults));
@@ -581,26 +616,31 @@ export function ChangeAnalysisNew({
       wide
       className="code-analysis-dialog change-analysis-dialog"
       footer={
-        <footer className="change-dialog-footer">
-          <button type="button" disabled={busy} onClick={onClose}>
-            取消
-          </button>
-          {step > 0 && (
-            <button type="button" disabled={busy} onClick={() => setStep(step - 1)}>
-              上一步
-            </button>
+        <>
+          {error && (
+            <p className="dialog-submit-alert" role="alert">
+              {error}
+            </p>
           )}
-          <button
-            type="submit"
-            form={formId}
-            className="primary"
-            disabled={
-              busy || (step === 3 && (!!problem || !title.trim() || !!options.ai?.error_code))
-            }
-          >
-            {busy ? '提交中…' : step < 3 ? '下一步' : '开始分析'}
-          </button>
-        </footer>
+          <footer className="change-dialog-footer">
+            <button type="button" disabled={busy} onClick={onClose}>
+              取消
+            </button>
+            {step > 0 && (
+              <button type="button" disabled={busy} onClick={() => setStep(step - 1)}>
+                上一步
+              </button>
+            )}
+            <button
+              type="submit"
+              form={formId}
+              className="primary"
+              disabled={busy || (step === 3 && !!options.ai?.error_code)}
+            >
+              {busy ? '提交中…' : step < 3 ? '下一步' : '开始分析'}
+            </button>
+          </footer>
+        </>
       }
     >
       <Form id={formId} onSubmit={(e) => void submit(e)}>
@@ -1070,7 +1110,9 @@ export function ChangeAnalysisNew({
               checked={confirmed}
               onChange={(e) => setConfirmed(e.target.checked)}
             />
-            已核对新旧范围对应关系
+            {pairs.some((p) => p.selection?.update_mode === 'NEW_REQUIREMENT')
+              ? '已核对新增需求页面范围'
+              : '已核对新旧范围对应关系'}
           </label>
           <div className="evidence" role="status">
             {problem || '范围选择条件满足，开始后固定正文并进行后台分析。'}
@@ -1101,11 +1143,6 @@ export function ChangeAnalysisNew({
             </p>
           </section>
         </fieldset>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
       </Form>
     </CaseDialog>
   );

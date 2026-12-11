@@ -356,6 +356,18 @@ window.PROTOTYPE_ANNOTATIONS['detail.html'] = [{title:'详情说明',markdown:ex
             with self.assertRaises(AppError):
                 read_registry(aliases + suffix)
 
+    def test_generic_link_resolves_shared_annotation_items(self):
+        from app.integrations.prototype_data import read_registry
+
+        source = "window.PROTOTYPE_ANNOTATIONS={'a.html':[{}, {items:['说明']}]};"
+        target = "window.PROTOTYPE_ANNOTATIONS['b.html']=[{items:"
+        reference = "window.PROTOTYPE_ANNOTATIONS['a.html'][1].items"
+        result = read_registry(source + target + reference + "}];")
+        self.assertEqual(result["PROTOTYPE_ANNOTATIONS"]["b.html"], [{"items": ["说明"]}])
+        for invalid in (reference.replace("[1]", "[2]"), reference + "()"):
+            with self.assertRaises(AppError):
+                read_registry(source + target + invalid + "}];")
+
     def test_generic_link_preserves_prepended_annotation_order(self):
         url = "https://prototype.geekuat.com/p/Test123/"
         source = """

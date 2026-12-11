@@ -193,6 +193,15 @@ def execute(task_id, session_factory):
             effort,
             metadata["skill"]["instructions"]
             + (
+                "\n本次 NEW_REQUIREMENT 范围由用户声明。以 AFTER 页面分析新增需求、验收条件，"
+                "并结合 CONTEXT 分析现有功能影响与回归场景。缺证据的关联标记待核实。"
+                "该场景的 before_ref 为空，禁止编造旧快照、旧规则或 BEFORE 引用。"
+                if any(
+                    p["update_mode"] == "NEW_REQUIREMENT" for p in input_data["comparison_pairs"]
+                )
+                else ""
+            )
+            + (
                 "\n\n本次为完整固定输入的一次整体分析。"
                 "全部所选双侧原件、补充依据、用例与历史在当前input中提供，"
                 "请整体核查变化、传播、关联、归因与回归，返回原CHANGE_IMPACT完整报告。"

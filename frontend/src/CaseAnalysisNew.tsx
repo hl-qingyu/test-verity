@@ -86,8 +86,26 @@ export function CaseAnalysisNew({
   const materialProblem = incompleteGithub
     ? `「${incompleteGithub.name}」请选择本人 GitHub 连接和版本，读取文件清单并勾选至少一个文件。`
     : '';
+  const [stepError, setStepError] = useState('');
   async function submit() {
-    if (lock.current || busy || (step > 0 && materialProblem)) return;
+    if (lock.current || busy) return;
+    const issue = !title.trim()
+      ? '请填写名称。'
+      : step >= 1 && mode === 'COMPARE' && !materials.length
+        ? '请至少选择一份需求或原型资料。'
+        : step >= 1 && materialProblem
+          ? materialProblem
+          : step >= 1 &&
+              mode === 'COMPARE' &&
+              materials.some((m) => !m.version || (m.kind !== 'FILE' && !m.paths.length))
+            ? '请完成所选资料的版本及页面或文件范围。'
+            : step >= 1 && mode === 'QUALITY' && !selected.length
+              ? '请选择待分析用例。'
+              : step === 2 && !selected.length && !zero
+                ? '请确认仅识别所选需求缺失场景。'
+                : '';
+    setStepError(issue);
+    if (issue) return;
     if (step < 2) {
       setStep(step + 1);
       return;
@@ -136,23 +154,26 @@ export function CaseAnalysisNew({
       wide
       className="case-review-dialog case-review-new"
       footer={
-        <footer className="change-dialog-footer review-dialog-footer">
-          <button disabled={busy} onClick={onClose}>
-            取消
-          </button>
-          {step > 0 && (
-            <button type="button" disabled={busy} onClick={() => setStep(step - 1)}>
-              上一步
-            </button>
+        <>
+          {(error || stepError) && (
+            <p className="dialog-submit-alert" role="alert">
+              {stepError || error}
+            </p>
           )}
-          <button
-            className="primary"
-            disabled={busy || (step > 0 && !!materialProblem)}
-            form="caseReviewNew"
-          >
-            {busy ? '正在准备并启动…' : step < 2 ? '下一步' : '开始用例分析'}
-          </button>
-        </footer>
+          <footer className="change-dialog-footer review-dialog-footer">
+            <button disabled={busy} onClick={onClose}>
+              取消
+            </button>
+            {step > 0 && (
+              <button type="button" disabled={busy} onClick={() => setStep(step - 1)}>
+                上一步
+              </button>
+            )}
+            <button className="primary" disabled={busy} form="caseReviewNew">
+              {busy ? '正在准备并启动…' : step < 2 ? '下一步' : '开始用例分析'}
+            </button>
+          </footer>
+        </>
       }
     >
       <Form
@@ -436,11 +457,6 @@ export function CaseAnalysisNew({
             </label>
           </fieldset>
         </fieldset>
-        {(error || (step > 0 && materialProblem)) && (
-          <p className="dialog-submit-alert" role="alert">
-            {(step > 0 && materialProblem) || error}
-          </p>
-        )}
       </Form>
     </CaseDialog>
   );

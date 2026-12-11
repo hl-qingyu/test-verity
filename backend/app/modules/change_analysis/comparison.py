@@ -2,7 +2,10 @@
 
 
 def has_changes(data, bindings):
-    if any(p["text_diffs"] for p in data["comparison_pairs"]):
+    if any(
+        p.get("update_mode") == "NEW_REQUIREMENT" or p["text_diffs"]
+        for p in data["comparison_pairs"]
+    ):
         return True
     hashes = {b["snapshot_ref"]: b.get("binary_sha256") for b in bindings}
     visual = {

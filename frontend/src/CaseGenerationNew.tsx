@@ -425,24 +425,31 @@ export function CaseGenerationNew({
       className="code-analysis-dialog change-analysis-dialog generation-dialog generation-wizard"
       icon={<Owl size={44} state="think" />}
       footer={
-        <footer className="change-dialog-footer">
-          <button type="button" disabled={inFlight} onClick={onClose}>
-            取消
-          </button>
-          {step > 0 && (
-            <button type="button" disabled={inFlight} onClick={() => changeStep(step - 1)}>
-              上一步
-            </button>
+        <>
+          {(error || serverError) && (
+            <p className="dialog-submit-alert" role="alert">
+              {error || serverError}
+            </p>
           )}
-          <button
-            type="submit"
-            form={formId}
-            className="primary"
-            disabled={inFlight || baselineBusy}
-          >
-            {inFlight ? '正在准备并启动…' : step === 3 ? '开始用例生成' : '下一步'}
-          </button>
-        </footer>
+          <footer className="change-dialog-footer">
+            <button type="button" disabled={inFlight} onClick={onClose}>
+              取消
+            </button>
+            {step > 0 && (
+              <button type="button" disabled={inFlight} onClick={() => changeStep(step - 1)}>
+                上一步
+              </button>
+            )}
+            <button
+              type="submit"
+              form={formId}
+              className="primary"
+              disabled={inFlight || baselineBusy}
+            >
+              {inFlight ? '正在准备并启动…' : step === 3 ? '开始用例生成' : '下一步'}
+            </button>
+          </footer>
+        </>
       }
     >
       <Form id={formId} onSubmit={submit} aria-busy={inFlight}>
@@ -944,11 +951,6 @@ export function CaseGenerationNew({
             </dl>
             <p className="hint">开始后将使用你的 AI 配置，可能计费，并打开本次历史对话。</p>
           </section>
-        )}
-        {(error || serverError) && (
-          <p className="form-error" role="alert">
-            {error || serverError}
-          </p>
         )}
       </Form>
     </CaseDialog>

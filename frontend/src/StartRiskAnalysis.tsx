@@ -99,6 +99,11 @@ export function StartAnalysis({
     event.preventDefault();
     if (busy) return;
     if (step === 0) {
+      if (!title.trim()) {
+        setError('请填写名称。');
+        return;
+      }
+      setError('');
       setStep(1);
       return;
     }

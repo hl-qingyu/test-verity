@@ -215,13 +215,17 @@ test('a full-stack GitHub repository is ready only when selected paths cover bot
   assert.match(renderToStaticMarkup(incomplete), /缺少前端或移动端文件/);
   assert.match(renderToStaticMarkup(incomplete), /未匹配代码类型的文件/);
   assert.equal(
-    incomplete.props.footer.props.children.find((n) => n?.props?.type === 'submit').props.disabled,
+    renderToStaticMarkup(incomplete.props.footer)
+      .match(/<button[^>]*type="submit"[^>]*>/)[0]
+      .includes('disabled'),
     true,
   );
   const complete = renderSelection(paths);
   assert.match(renderToStaticMarkup(complete), /移动端／小程序 1 个文件/);
   assert.equal(
-    complete.props.footer.props.children.find((n) => n?.props?.type === 'submit').props.disabled,
+    renderToStaticMarkup(complete.props.footer)
+      .match(/<button[^>]*type="submit"[^>]*>/)[0]
+      .includes('disabled'),
     false,
   );
 });
