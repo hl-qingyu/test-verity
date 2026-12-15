@@ -1,6 +1,6 @@
 # 用例生成简化输出契约 v3
 
-2026-11-17 · Skill 2.1.2。新任务使用 CASE_GENERATION 契约3；历史契约2见 [legacy-contract.md](legacy-contract.md)，旧固定输入/指令/报告不重写，旧严格校验按原版本保留。本文只规定模型输出，平台固定输入和来源绑定继续保存完整版本信息。
+2026-12-15 · Skill 2.1.3。新任务使用 CASE_GENERATION 契约3；历史契约2见 [legacy-contract.md](legacy-contract.md)，旧固定输入/指令/报告不重写，旧严格校验按原版本保留。本文只规定模型输出，平台固定输入和来源绑定继续保存完整版本信息。
 
 ## 输入
 
@@ -21,13 +21,13 @@
         "structure": "取消订单",
         "case_type": "业务流程",
         "priority": "P1",
-        "description": "验证取消待处理订单后释放本订单占用库存。",
-        "title": "取消待处理订单后，订单变为已取消并释放占用库存",
-        "preconditions": "当前账号有权取消该订单；该订单为待处理，且占用库存。",
-        "steps": "1. 打开该待处理订单的详情。\n2. 取消该订单。\n3. 查看该订单的状态和库存占用数量。",
-        "expected": "1. 该订单状态变为‘已取消’。\n2. 该订单占用的库存已释放。",
-        "data_requirements": "准备有权取消订单的账号和一条占用库存的待处理订单。",
-        "remark": "执行前需确认库存占用数量的查看位置和权限。优先级为AI建议，待人工审核：P1，取消订单涉及重要状态和库存占用，属于重要业务操作；影响范围待核对。"
+        "description": "取消待处理订单时的库存变化",
+        "title": "取消待处理订单后，系统释放这笔订单占用的库存",
+        "preconditions": "当前账号有权取消订单1。订单1的状态为“待处理”，已占用库存。",
+        "steps": "1. 用有取消权限的账号打开订单1的详情页。\n2. 在详情页取消订单1。\n3. 查看订单1的状态和库存占用数量。",
+        "expected": "1. 订单1状态变为“已取消”。\n2. 订单1占用的库存已释放。",
+        "data_requirements": "准备有权取消订单的账号和一条占用库存的待处理订单。执行前确认在哪里查看库存占用数量，以及需要哪些权限。",
+        "remark": ""
       },
       "sources": ["M1-current"],
       "evidence_quotes": [{"source": "M1-current", "quote": "门店操作员在订单详情页取消“待处理”订单，订单状态变为“已取消”，并释放该订单占用库存"}],
@@ -37,7 +37,7 @@
   "notes": [
     {
       "kind": "EXECUTION_SETUP",
-      "text": "取消订单用例执行前需确认：在哪里查看该订单的库存占用数量，以及查看所需的权限。",
+      "text": "取消订单用例执行前需确认：在哪里查看订单1的库存占用数量，以及查看所需的权限。",
       "sources": ["M1-current"]
     }
   ],
@@ -61,9 +61,9 @@ cases、notes、complete 必需。cases/notes 可为空；无可用正文或业�
 
 先完成当前能够完成的设计工作，再按剩余缺口填写notes。未拆分的独立路径、尚未补齐的明确预期或尚能读取的资料不是主动结束的理由。若所有明确场景已处理但确有BUSINESS_QUESTION，complete仍为false；不得伪造已完成或业务规则来变成true。详细收尾要求见[覆盖反查](references/coverage-review.md)，不增加输出字段或平台拒绝保存条件。
 
-design 仅包含字符串字段：module、structure、case_type、priority、description、title、preconditions、steps、expected、remark、data_requirements、cleanup。新版Skill生成NEW时priority必须选择P0–P4；测试优先级未明确时提出待审核建议并在remark注明理由。structure写子功能/业务操作，case_type写验证类型，description写业务场景/目的，不与具体title混为同一字段。
+design 仅包含字符串字段：module、structure、case_type、priority、description、title、preconditions、steps、expected、remark、data_requirements、cleanup。新版Skill生成NEW时priority必须选择P0–P4；remark 默认填空字符串，不写 AI 建议、定级理由或审核提醒。UPDATE 无需修改备注时省略该字段。title 用一句自然的话说明操作和关键结果。structure写子功能/业务操作，case_type写验证类型，description写业务场景/目的，不与具体title混为同一字段。
 
-priority具体等级和判断顺序按同时提供的[优先级规则](references/priority.md)：明确项目规则优先，其次核对失败后果、业务路径、已知影响与恢复方式，按P0–P4选择有依据的等级。P0需要核心主流程/重大后果依据，类型/关键词/执行准备不单独决定等级；缺影响信息可给暂定建议并在remark说明。优先级为测试顺序建议，不等于缺陷严重度、已测试结果或发布决定。
+priority具体等级和判断顺序按同时提供的[优先级规则](references/priority.md)：明确项目规则优先，其次核对失败后果、业务路径、已知影响与恢复方式，按P0–P4选择有依据的等级。P0需要核心主流程/重大后果依据，类型/关键词/执行准备不单独决定等级；缺影响信息可给暂定建议，理由只用于自查。优先级为测试顺序建议，不等于缺陷严重度、已测试结果或发布决定。
 
 平台兼容保存仍允许priority为空及历史NEW字段缺失，并将缺失字段保留为空，不新增拒绝保存门槛或擅自填默认值；title、steps、expected仍执行原必需校验。这是保存兼容边界，不是新版Skill可以省略四字段的指令。UPDATE省略字段保留目标当前值，空字符串是明确清空；不为补齐新增字段而覆盖人工值。平台由固定当前版本生成差异补丁，不要求模型重复before或全部未改字段。
 
