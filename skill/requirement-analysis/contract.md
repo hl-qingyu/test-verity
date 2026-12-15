@@ -1,6 +1,6 @@
 # 需求风险报告调用契约（v4）
 
-本契约配合 SKILL.md v4.0.0 使用。平台配对导入使用固定输入和已生成报告，图片与 PDF 从项目已有资料固定版本取得。历史报告沿用其冻结版本。
+本契约配合 SKILL.md v4.0.1 使用。平台配对导入使用固定输入和已生成报告，图片与 PDF 从项目已有资料固定版本取得。历史报告沿用其冻结版本。
 
 ## 输入
 
@@ -77,11 +77,11 @@ key本次唯一；module为有依据的模块名称，不确定用空字符串�
 | severity | HIGH、MEDIUM或LOW |
 | severity_reason | 根据本次功能影响解释等级，不用类型直接决定等级 |
 | basis | EXPLICIT（明确文本可证明问题）、OBSERVED（实际原型观察）、SCOPE_GAP（已检查范围缺说明）、MIXED（多种依据） |
-| description | 准确描述问题及已知/未知边界，不将需求缺口写成实现缺陷 |
+| description | 先讲场景，再用“本次资料未说明”指出缺失的规则，不将需求缺口写成实现缺陷 |
 | evidence | 至少一项实际证据，不能用无关摘录证明缺失 |
 | checked_scope | source_id/segment_ids对象数组；SCOPE_GAP或MIXED包含缺失判断时须给出实际检查片段范围，其他可为空 |
-| impact | 可能造成的具体业务、实现或验收影响，不断言尚未发生的事故 |
-| questions | 非空待人工确认问题字符串数组，一条风险围绕一个独立决策主题 |
+| impact | 写清谁在哪一步可能产生什么分歧及其后果，不断言尚未发生的事故 |
+| questions | 非空待人工确认问题字符串数组，一条风险围绕一个独立决策主题。每项只问一个能用一句话回答的问题，能列选项就列，不预选答案 |
 | improvement | proposal、rationale、tradeoffs三个字符串和requires_confirmation=true，建议不成为已确认需求 |
 | source_comparison | 需要对比时见下文；无对比为null，不使用空对象 |
 

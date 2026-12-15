@@ -6,7 +6,7 @@
   "revision": 1,
   "mode": "PROTOTYPE_CHANGE",
   "summary": {
-    "conclusion": "固定HTML的取消按钮文本改为取消订单，属于TEXT_ONLY。未取得脚本和运行行为，不能确认允许取消的订单状态或成功结果。",
+    "conclusion": "以前按钮写的是“取消”，现在写的是“取消订单”。本次未提供交互脚本，无法确认哪些订单能取消、点击后会发生什么。",
     "priority_risk_refs": [],
     "inheritance_note": ""
   },
@@ -44,13 +44,13 @@
       "diff_refs": [
         "d1"
       ],
-      "title": "取消按钮文字明确对象",
+      "title": "以前按钮写的是“取消”，现在写的是“取消订单”",
       "function": "订单",
       "kind": "TEXT_ONLY",
       "evidence_state": "STATIC_SUPPORTED",
       "before": "按钮文本为取消。",
       "after": "按钮文本为取消订单。",
-      "business_effect": "只有所提供HTML文案变化证据，不推出取消权限或后台业务变化。",
+      "business_effect": "原型中的按钮改了文字。本次未提供 actions.js，无法确认点击后的行为是否改变。",
       "evidence_refs": [
         "E1",
         "E2"

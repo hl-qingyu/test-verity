@@ -2,7 +2,7 @@
 
 平台保存完整的 v2 根输入结构，并发送 contract_version=3 的差异优先视图。比较对只列变化映射，text_diffs.hunks 为带上下文的统一差异。未变代码与上下文代码可能标记 OMITTED_UNCHANGED 或 OMITTED_CONTEXT。CLI 可从任务目录读取完整双侧文件，API 局限说明列出只发送清单的范围。
 
-Skill `2.0.0`。`analysis_type="CHANGE_IMPACT"`、`contract_version=3`。
+Skill `2.0.1`。`analysis_type="CHANGE_IMPACT"`、`contract_version=3`。
 
 用户随后授权“接入变更分析”，平台已接本契约、后台分析/独立对话、严格导入、人工处理与完整导出。旧版记录继续按其冻结契约读取；实现状态和验证边界见[CHANGE_ANALYSIS.md](../../docs/CHANGE_ANALYSIS.md)。结构与权限错误硬拒绝，不把静态证据校验当推理正确或运行通过。
 
@@ -99,6 +99,8 @@ historical_items每项：`history_ref`、`module`（REQUIREMENT_ANALYSIS/CODE_RE
 - ABSENCE仅引用VERIFIED_ABSENT单元，segment_id/excerpt为空、行号null、observation说明调用方存在性证据；不是“模型没找到某规则”。CODE证据不能作为IMAGE。
 
 ### changes
+
+title 用“以前……，现在……”概括同一场景，before 和 after 分别保留两侧事实。business_effect 写具体影响。确认业务行为未变的纯文字或排版变动单列，注明“仅表述变化，不影响功能”。
 
 每项：`key`、`pair_ref`、`mapping_refs`、`diff_refs`、`title`、`function`、`kind`、`evidence_state`、`before`、`after`、`business_effect`、`evidence_refs`、`questions`、`limitation_refs`。
 

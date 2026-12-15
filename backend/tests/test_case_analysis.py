@@ -227,8 +227,10 @@ class ReviewDatabaseTests(unittest.TestCase):
             row = service.prepare(self.project, payload, actor, db)
             self.assertEqual(row["status"], "PREPARED")
             fixed_skill = db.get(CaseAnalysisRun, row["id"]).metadata_snapshot["skill"]
-            self.assertEqual(fixed_skill["version"], "1.0.1")
+            self.assertEqual(fixed_skill["version"], "1.0.2")
             self.assertIn("前置条件", fixed_skill["instructions"])
+            self.assertIn("能直接抄进用例", fixed_skill["instructions"])
+            self.assertIn("在 notes 中列为 QUESTION", fixed_skill["instructions"])
             self.assertIn("通常每项1–2句", fixed_skill["instructions"])
             self.assertEqual(
                 fixed_skill["sha256"],

@@ -6,7 +6,7 @@
   "revision": 1,
   "mode": "CODE_CHANGE",
   "summary": {
-    "conclusion": "新增manual_lookup直接复用原有首项读取；空列表会在所提供函数内触发IndexError。旧legacy_lookup同样可触发，属于原有Bug且增加调用入口，未证明HTTP接口或部署行为。",
+    "conclusion": "原有问题，本次未修改。以前用旧入口查询空订单列表会报错，现在新增的入口也会报错。本次未提供外部路由，无法确认哪些页面会触发。",
     "priority_risk_refs": [
       "R1"
     ],
@@ -48,13 +48,13 @@
       "diff_refs": [
         "d1"
       ],
-      "title": "新增manual_lookup函数入口",
+      "title": "以前只有一个查询入口读取首笔订单，现在新增了第二个入口",
       "function": "订单",
       "kind": "ADD",
       "evidence_state": "STATIC_SUPPORTED",
       "before": "已有legacy_lookup调用first_order。",
       "after": "新增manual_lookup调用同一first_order。",
-      "business_effect": "新增manual_lookup函数入口",
+      "business_effect": "新增的查询入口收到空订单列表时，也会因读不到第一笔订单而报错。",
       "evidence_refs": [
         "E1",
         "E2"
@@ -125,7 +125,7 @@
       ],
       "attribution": {
         "kind": "pre_existing",
-        "explanation": "旧legacy_lookup([])已能走到同一orders[0]；新增入口复用同根因，不是首次引入。",
+        "explanation": "原有问题，本次未修改。旧入口和新增入口都直接读取第一笔订单，列表为空时都会报错。",
         "before_refs": [
           "E1"
         ],

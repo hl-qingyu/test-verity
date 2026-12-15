@@ -60,13 +60,13 @@
       "diff_refs": [
         "d1"
       ],
-      "title": "订单备注增加50字符上限",
+      "title": "以前的需求没写订单备注的长度上限，现在最多可填 50 个字符",
       "function": "订单",
       "kind": "MODIFY",
       "evidence_state": "STATIC_SUPPORTED",
       "before": "旧范围只写允许录入备注，未规定长度。",
       "after": "新有效规则增加50字符上限及保留输入/不提交反馈。",
-      "business_effect": "订单备注增加50字符上限",
+      "business_effect": "在订单编辑页提交超过 50 个字符的备注时，页面保留输入并提示超限，不提交保存。",
       "evidence_refs": [
         "E1",
         "E2"
@@ -78,7 +78,7 @@
   "function_impacts": [
     {
       "key": "F1",
-      "title": "备注录入边界调整",
+      "title": "订单编辑页提交超过 50 个字符的备注时不保存",
       "change_refs": [
         "C1"
       ],
@@ -170,8 +170,8 @@
       "reason": "新版边界直接变化",
       "preconditions": "进入所提供的订单编辑或函数调用范围",
       "data_requirements": "按下面步骤准备边界值",
-      "steps": "分别输入50与51字符备注后提交",
-      "expected": "50字符可保存；51字符保留输入、显示指定提示且不提交。",
+      "steps": "在订单编辑页输入 50 个字符的备注并提交。再把备注改成 51 个字符，重新提交。",
+      "expected": "50 个字符可保存。51 个字符时保留输入，提示“备注最多50个字符”，不提交保存。",
       "expected_basis_refs": [
         "E1",
         "E2"

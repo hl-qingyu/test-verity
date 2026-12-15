@@ -1,6 +1,6 @@
 # 代码分析调用契约 v3
 
-配合 SKILL.md 3.0.0 使用。后端按冻结契约校验 AI 候选和配对导入。平台从已授权来源组装输入。已保存的完整固定输入可以沿用 v2 格式与相应的 v3 结果配对。
+配合 SKILL.md 3.0.1 使用。后端按冻结契约校验 AI 候选和配对导入。平台从已授权来源组装输入。已保存的完整固定输入可以沿用 v2 格式与相应的 v3 结果配对。
 
 ## 通用规则
 
@@ -65,6 +65,7 @@ checks每项：key（全报告唯一）、subject、assessment、evidence_refs�
 - severity：HIGH/MEDIUM/LOW/UNASSESSED；severity_reason说明影响与条件，不能根据资料缺失直接判高风险。
 - evidence_state：STATIC_SUPPORTED/INSUFFICIENT。各目标有独立判断；只要任一目标视图INSUFFICIENT，发现汇总状态为INSUFFICIENT。严重程度与证据状态独立。
 - evidence_refs非空，指向本次evidence；chain_refs可为空，不为每个问题强凑调用链。actual是代码可支持的实际处理，impact说明已知与可能的影响，不扩成已发生事故。
+- title 先用一句不含代码的话写出触发条件和可证实的后果。trigger 写复现操作，actual 再给代码证据并解释技术点。前后端差异按同一笔数据对照。
 - trigger、actual、impact、fix_suggestion、verification_suggestion均为非空文本。证据不足时修复建议可以写“先核查某防护，确认缺失后再调整”，不强造确定修复。
 - target_views对target_refs恰好一项，每项：target、evidence_state、expected、basis、basis_refs、explanation、evidence_refs、comparison_rows。expected是该目标下的预期，basis说明依据性质，explanation集中说明结论与反证核查边界。
 - 每个视图evidence_refs非空；basis_refs是证据引用数组。需求符合性视图必须通过basis_refs引用实际业务需求/原型/决定材料。一致性STATIC_SUPPORTED视图的evidence_refs必须同时包含客户端与服务端代码及配对支持，不能只引用材料。

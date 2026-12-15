@@ -126,14 +126,14 @@
         "BUG",
         "REQUIREMENT_DEVIATION"
       ],
-      "title": "取消状态函数允许已完成状态转为已取消",
+      "title": "尝试取消已完成的订单时，返回的状态却是“已取消”",
       "category": "状态转换",
       "severity": "HIGH",
       "severity_reason": "明确禁止的状态转换在共享函数中可发生；当前证据只支持函数返回错误，不证明数据库已被修改。",
       "evidence_state": "STATIC_SUPPORTED",
-      "trigger": "订单取消流程把当前状态COMPLETED传入cancel_status(state)。",
-      "actual": "函数只对CANCELLED做幂等分支，COMPLETED未命中拒绝分支，继续执行末尾返回CANCELLED。",
-      "impact": "任何直接使用该返回值的取消入口都会把已完成订单当成已取消；本次没有提供数据库写入调用方，因此不能进一步断言订单记录已被改写。",
+      "trigger": "调用 cancel_status，传入 COMPLETED（已完成）。",
+      "actual": "cancel_status 只单独处理 CANCELLED（已经取消的订单保持原状态）。传入 COMPLETED 时也会走到最后一行，返回“已取消”。",
+      "impact": "调用方会收到错误的订单状态。本次未提供写入订单的代码，无法确认数据库里的状态是否也会改变。",
       "evidence_refs": [
         "EC",
         "ER"
@@ -189,7 +189,7 @@
           ]
         }
       ],
-      "fix_suggestion": "在共享函数中只允许PENDING进入取消分支，保留CANCELLED的幂等返回；对COMPLETED返回明确的拒绝结果，并让调用方把该结果转换为取消失败提示。",
+      "fix_suggestion": "在 cancel_status 中只允许待处理订单转为已取消。已取消的订单保持原状态，已完成的订单明确拒绝取消。",
       "verification_suggestion": "分别传入PENDING、COMPLETED和CANCELLED，核对返回值和拒绝方式；再检查取消入口是否在COMPLETED时停止写入，以上检查尚未执行。",
       "missing_evidence": []
     },
@@ -199,13 +199,13 @@
         "BUG",
         "FRONTEND_BACKEND_MISMATCH"
       ],
-      "title": "移动端模型读取了错误的核销状态键",
+      "title": "同一笔已核销的订单，网页端识别为已核销，移动端却当成待核销",
       "category": "字段映射",
       "severity": "MEDIUM",
       "severity_reason": "GET详情成功返回时，移动端仍取得默认状态；证据限于模型取值，不推断已发生重复核销。",
       "evidence_state": "STATIC_SUPPORTED",
-      "trigger": "移动端loadOrder请求GET /orders/{id}成功，响应包含verificationStatus=COMPLETED。",
-      "actual": "移动端模型读取响应中不存在的verifyStatus，缺失键触发默认值PENDING_VERIFY；Web模型读取verificationStatus并得到COMPLETED。",
+      "trigger": "在移动端调用 loadOrder 请求 GET /orders/{id}，让接口返回 verificationStatus=COMPLETED（已核销），对比两端读取的核销状态。",
+      "actual": "后端把核销状态放在 verificationStatus 中，网页端从这里读到“已核销”。移动端读取 verifyStatus（响应里没有这个字段），于是用默认值“待核销”代替。",
       "impact": "移动端loadOrder把已完成核销订单交给后续逻辑时仍标为待核销，可能使移动端继续显示或执行待核销分支；本次未运行页面，不能断言实际界面已显示错误。",
       "evidence_refs": [
         "EB",
@@ -282,7 +282,7 @@
           ]
         }
       ],
-      "fix_suggestion": "将移动端模型的读取键改为响应实际返回的verificationStatus，并复查loadOrder及其调用方是否依赖PENDING_VERIFY默认值；不要在页面层重复补偿。",
+      "fix_suggestion": "把移动端订单模型读取的字段改为 verificationStatus，让同一笔已核销订单在两端都被识别为已核销。",
       "verification_suggestion": "用verificationStatus分别为COMPLETED、PENDING_VERIFY、空值和缺失字段的响应调用模型解析，断言每种状态及异常处理；再核对loadOrder调用方，以上检查尚未执行。",
       "missing_evidence": []
     }

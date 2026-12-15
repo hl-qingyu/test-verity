@@ -6,7 +6,7 @@
 
 每项字段：key（报告内唯一）、kind、title、severity（高/中/低）、reason（等级理由）、description、impact、suggestion、case_ids（输入内部ID数组，缺失场景为空）、fields（相关设计字段数组）、evidence（source与quote数组）。字段名称为module/structure/case_type/priority/description/title/preconditions/steps/expected/remark/data_requirements/cleanup。
 
-英文仅用于JSON结构和fields定位，读者说明用中文名称和简短句子。例如fields=["preconditions","expected"]，description写“前置条件缺少订单状态，预期结果也没有说明核销记录是否增加”。正文不堆平台字段名或内部ID；实际资料原文和业务名不改写。文字表达要求不新增拒绝历史合法报告的硬校验。
+英文仅用于JSON结构和fields定位，读者说明用中文名称和简短句子。例如fields=["preconditions","expected"]，description写“前置条件缺少订单状态，预期结果也没有说明核销记录是否增加”。description 定位用例或遗漏场景，impact 写具体漏测或误判后果，suggestion 给出可直接写入用例的文字。未规定的业务预期放入 notes 的 QUESTION。正文不堆平台字段名或内部ID；实际资料原文和业务名不改写。文字表达要求不新增拒绝历史合法报告的硬校验。
 
 checked_case_ids仅输入中实际检查的唯一ID。complete为AI范围声明，平台与人工还需核对，不能称覆盖已证明。引用不存在或原文不匹配不得编造。草案与审核结果由平台人工界面保存，不要求模型返回入库指令。
 
