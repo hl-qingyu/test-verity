@@ -1,6 +1,6 @@
 # 用例生成简化输出契约 v3
 
-2026-12-15 · Skill 2.1.3。新任务使用 CASE_GENERATION 契约3；历史契约2见 [legacy-contract.md](legacy-contract.md)，旧固定输入/指令/报告不重写，旧严格校验按原版本保留。本文只规定模型输出，平台固定输入和来源绑定继续保存完整版本信息。
+2026-12-15 · Skill 2.1.4。新任务使用 CASE_GENERATION 契约3；历史契约2见 [legacy-contract.md](legacy-contract.md)，旧固定输入/指令/报告不重写，旧严格校验按原版本保留。本文只规定模型输出，平台固定输入和来源绑定继续保存完整版本信息。
 
 ## 输入
 

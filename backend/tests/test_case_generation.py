@@ -2304,6 +2304,11 @@ class GenerationDatabaseTests(unittest.TestCase):
             self.assertEqual(again.json()["session"]["id"], bid)
             self.assertEqual(again.json()["session"]["kind"], "generation")
             self.post(f"/{row['id']}/cancel")
+            with self.factory() as db:
+                connection = db.get(AIConnection, self.member_id)
+                connection.version += 1
+                current_version = connection.version
+                db.commit()
             continued = self.post(
                 f"/{row['id']}/terminal", {"request_id": str(uuid4()), "resume": True}
             )
@@ -2313,6 +2318,10 @@ class GenerationDatabaseTests(unittest.TestCase):
                 turn = db.get(native_terminal.CaseGenerationChatTurn, tid)
                 self.assertEqual(turn.context["native_terminal"]["identity"], identity)
                 self.assertTrue(turn.context["native_terminal"]["resume"])
+                self.assertEqual(turn.ai_config["version"], current_version)
+                self.assertNotEqual(
+                    db.get(CaseGenerationBatch, bid).ai_config["version"], current_version
+                )
             self.post(f"/{row['id']}/chat/{tid}/cancel")
             retry = self.post(f"/{row['id']}/batches/{bid}/retry", {"request_id": str(uuid4())})
             self.assertEqual(retry.status_code, 202, retry.text)

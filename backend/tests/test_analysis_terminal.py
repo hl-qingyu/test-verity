@@ -199,8 +199,10 @@ class AnalysisTerminalTests(unittest.TestCase):
                 return_value=SimpleNamespace(ai_cli_terminal_work_path=Path(tmp) / "interactive"),
             ),
             patch.object(
-                terminal_service, "analysis_configuration", return_value=(config, "synthetic")
-            ),
+                terminal_service,
+                "analysis_configuration",
+                return_value=({**config, "version": 2}, "synthetic"),
+            ) as current_config,
         ):
             root = codex_terminal.directory(spec["identity"])
             (root / "input").mkdir(parents=True)
@@ -225,10 +227,12 @@ class AnalysisTerminalTests(unittest.TestCase):
             request = {"request_id": str(uuid4()), "question": "Check saved evidence."}
             first = self.client.post(base, json=request, headers=test_auth.ORIGIN)
             self.assertEqual(first.status_code, 202, first.text)
+            self.assertEqual(current_config.call_args.kwargs, {"mode": "CODEX_EXEC"})
             execution_id = first.json()["session"]["id"]
             with self.factory() as db:
                 row = db.get(AnalysisTerminalResume, execution_id)
                 self.assertEqual((row.record_id, row.status), (key, "QUEUED"))
+                self.assertEqual(row.ai_config["version"], 2)
                 self.assertEqual(
                     terminal_service.resume_question(row.ai_config), request["question"]
                 )

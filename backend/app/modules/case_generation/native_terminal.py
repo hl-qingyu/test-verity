@@ -203,8 +203,7 @@ def start(project_id, run_id, payload, actor, db):
         if payload.question is not None:
             raise AppError(409, "analysis_conversation_busy")
         return {"session": view(previous)}
-    batch = db.get(CaseGenerationBatch, main["id"])
-    config, _ = analysis_configuration(actor, db, batch.ai_config)
+    config, _ = analysis_configuration(actor, db, mode="CODEX_EXEC")
     if config.get("call_mode") != "CODEX_EXEC":
         raise AppError(422, "generation_cli_mode_required")
     if db.scalar(
@@ -227,11 +226,8 @@ def start(project_id, run_id, payload, actor, db):
     )
     if thread_id:
         context = {"native_terminal": {"identity": identity, "thread_id": thread_id}}
-        config_snapshot = configuration_snapshot(config)
     elif prior:
-        analysis_configuration(actor, db, prior.ai_config)
         context = copy.deepcopy(prior.context)
-        config_snapshot = copy.deepcopy(prior.ai_config)
     else:
         history = []
         for turn in db.scalars(
@@ -255,7 +251,6 @@ def start(project_id, run_id, payload, actor, db):
             "skill": copy.deepcopy(run.metadata_snapshot.get("skill", {})),
             "messages": history,
         }
-        config_snapshot = configuration_snapshot(config)
     context["native_terminal"].update(
         resume=True, generation_bound=True, rows=payload.rows, cols=payload.cols
     )
@@ -269,7 +264,7 @@ def start(project_id, run_id, payload, actor, db):
         finding_key="",
         question=payload.question or LEGACY_TERMINAL_QUESTION,
         context=context,
-        ai_config=config_snapshot,
+        ai_config=configuration_snapshot(config),
     )
     db.add(row)
     db.commit()

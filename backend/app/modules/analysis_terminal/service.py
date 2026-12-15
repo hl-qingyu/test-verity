@@ -226,7 +226,7 @@ def start(project_id, kind: RecordKind, record_id, payload, actor, db):
         .limit(1)
     ):
         raise AppError(409, "analysis_terminal_stopping")
-    config, _ = analysis_configuration(actor, db, row.ai_config)
+    config, _ = analysis_configuration(actor, db, mode="CODEX_EXEC")
     snapshot = configuration_snapshot(config)
     if payload.question is not None:
         snapshot[CONVERSATION_KEY] = native_terminal.conversation_key(

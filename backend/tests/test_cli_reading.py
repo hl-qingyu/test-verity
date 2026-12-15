@@ -115,12 +115,34 @@ class ReadingFilesTests(unittest.TestCase):
             with self.subTest(materials=[item["snapshot_ref"] for item in materials]):
                 data = {**original, "materials": materials}
                 files = reading.reading_layout(data, [])
+                self.assertTrue(all(entry["small_parts"] for entry in files if "text" in entry))
                 snippets = [entry for entry in files if "/segment-" in entry["path"]]
                 self.assertEqual(len(snippets), len(materials))
                 for material, entry in zip(materials, snippets, strict=True):
                     metadata, body = entry["text"].split("\n", 1)
                     self.assertEqual(json.loads(metadata)["snapshot_ref"], material["snapshot_ref"])
                     self.assertEqual(body, text)
+
+    def test_generation_long_single_line_preserves_middle_and_resume_order(self):
+        text = "开头" * 4000 + "只允许店长退款" + "尾部" * 4000
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            (work / "input.json").write_bytes(b"{}")
+            files = [
+                {"path": "page.txt", "text": text, "small_parts": True},
+                {"path": "other.txt", "text": text},
+            ]
+            index = cli_reading.build_files(work, files, reading.GUIDANCE)
+            root = (work / index).parent
+            parts = sorted(root.glob("page.part-*.txt"))
+            bodies = [part.read_text("utf-8").split("\n", 1)[1] for part in parts]
+            self.assertGreater(len(parts), 2)
+            self.assertTrue(all(len(body) <= 4096 for body in bodies))
+            self.assertIn("只允许店长退款", "".join(bodies[1:-1]))
+            self.assertEqual("".join(bodies), text)
+            self.assertEqual((root / "other.txt").read_text("utf-8"), text)
+            self.assertEqual(cli_reading.resume_index(work), index)
+            self.assertIn("连续区间", cli_reading.structured_guidance(index))
 
     def test_full_unicode_text_and_embedded_media_reassemble_exactly_without_printing_base64(self):
         binary = b"RIFF" + (100000).to_bytes(4, "little") + b"WEBP" + b"synthetic" * 20000

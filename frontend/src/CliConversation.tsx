@@ -1,6 +1,6 @@
 import './cli-workspace.css';
 import { EmptyState } from './EmptyState';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { apiRequest } from './api/http';
 import { createGuards } from './api/guards';
@@ -58,6 +58,21 @@ async function readHistory(base: string, signal: AbortSignal, before: number | n
     key: typeof value.conversation_key === 'string' ? value.conversation_key : '',
   };
 }
+
+const MessageCard = memo(function MessageCard({ item }: { item: Message }) {
+  return (
+    <article className={`code-chat-message${item.role === 'user' ? ' mine' : ''}`}>
+      <strong>
+        {item.role === 'user' ? '你' : item.role === 'activity' ? 'CLI 执行过程' : 'Codex'}
+      </strong>
+      <p>{item.text}</p>
+    </article>
+  );
+});
+
+const MessageList = memo(function MessageList({ messages }: { messages: Message[] }) {
+  return messages.map((item) => <MessageCard key={item.id} item={item} />);
+});
 
 export function CliConversation({
   base,
@@ -176,6 +191,26 @@ export function CliConversation({
     let socket: WebSocket | undefined;
     let timer: number;
     let wasActive = false;
+    // Batch replay and token bursts, but never delay the final message until reconnect.
+    let pending: MessageEvent[] = [];
+    let flushTimer: number | undefined;
+    function flush() {
+      window.clearTimeout(flushTimer);
+      flushTimer = undefined;
+      if (!pending.length) return;
+      const events = pending;
+      pending = [];
+      setLive((current) => {
+        const next = new Map(current.map((row) => [row.id, row]));
+        for (const { append, ...item } of events) {
+          next.set(item.id, {
+            ...item,
+            text: append ? (next.get(item.id)?.text || '') + item.text : item.text,
+          });
+        }
+        return [...next.values()];
+      });
+    }
     function connect() {
       if (disposed) return;
       const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -193,6 +228,7 @@ export function CliConversation({
         try {
           const frame = obj(JSON.parse(String(event.data)));
           if (frame.type === 'state') {
+            flush();
             const status = sessionResponse(frame);
             complete = status?.status !== 'QUEUED' && status?.status !== 'RUNNING';
             if (complete && wasActive) {
@@ -225,16 +261,8 @@ export function CliConversation({
               };
             });
             cursor = frame.cursor;
-            setLive((current) => {
-              const next = new Map(current.map((row) => [row.id, row]));
-              for (const { append, ...item } of events) {
-                next.set(item.id, {
-                  ...item,
-                  text: append ? (next.get(item.id)?.text || '') + item.text : item.text,
-                });
-              }
-              return [...next.values()];
-            });
+            pending.push(...events);
+            if (flushTimer === undefined) flushTimer = window.setTimeout(flush, 50);
           } else {
             throw Error('generation_response_invalid');
           }
@@ -244,6 +272,7 @@ export function CliConversation({
       };
       socket.onclose = (event) => {
         if (disposed) return;
+        flush();
         if (event.code === 1008) {
           accessLost();
           setStreamError('对话连接的访问权限已失效。');
@@ -258,19 +287,26 @@ export function CliConversation({
     connect();
     return () => {
       disposed = true;
+      window.clearTimeout(flushTimer);
       window.clearTimeout(timer);
       socket?.close();
     };
   }, [accessLost, clearMessages, stream, streamKey]);
 
-  const liveTurns = new Set(live.map((item) => `${item.turn}/${item.role}`));
-  const messages = [
-    ...archived.filter((item) => !item.turn || !liveTurns.has(`${item.turn}/${item.role}`)),
-    ...live,
-  ];
-  const waitingQuestion =
-    submitted &&
-    !live.some((item) => item.role === 'user' && item.id.startsWith(`${submitted.stream}/`));
+  const messages = useMemo(() => {
+    if (!live.length) return archived;
+    const liveTurns = new Set(live.map((item) => `${item.turn}/${item.role}`));
+    return [
+      ...archived.filter((item) => !item.turn || !liveTurns.has(`${item.turn}/${item.role}`)),
+      ...live,
+    ];
+  }, [archived, live]);
+  const waitingQuestion = useMemo(
+    () =>
+      submitted &&
+      !live.some((item) => item.role === 'user' && item.id.startsWith(`${submitted.stream}/`)),
+    [live, submitted],
+  );
   useEffect(() => {
     const element = timeline.current;
     if (!open || !element) return;
@@ -435,18 +471,8 @@ export function CliConversation({
           ) : (
             <EmptyState compact title="暂无可显示的对话消息" />
           ))}
-        {messages.map((item) => (
-          <article
-            className={`code-chat-message${item.role === 'user' ? ' mine' : ''}`}
-            key={item.id}
-          >
-            <strong>
-              {item.role === 'user' ? '你' : item.role === 'activity' ? 'CLI 执行过程' : 'Codex'}
-            </strong>
-            <p>{item.text}</p>
-          </article>
-        ))}
-        {waitingQuestion && (
+        <MessageList messages={messages} />
+        {submitted && waitingQuestion && (
           <article className="code-chat-message mine">
             <strong>你</strong>
             <p>{submitted.text}</p>
